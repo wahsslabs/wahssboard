@@ -27,14 +27,18 @@ const TIMES = 4, LIMIT = 9, TRIES = 6;
 const NOISE_MS = 1;
 const time = (f: () => unknown) => { const start = performance.now(); try { f(); } catch { /* refused */ } return performance.now() - start; };
 function linear(label: string, length: number, use: (text: string) => unknown, make: (n: number) => string) {
-  const short = make(length), long = make(length * TIMES);
   let small = Infinity, large = Infinity;
-  for (let i = 0; i < TRIES; i++) {
-    small = Math.min(small, time(() => use(short)));
-    large = Math.min(large, time(() => use(long)));
-    if (large <= LIMIT * Math.max(small, NOISE_MS)) { passed++; return; }
-    // Long times are not noise, and more tries would only take time.
-    if (i > 0 && large > 500) break;
+  // A short time on a busy computer can be noise in every try, so the text then grows. A time
+  // that is quadratic stays so, and soon gets long.
+  for (const size of [length, length * 3, length * 9]) {
+    const short = make(size), long = make(size * TIMES);
+    small = large = Infinity;
+    for (let i = 0; i < TRIES && (i < 2 || large <= 500); i++) {
+      small = Math.min(small, time(() => use(short)));
+      large = Math.min(large, time(() => use(long)));
+      if (large <= LIMIT * Math.max(small, NOISE_MS)) { passed++; return; }
+    }
+    if (large > 500) break;
   }
   failed++;
   console.log(`FAIL  ${label}: ${TIMES} times the text took ${(large / small).toFixed(1)} times as long (${small.toFixed(1)} and ${large.toFixed(1)} ms)`);

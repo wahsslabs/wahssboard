@@ -11,7 +11,7 @@
 // too.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -151,7 +151,8 @@ try {
   ];
   // Permissions do not stop root, so this case cannot be tested as root.
   for (const [name, act, code, reason] of process.getuid?.() === 0 ? error.filter(f => !/unreadable/.test(f[0])) : error) {
-    rmSync(a.register, { recursive: true, force: true });
+    // Node 24.12 leaves a symlink without a target when rmSync has `force`.
+    try { unlinkSync(a.register); } catch { rmSync(a.register, { recursive: true, force: true }); }
     act();
     for (const [method, route, body] of [['GET', '/api/projects'], ['GET', '/api/board/P'], ['POST', '/api/cards/P', { title: 'X', column: 'backlog' }]] as [string, string, unknown?][]) {
       const r = await s.call(method, route, body);

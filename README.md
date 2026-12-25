@@ -31,7 +31,7 @@ Lines like `- [ ] step` in the text of a card are its checklist, and the card sh
 
 ## Install
 
-You need Node 24.12 or newer, on macOS or Linux. On Windows, use WSL. Linux and WSL have not been tested yet.
+You need Node 24.12 or newer, on macOS or Linux. On Windows, use WSL. Linux is tested in CI, not in daily use. WSL has not been tested.
 
 ```bash
 npm install -g wahssboard
@@ -287,7 +287,7 @@ Then stop `wahss start` with Ctrl+C and start it again, or restart the service i
 - The plan must be called `PLAN.md`, and a project has one.
 - Text on several lines is shown and edited as plain text. The board does not render Markdown.
 - `##` and `###` at the start of a line count as columns and cards, also in a code block. More of these: [Known limits](docs/format.md#known-limits).
-- Linux and WSL have not been tested yet, and Windows without WSL is not supported.
+- Linux is tested in CI, not in daily use. WSL has not been tested, and Windows without WSL is not supported.
 
 ## Development
 

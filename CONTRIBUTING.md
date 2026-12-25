@@ -6,7 +6,7 @@ Issues and pull requests are open. Wahssboard is built for its maker's own work 
 
 - **Bug reports** with steps that repeat the bug. If a plan file is part of it, include the smallest one that shows it, without private content. Add your version (`wahss --version`), Node version and operating system.
 - **Fixes** with a test that fails without the fix.
-- **Reports from Linux and WSL,** which have not been tested yet.
+- **Reports from Linux and WSL.** Linux is tested in CI, not in daily use. WSL has not been tested.
 
 Open an issue before you build something larger. These are unlikely to be accepted: accounts and permissions, a database, a hosted version, syncing with other services, and changes to the file format that make existing files read differently.
 
