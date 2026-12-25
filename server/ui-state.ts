@@ -4,7 +4,7 @@
 // index.ts), so the PUT route validates it. What you are looking at right now (the
 // active project, the filter) is kept in the browser of each device instead.
 //
-// A change is sent to all open boards over SSE. The last write wins. That requires
+// Open boards read the settings again at intervals. The last write wins. That requires
 // ONE server per state folder: persist() writes everything this server has in
 // memory, so a second one on the same folder, which loaded the file earlier, would
 // silently write back old values.
@@ -25,7 +25,6 @@ function emptyState(): UiState {
 }
 
 let state: UiState | null = null;              // loaded at first use
-const sseClients: Set<{ write: (chunk: string) => unknown; }> = new Set();  // responses with an open SSE stream
 
 function ensureDir(p: string) {
   const dir = dirname(p);
@@ -90,12 +89,10 @@ export function mergeUiState(base: Partial<UiState> | null | undefined, patch: a
   return out;
 }
 
-// Merges, saves and broadcasts. `cid` is the client that made the change. It is sent
-// along so that the sender can ignore its own echo.
-export function applyUiPatch(patch: any, cid: unknown, path = DEFAULT_PATH) {
+// Merges and saves.
+export function applyUiPatch(patch: any, path = DEFAULT_PATH) {
   state = mergeUiState(getUiState(), patch);
   persist(path);
-  broadcast(cid);
   return state;
 }
 
@@ -126,7 +123,6 @@ function saveColumnChange(next: UiState, path: string) {
   if (next === state) return state;
   state = next;
   persist(path);
-  broadcast(null);
   return state;
 }
 
@@ -147,20 +143,4 @@ export function removeColumnFromUiState(project: string, id: string, path = DEFA
   return saveColumnChange(removeColumnFromState(getUiState(), project, id), path);
 }
 
-function broadcast(cid: unknown) {
-  const payload = `data: ${JSON.stringify({ cid: cid || null, state })}\n\n`;
-  for (const res of sseClients) {
-    try { res.write(payload); } catch { /* a dead client is removed when it closes */ }
-  }
-}
-
-// Sends the current state at once and then every change. Returns the function that
-// removes the client.
-export function addSseClient(res: { write: (chunk: string) => unknown; }, _cid?: unknown) {
-  res.write(`data: ${JSON.stringify({ cid: null, state: getUiState() })}\n\n`);
-  sseClients.add(res);
-  return () => sseClients.delete(res);
-}
-
-export function _sseClientCount() { return sseClients.size; }
 export { DEFAULT_PATH, emptyState };

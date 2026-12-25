@@ -122,7 +122,7 @@ try {
   const put = await fetch(`${rig.url}/api/ui-state`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cid: 'e2e', patch: { language: 'sv' } }),
+    body: JSON.stringify({ patch: { language: 'sv' } }),
   });
   truthy(put.ok, 'L7: the server\'s choice is set to Swedish');
   const ctx4 = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US' });

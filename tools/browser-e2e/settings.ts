@@ -37,7 +37,7 @@ let browser = null;
 
 const disk = () => readFileSync(rig.planPath, 'utf8');
 const uiStatePath = resolve(rig.dir, 'logs', 'ui-state.json');
-// ui-state is written 400 ms after a change, since the client batches its patches.
+// ui-state is written a moment after a change, since the client batches its patches.
 const uiState = () => (existsSync(uiStatePath) ? JSON.parse(readFileSync(uiStatePath, 'utf8')) : {});
 const columns = page => page.locator('[data-fidelity="column-name"]').allInnerTexts();
 const has = (list, name) => list.some(n => n.trim() === name);
@@ -166,7 +166,7 @@ try {
   // when it is added again.
   await fetch(`${rig.url}/api/ui-state`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cid: 'e2e', patch: { hiddenCols: { [PROJECT]: ['later'] } } }),
+    body: JSON.stringify({ patch: { hiddenCols: { [PROJECT]: ['later'] } } }),
   });
   truthy(await until(() => (uiState().hiddenCols?.[PROJECT] || []).includes('later'), 5000), 'S4: Later is hidden in ui-state before it is added');
   await page.reload();

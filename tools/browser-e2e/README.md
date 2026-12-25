@@ -57,6 +57,7 @@ The scenarios are listed at the top of each file, with the same codes as in the 
 | `new-card-drafts.ts` | Text in new cards is kept until it is saved or thrown away, also with two tabs and random steps. |
 | `pasted-link.ts` | A pasted link keeps its address. |
 | `paused-save.ts` | A save during a commit waits, and lands when writing is allowed again. |
+| `many-tabs.ts` | Eight tabs of the board load, save, move and follow each other, and a tab that is shown again is up to date. |
 | `project-file.ts` | The plan file goes away, comes back or cannot be read, and text in a new card survives it. |
 | `project-row.ts` | One project, and very many: the tab row, the switcher and the search. |
 | `queue-banner.ts` | What the board shows of writes that are queued or have failed. |
@@ -74,7 +75,7 @@ The scenarios are listed at the top of each file, with the same codes as in the 
   Swedish texts. Take a text from `src/i18n/` rather than writing it out.
 - Read the result on disk. What the page shows may be a value that is still waiting to be written.
 - Wait for a condition with `until`, not for a fixed time or a number of attempts.
-- Do not wait for `networkidle`. The board keeps an event stream open, so it never happens.
+- Do not wait for `networkidle`. The board reads the settings again all the time.
 - Use `boxOf` for a position on the screen. `boundingBox()` is null while the board redraws a card.
 - Close the panel before you leave a page. An open panel holds the card's lock, and the next page
   cannot use the card.

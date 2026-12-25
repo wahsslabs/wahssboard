@@ -10,7 +10,7 @@ became because become becomes been before begin beginning behind being belong be
 big bin blank blink block blockquote blocks board body bom boolean both br break broke broken bug
 bugs build built bullet but button by byte cache call calls can cannot canvas caption capture card
 cards case cc cdn center certs cf cgi change changed changes changing characters charset chat check
-checklist checklists checkout checks choices choose chooses cid cite claude claudecode clear clears
+checklist checklists checkout checks choices choose chooses cite claude claudecode clear clears
 cli client clients close closed closes closest closing cloudflareaccess code codes codex col colgroup
 collapsed cols column columns com combined command commands comment commented comments commit
 commits committed committing commondir completed computer conditional config conflict connect

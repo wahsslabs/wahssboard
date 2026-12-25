@@ -60,7 +60,7 @@ export function useColumnUiState(projectName: string) {
   }
 
   // The server wins if it has a value for the project, otherwise it gets ours. Later
-  // changes from other devices arrive over SSE.
+  // changes from other tabs and devices are read at intervals.
   useEffect(() => {
     let cancelled = false;
     fetchUiState().then((s) => {

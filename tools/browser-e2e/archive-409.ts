@@ -38,7 +38,7 @@ try {
   const dialogs = [];
   page.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
 
-  // 'networkidle' never happens while the event stream is open.
+  // Not 'networkidle': the board reads the settings again all the time.
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.locator('[data-fidelity="card"]').first().waitFor({ timeout: 15000 });
 

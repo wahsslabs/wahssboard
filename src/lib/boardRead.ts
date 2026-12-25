@@ -13,13 +13,16 @@ export const READ_LIMIT_MS = 30_000;
 // good reading between them would look like two in a row. `begin` gives null while a reading
 // is out. After `limitMs` the next one may start, but a late answer is still used
 // (`isNewest`) if no later reading has answered: a server that is always that slow would
-// otherwise never update the board.
+// otherwise never update the board. `again` starts one although another is out, and
+// replaces it: its answer can be lost when the page has been hidden, and is not used if it
+// comes, so that two at once never count as two in a row.
 export function oneAtATime(limitMs = READ_LIMIT_MS, now: () => number = Date.now) {
   let out: { at: number } | null = null, count = 0, answered = 0;
   return {
-    begin(): { isNewest: () => boolean; end: () => void } | null {
-      if (out && now() - out.at < limitMs) return null;
+    begin(again = false): { isNewest: () => boolean; end: () => void } | null {
+      if (out && !again && now() - out.at < limitMs) return null;
       const mine = out = { at: now() }, n = ++count;
+      if (again) answered = n;
       return {
         isNewest: () => { if (n < answered) return false; answered = n; return true; },
         end: () => { if (out === mine) out = null; },

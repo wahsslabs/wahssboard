@@ -1901,8 +1901,8 @@ eq(mergeUiState({}, {}), emptyState(), 'uiState: an empty base → the defaults 
   const tmp = resolve(tmpdir(), `wahss-uistate-test-${process.pid}.json`);
   try { unlinkSync(tmp); } catch {}
   loadUiState(tmp);
-  applyUiPatch({ hiddenProjects: ['orchard'] }, 'cid-1', tmp);
-  applyUiPatch({ hiddenCols: { orchard: ['pausat'] } }, 'cid-1', tmp);
+  applyUiPatch({ hiddenProjects: ['orchard'] }, tmp);
+  applyUiPatch({ hiddenCols: { orchard: ['pausat'] } }, tmp);
   const onDisk = JSON.parse(readFileSync(tmp, 'utf8'));
   eq(onDisk.hiddenProjects, ['orchard'], 'uiState: hiddenProjects is persisted');
   eq(onDisk.hiddenCols, { orchard: ['pausat'] }, 'uiState: hiddenCols is persisted');
@@ -2181,7 +2181,7 @@ import { WRITE_FIELDS, LEGACY_SERVER_FIELDS, REMOVED_ENDPOINTS, unknownWriteFiel
     'repair': ['write', 'mtime'],
     'lock.create': ['project', 'cardId', 'locker', 'reason', 'ttlSeconds'],
     'lock.refresh': ['ttlSeconds'],
-    'ui-state.put': ['patch', 'cid'],
+    'ui-state.put': ['patch'],
   };
   eq(WRITE_FIELDS, GOLDEN_WRITE_FIELDS, 'write-fields: the list matches the expected one exactly (no field added or removed)');
 

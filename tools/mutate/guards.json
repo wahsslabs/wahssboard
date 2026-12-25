@@ -4767,10 +4767,10 @@
       "command": "node server/column-heading-test.ts"
     },
     {
-      "name": "columns, rename: the new id is not sent to open tabs",
+      "name": "columns, rename: the ui-state with the new id is not saved",
       "file": "server/ui-state.ts",
-      "from": "  broadcast(null);\n",
-      "to": "",
+      "from": "  state = next;\n  persist(path);\n",
+      "to": "  state = next;\n",
       "command": "node server/column-heading-test.ts"
     },
     {
@@ -6977,6 +6977,55 @@
       "from": "{ doubleAfter = double; double = i; }",
       "to": "{ doubleAfter = -1; double = i; }",
       "command": "node server/linear-time-test.ts"
+    },
+    {
+      "name": "board: an answer from before the tab's own change of a setting undoes it",
+      "file": "src/lib/uiState.ts",
+      "from": "!state || writes !== before) return;",
+      "to": "!state) return;",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board: a hidden tab reads the settings",
+      "file": "src/lib/uiState.ts",
+      "from": "document.visibilityState === 'hidden' || writing > 0 || pending",
+      "to": "writing > 0 || pending",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board: a tab that is shown again waits for the next interval",
+      "file": "src/lib/onShown.ts",
+      "from": "  document.addEventListener('visibilitychange', visible);\n",
+      "to": "",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board: a tab stays on its own setting when another one has changed it back",
+      "file": "src/lib/uiState.ts",
+      "from": "  for (const tell of listeners.keys()) listeners.set(tell, null);\n",
+      "to": "",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board: two writes of the settings are out at once",
+      "file": "src/lib/uiState.ts",
+      "from": "const mine = tail.then(() => fetch(",
+      "to": "const mine = Promise.resolve().then(() => fetch(",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board: a tab never reads the settings again after a change of its own",
+      "file": "src/lib/uiState.ts",
+      "from": ".then(() => { writing--; });",
+      "to": ";",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board: two readings at once count as two in a row",
+      "file": "src/lib/boardRead.ts",
+      "from": "      if (again) answered = n;\n",
+      "to": "",
+      "command": "node server/client-state-test.ts"
     }
   ]
 }

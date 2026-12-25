@@ -15,6 +15,8 @@ import {
 } from '../src/lib/drafts.ts';
 import { cardKey } from '../src/lib/cardKey.ts';
 import { openNewCard, setFailure, failureIn, subscribeFailures, MAX_NEW_CARDS } from '../src/lib/newCardDrafts.ts';
+import { onShown } from '../src/lib/onShown.ts';
+import { subscribeUiState, saveDoneKeep, pushUiPatch } from '../src/lib/uiState.ts';
 import { missingPlanPath, failedRead, oneAtATime } from '../src/lib/boardRead.ts';
 import * as pendingSaves from '../src/lib/pendingSaves.ts';
 import * as api from '../src/lib/api.ts';
@@ -1119,7 +1121,164 @@ pendingSaves.__resetForTest();
   const third = readings.begin();
   eq([third.isNewest(), second.isNewest()], [true, false], 'oneAtATime: … but not after a later one');
   third.end();
+  const fourth = readings.begin(), fifth = readings.begin(true);
+  eq([fourth.isNewest(), fifth.isNewest()], [false, true], 'oneAtATime: a reading that is started again replaces the one that is out, also when that one answers first');
+  fifth.end();
   eq(readings.begin() !== null, true, 'oneAtATime: the next one starts when the reading has ended');
+}
+
+// ── uiState.ts: the settings are read, not streamed ──
+{
+  const page = new EventTarget() as any, real = globalThis.fetch;
+  page.visibilityState = 'visible';
+  const g = globalThis as any;
+  const had = { document: g.document, window: g.window, EventSource: g.EventSource, setInterval: g.setInterval };
+  let interval = () => {};
+  g.setInterval = (fn: () => void) => { interval = fn; return 0; };
+  let streams = 0;
+  g.document = page; g.window = new EventTarget();
+  g.EventSource = class { constructor() { streams++; } close() {} };
+  // The test answers each request by hand.
+  const asked: { method: string; body: any; answer: (state: any) => void }[] = [];
+  g.fetch = (_url: string, o?: any) => new Promise(ok => { asked.push({ method: o?.method ?? 'GET', body: o?.body && JSON.parse(o.body), answer: state => ok({ ok: state !== null, json: async () => state }) }); });
+  const turn = () => new Promise(r => setTimeout(r, 0));
+  const shown = (state = 'visible') => { page.visibilityState = state; page.dispatchEvent(new Event('visibilitychange')); };
+  const got: any[] = [];
+  const stop = subscribeUiState(s => got.push(s.theme));
+  shown(); asked.shift()!.answer({ theme: 'dark' }); await turn();
+  shown(); asked.shift()!.answer({ theme: 'dark' }); await turn();
+  eq([got, streams], [['dark'], 0], 'uiState: the first state and then only a changed one, without a stream');
+  shown(); asked.shift()!.answer(null); await turn();
+  shown(); asked.shift()!.answer({ theme: 'light' }); await turn();
+  eq(got, ['dark', 'light'], 'uiState: a read without an answer changes nothing, and the next one is used');
+  shown('hidden'); interval();
+  eq(asked.length, 0, 'uiState: a hidden page does not read');
+  shown();
+  const early = asked.shift()!;
+  const saving = saveDoneKeep(20); await turn();
+  const put = asked.shift()!;
+  early.answer({ theme: 'before' }); await turn();
+  shown();
+  eq([got.includes('before'), asked.length], [false, 0], 'uiState: a read from before the own change is not used, and none starts while it is on its way');
+  put.answer({}); await saving;
+  shown(); const around = asked.shift()!, quick = saveDoneKeep(10); await turn();
+  asked.shift()!.answer({}); await quick; around.answer({ theme: 'before' }); await turn();
+  eq(got.includes('before'), false, 'uiState: … nor one that was asked before the change and answered after it');
+  shown(); const slow = asked.shift()!; shown(); asked.shift()!.answer({ theme: 'new' }); await turn();
+  slow.answer({ theme: 'old' }); await turn();
+  eq(got, ['dark', 'light', 'new'], 'uiState: an older answer after a newer one is not used');
+  // The collected changes: sent together, one write at a time, and the next read is told
+  // although the server's state looks the same as before.
+  const put2 = async () => { await new Promise(r => setTimeout(r, 130)); return asked.shift()!; };
+  pushUiPatch({ theme: 'mine' }); pushUiPatch({ projectOrder: ['a'] });
+  shown();
+  eq(asked.length, 0, 'uiState: no read while a change waits to be sent');
+  const one = await put2();
+  pushUiPatch({ theme: 'mine again' });
+  eq([one.method, one.body, await put2()], ['PUT', { patch: { theme: 'mine', projectOrder: ['a'] } }, undefined], 'uiState: changes are sent together, and the next write waits for the one that is out');
+  pushUiPatch({ theme: 'last' });
+  one.answer({}); await turn();
+  const two = asked.shift()!;
+  eq([two?.body, asked.length], [{ patch: { theme: 'last' } }, 0], 'uiState: … and carries what was changed in the meantime');
+  two.answer(null); await turn();
+  shown(); asked.shift()!.answer({ theme: 'new' }); await turn();
+  eq(got.slice(3), ['new'], 'uiState: after an own change the next read is told, also when the write failed and nothing is new');
+  got.length = 3;
+  const second: any[] = [], stopSecond = subscribeUiState(s => second.push(s.theme));
+  shown();
+  eq(asked.length, 1, 'uiState: one read for the whole tab, however many listen');
+  asked.shift()!.answer({ theme: 'new' }); await turn();
+  eq([second, got.length], [['new'], 3], 'uiState: … and a new listener gets the state, although the others have it');
+  stopSecond();
+  shown(); const last = asked.shift()!; stop(); last.answer({ theme: 'late' }); await turn();
+  shown();
+  eq([got.length, asked.length], [3, 0], 'uiState: nothing after the cleanup');
+  let calls = 0;
+  const off = onShown(() => { calls++; });
+  const back = (persisted: boolean) => g.window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+  shown('hidden'); back(false);
+  eq(calls, 0, 'onShown: not when the page is hidden, nor at an ordinary load');
+  shown(); back(true);
+  eq(calls, 2, 'onShown: when it is shown, and when the browser takes it back from its memory');
+  off(); shown(); back(true);
+  eq(calls, 2, 'onShown: nothing after the cleanup');
+  g.fetch = real;
+  for (const [k, v] of Object.entries(had)) { if (v === undefined) delete g[k]; else g[k] = v; }
+}
+
+// Two tabs with a server between them, in random sequences: changes, hidden tabs, and a
+// network that is quick, slow or fails. Afterwards each tab shows what the server has, and
+// an own change that nobody else has touched never jumps back while it is saved. The time is
+// not real.
+{
+  const SEQUENCES = Number(process.env.WAHSS_SEQUENCES || 300);
+  const g = globalThis as any, names = ['document', 'window', 'fetch', 'setTimeout', 'setInterval', 'clearInterval'];
+  const had = Object.fromEntries(names.map(k => [k, g[k]])), realNow = Date.now, turn = () => new Promise<void>(r => setImmediate(() => setImmediate(r)));
+  let seed = 3, now = 1e12, order = 0, queue: { at: number; n: number; tab: any; run: () => void }[] = [], here: any = null;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647, pick = <T>(a: T[]): T => a[Math.floor(random() * a.length)];
+  // Each event belongs to the tab that was in charge when it was planned.
+  const enter = (tab: any) => { here = tab; g.document = tab.page; g.window = tab.window; };
+  const after = (ms: number, run: () => void) => { queue.push({ at: now + ms, n: ++order, tab: here, run }); };
+  const pass = async (ms: number) => {
+    const end = now + ms;
+    for (;;) {
+      queue.sort((a, b) => a.at - b.at || a.n - b.n);
+      if (!queue.length || queue[0].at > end) break;
+      const e = queue.shift()!; now = e.at; enter(e.tab); e.run(); await turn();
+    }
+    now = end;
+  };
+  let server: any = {}, network = 'quick', changes = 0;
+  const wrong = new Map<string, string>();
+  const tabs: any[] = [];
+  for (const i of [0, 1]) { const file = `../src/lib/uiState.ts?settings=${i}`; tabs.push({ i, page: new EventTarget(), window: new EventTarget(), module: await import(file) }); }
+  g.setTimeout = (f: () => void, ms = 0) => after(ms, f);
+  g.setInterval = (f: () => void, ms: number) => { const e = { on: true }; const go = () => { if (e.on) { f(); after(ms, go); } }; after(ms, go); return e; };
+  g.clearInterval = (e: any) => { e.on = false; };
+  Date.now = () => now;
+  g.fetch = (_url: string, o?: any) => new Promise((ok, no) => {
+    const wait = () => (network === 'slow' ? 50 + random() * 1500 : 5 + random() * 20), lost = network === 'failing' && o?.method === 'PUT' && random() < 0.3;
+    after(wait(), () => {
+      if (!lost && o?.method === 'PUT') server = { ...server, ...JSON.parse(o.body).patch };
+      const state = { ...server };
+      after(wait(), () => (lost ? no(new Error('network')) : ok({ ok: true, json: async () => state })));
+    });
+  });
+  try {
+    for (let run = 0; run < SEQUENCES; run++) {
+      network = ['quick', 'slow', 'failing'][run % 3];
+      server = { theme: 'a', order: 'a' };
+      const sequence: string[] = [network], others = [new Set<string>(), new Set<string>()];
+      const show = (tab: any, state: string) => { enter(tab); tab.page.visibilityState = state; tab.page.dispatchEvent(new Event('visibilitychange')); };
+      for (const tab of tabs) {
+        Object.assign(tab, { shows: { ...server }, own: null }); tab.page.visibilityState = 'visible'; enter(tab);
+        tab.stop = tab.module.subscribeUiState((s: any) => {
+          tab.shows = { ...s };
+          if (network !== 'failing' && tab.own && !others[1 - tab.i].has(tab.own.key) && s[tab.own.key] !== tab.own.value) wrong.set('an own change jumped back', sequence.join(' > '));
+        });
+      }
+      for (let k = 0; k < 7; k++) {
+        const tab = pick(tabs), op = pick(['change', 'change', 'change', 'hide', 'wait', 'wait']);
+        if (op === 'change' && tab.page.visibilityState === 'visible') {
+          const key = pick(['theme', 'order']), value = pick(['a', 'b', 'c']);
+          enter(tab); tab.shows[key] = value; tab.own = { key, value }; tab.module.pushUiPatch({ [key]: value }); changes++;
+          others[tab.i].add(key);
+          sequence.push(`${tab.i} ${key}=${value}`);
+        } else if (op === 'hide') { const to = tab.page.visibilityState === 'hidden' ? 'visible' : 'hidden'; show(tab, to); sequence.push(`${tab.i} ${to}`); }
+        const ms = pick([10, 60, 150, 500, 2500]);
+        await pass(ms); sequence.push(`${ms} ms`);
+      }
+      for (const tab of tabs) if (tab.page.visibilityState === 'hidden') show(tab, 'visible');
+      await pass(14000);
+      for (const tab of tabs) {
+        if (JSON.stringify([tab.shows.theme, tab.shows.order]) !== JSON.stringify([server.theme, server.order])) wrong.set(`a tab is stuck (${network})`, `${sequence.join(' > ')}: ${tab.i} shows ${JSON.stringify(tab.shows)}, the server has ${JSON.stringify(server)}`);
+        enter(tab); tab.stop();
+      }
+      await pass(5000); // what is still out
+    }
+  } finally { for (const k of names) { if (had[k] === undefined) delete g[k]; else g[k] = had[k]; } Date.now = realNow; }
+  eq([...wrong], [], `uiState, random: every tab ends with what the server has, in ${SEQUENCES} sequences`);
+  truthy(changes > SEQUENCES, `uiState, random: the sequences do change settings (${changes})`);
 }
 
 // ── theme.ts and the theme in the settings ──

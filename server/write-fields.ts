@@ -95,7 +95,7 @@ export const WRITE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   'lock.refresh': ['ttlSeconds'],
 
   // PUT /api/ui-state, settings of the board. Only the board writes them.
-  'ui-state.put': ['patch', 'cid'],
+  'ui-state.put': ['patch'],
 };
 
 // FROZEN: what a server accepted BEFORE it began to announce its fields. It describes the

@@ -209,8 +209,7 @@ try {
   eq(await openTab(freshPage2), 'Erik', 'S9: ...which is an open tab, not the plus tab');
   await fresh2.close();
   // The same when ui-state arrives late. Until it does, every project looks pinned in the
-  // project list's order, and without waiting the choice would land on Alfa and stay there. The
-  // live stream is off, so only the delayed fetch can bring the state.
+  // project list's order, and without waiting the choice would land on Alfa and stay there.
   const fresh3 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const freshPage3 = await fresh3.newPage();
   await freshPage3.route('**/api/ui-state', async route => {
@@ -218,7 +217,6 @@ try {
     await new Promise(r => setTimeout(r, 1000));
     return route.fallback();
   });
-  await freshPage3.route('**/api/ui-state/stream*', route => route.abort());
   await load(freshPage3, '');
   truthy(await inProject(freshPage3, 'Erik'), 'S9: a new device with a late ui-state still starts in the first pinned project (Erik)');
   await freshPage3.waitForTimeout(500);

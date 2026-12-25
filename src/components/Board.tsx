@@ -32,6 +32,7 @@ import {
   EMPTY_FILTERS, isFilterActive, countCards
 } from '../lib/boardFilter.ts';
 import type { BoardFilters } from '../lib/boardFilter.ts';
+import { onShown } from '../lib/onShown.ts';
 import { missingPlanPath, failedRead, oneAtATime, READ_LIMIT_MS } from '../lib/boardRead.ts';
 import { subscribeFailures, failureIn, setFailure } from '../lib/newCardDrafts.ts';
 import { mergeWriteResponse } from '../lib/boardMerge.ts';
@@ -375,14 +376,14 @@ export default function Board({
     let misses = 0;
     const readings = oneAtATime();
 
-    async function poll() {
+    async function poll(again = false) {
       if (!active) return;
       if (activeCardRef.current) return; // dragging
       if (savingRef.current) return;     // our own write is on its way
       const local = boardRef.current;
       // The first reading is on its way. If it never answers the repeated ones take over.
       if (!local && !loadFailedRef.current && Date.now() - firstAskedRef.current < READ_LIMIT_MS) return;
-      const reading = readings.begin();
+      const reading = readings.begin(again);
       if (!reading) return;
       const saves = pendingSaves.getVersion();
       try {
@@ -456,7 +457,8 @@ export default function Board({
     }
 
     const interval = setInterval(poll, POLL_MS);
-    return () => { active = false; clearInterval(interval); };
+    const off = onShown(() => { void poll(true); });
+    return () => { active = false; clearInterval(interval); off(); };
   }, [projectName]);
 
   // The banner is about a file that the board does not have. If the board has been read

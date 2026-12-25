@@ -14,7 +14,7 @@ import { applyOps, applyCheckResponse } from './apply.ts';
 import { acquireLock, releaseLock, refreshLock, getLock, listLocksForProject, notePendingWriter, moveLocks, startSweeper, isActivelyRefreshed, forceRefusedMessage, ACTIVE_REFRESH_WINDOW_MS, ACTIVE_WINDOW_IS_OVERRIDDEN } from './lock.ts';
 import { cardsToArchiveProtected, listSectionTitles, normalizeDoneKeep, doneKeepError, TOGGLABLE_COLUMNS, normalizeColumnId, dueCards, checkBoardLayout } from './board-rules.ts';
 import { appendEvent, purgeCard, translateCardIds, writerFromReq, diffColumnMoves, readTerminalEvents, recentTerminalEvents, TERMINAL_RETENTION_DAYS } from './card-history.ts';
-import { loadUiState, getUiState, applyUiPatch, addSseClient, renameColumnInUiState, removeColumnFromUiState } from './ui-state.ts';
+import { loadUiState, getUiState, applyUiPatch, renameColumnInUiState, removeColumnFromUiState } from './ui-state.ts';
 import { createCardCore, createHeaderCore } from './create-card.ts';
 import { repairPlanText, countIdIssues } from './repair-ids.ts';
 import { stringTypeError, WRITE_FIELDS, unknownWriteFields, assertMtimeMode, PAUSE_HOLDER_RE } from './write-fields.ts';
@@ -865,7 +865,6 @@ router.get('/api/ui-state', (_req, res) => {
   res.json(getUiState());
 });
 
-// `cid` is the client that sends the change, so that it can ignore its own echo in the stream.
 router.put('/api/ui-state', (req, res) => {
   if (rejectUnknownFields(req, res, 'ui-state.put')) return;
   const body = req.body || {};
@@ -873,22 +872,8 @@ router.put('/api/ui-state', (req, res) => {
   // doneKeep decides what is archived in every project, so a wrong value is refused.
   const invalidDoneKeep = doneKeepError(patch);
   if (invalidDoneKeep) return res.status(400).json(invalidDoneKeep);
-  const next = applyUiPatch(patch, body.cid ? String(body.cid) : null);
+  const next = applyUiPatch(patch);
   res.json(next);
-});
-
-// Sends the current state at once and then every change.
-router.get('/api/ui-state/stream', (req, res) => {
-  res.set({
-    'Content-Type': 'text/event-stream',
-    'Cache-Control': 'no-cache, no-transform',
-    'Connection': 'keep-alive',
-  });
-  res.flushHeaders?.();
-  const remove = addSseClient(res, req.query.cid ? String(req.query.cid) : null);
-  // A comment at intervals, so that a proxy does not close the stream.
-  const hb = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 25000);
-  req.on('close', () => { clearInterval(hb); remove(); });
 });
 
 // Restart from the board (restart.ts).

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback, type SetStateAction } from 'react';
 import { listProjects } from './lib/api.ts';
+import { onShown } from './lib/onShown.ts';
 import { fetchUiState, pushUiPatch, subscribeUiState, saveDoneKeep } from './lib/uiState.ts';
 import { normalizeDoneKeep, DONE_KEEP_DEFAULT } from './lib/doneKeep.ts';
 import {
@@ -167,7 +168,8 @@ export default function App() {
     const next = settingsFromUiState({ ...settings, ...rest });
     setSettings(next);
     writeCachedSettings(safeStorage(), next);
-    pushUiPatch(next);
+    // Only what was changed: the others may be older here than on the server.
+    pushUiPatch(Object.fromEntries(Object.keys(rest).map(k => [k, next[k as keyof typeof next]])));
   }
   // An answer from the server, or a change from another device.
   function applyRemoteSettings(state: any) {
@@ -224,6 +226,7 @@ export default function App() {
   useEffect(() => {
     refresh();
     const timer = setInterval(refresh, 30000);
+    const off = onShown(refresh);
     // Back and forward in the browser.
     function onHash() {
       setCurrentRaw(readHash());
@@ -231,12 +234,13 @@ export default function App() {
     window.addEventListener('hashchange', onHash);
     return () => {
       clearInterval(timer);
+      off();
       window.removeEventListener('hashchange', onHash);
     };
   }, []);
 
   // Fetches the pins and the order. An empty server gets the values of this device. Changes
-  // from other devices arrive over SSE.
+  // from other tabs and devices are read at intervals.
   useEffect(() => {
     let cancelled = false;
     fetchUiState().then((s) => {

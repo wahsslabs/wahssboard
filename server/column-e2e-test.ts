@@ -522,7 +522,7 @@ try {
   {
     // Hidden and collapsed columns, for K2 and for another project with the same id.
     const patch = { hiddenCols: { K2: ['empty-own', 'later'], OTHER: ['empty-own'] }, collapsedCols: { K2: ['ready-for-deploy', 'empty-own'], OTHER: ['ready-for-deploy'] } };
-    eq((await api('PUT', '/api/ui-state', { cid: 'e2e', patch })).status, 200, 'column rename: the UI state is prepared');
+    eq((await api('PUT', '/api/ui-state', { patch })).status, 200, 'column rename: the UI state is prepared');
     const before = read(planK2);
     const r = await cli('K2', ['column', 'rename', 'ready-for-deploy', 'Ready to ship']);
     eq([r.code, r.out], [0, 'renamed\tready-for-deploy\t→ ready-to-ship\tReady to ship\n'], `column rename: an own column is renamed (${r.err})`);

@@ -82,8 +82,7 @@ curl -s -X POST http://127.0.0.1:5004/api/cards/my-project \
 | `PUT /api/lock/:lockId/refresh` | `ttlSeconds` | Renews a lock |
 | `DELETE /api/lock/:lockId` | | Releases a lock |
 | `GET /api/ui-state` | | The board's settings |
-| `PUT /api/ui-state` | `patch`, `cid` | Changes them |
-| `GET /api/ui-state/stream` | | Sends them at every change, as server-sent events |
+| `PUT /api/ui-state` | `patch` | Changes them |
 | `POST /api/restart` | | Restarts a server that runs as a service from a clone of the source on macOS. `409` everywhere else |
 
 ## A card

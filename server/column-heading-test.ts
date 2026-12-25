@@ -25,14 +25,14 @@
 // takes text away.
 // - The ids in the UI state follow a rename and a deletion.
 
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parsePlan, serializePlan, isColumnHeadingLine, columnHeadingLine, columnDef, __testing__ } from './parser.ts';
 import { deriveColumnId, customColumnId, isReservedColumnId, normalizeColumnId, resolveColumn, customColumnHeadingLine, TOP_INSERT_COLUMNS, TOGGLABLE_COLUMNS, DUE_EXCLUDED_COLUMNS } from './columns.ts';
 import { defaultInsertPos, defaultTargetColumn, dueCards, localDateString } from './board-rules.ts';
 import { addColumn as addColumnCore, renameColumn as renameColumnCore, deleteColumn as deleteColumnCore, columnNameError, firstTextLine, __testing__ as opsTesting } from './column-ops.ts';
-import { addSseClient, applyUiPatch, loadUiState, removeColumnFromState, removeColumnFromUiState, renameColumnInState, renameColumnInUiState } from './ui-state.ts';
+import { applyUiPatch, getUiState, loadUiState, removeColumnFromState, removeColumnFromUiState, renameColumnInState, renameColumnInUiState } from './ui-state.ts';
 
 const { COLUMN_DEFS } = __testing__;
 
@@ -866,7 +866,7 @@ const deleteColumn = deleteColumnCore as (...a: Parameters<typeof deleteColumnCo
   eq(out, { ...base, hiddenCols: { P: ['later', 'ready-to-ship'], Q: ['ready-for-deploy'] }, collapsedCols: { P: ['ready-to-ship', 'waiting'], Q: [] } },
     'ui-state: the project\'s hidden and collapsed columns change id, other projects and keys are untouched');
   eq(base, copy, 'ui-state: the input is not mutated');
-  // Nothing to change: the same object comes back, so nothing is saved or sent.
+  // Nothing to change: the same object comes back, so nothing is saved.
   eq([renameColumnInState(base, 'P', 'no-such', 'x') === base, renameColumnInState(base, 'Unknown', 'later', 'x') === base, renameColumnInState(base, 'P', 'later', 'later') === base], [true, true, true],
     'ui-state: without a match, for an unknown project and for the same id the same object is returned');
   // The new id is already there, a key left over: one entry, not two.
@@ -877,23 +877,21 @@ const deleteColumn = deleteColumnCore as (...a: Parameters<typeof deleteColumnCo
     'ui-state: a deleted column is removed from the project\'s lists, other projects are untouched');
   eq([base, removeColumnFromState(base, 'P', 'no-such') === base, removeColumnFromState(base, 'Unknown', 'later') === base], [copy, true, true], 'ui-state: a deletion without a match gives the same object, and the input is not mutated');
 
-  // Open tabs get the new state over the SSE stream, and the file is saved.
+  // The state that a board reads has the change, and so has the file.
   const folder = mkdtempSync(join(tmpdir(), 'wahss-column-ui-'));
   try {
     const file = join(folder, 'ui-state.json');
     loadUiState(file);
-    applyUiPatch(base, null, file);
-    const sent: any[] = [];
-    const close = addSseClient({ write: (line: string) => sent.push(JSON.parse(line.replace(/^data: /, ''))) });
-    sent.length = 0; // the first message is the state at connection
+    applyUiPatch(base, file);
+    const columns = () => [getUiState(), JSON.parse(readFileSync(file, 'utf8'))].map(s => [s.hiddenCols.P, s.collapsedCols.P]);
     renameColumnInUiState('P', 'ready-for-deploy', 'ready-to-ship', file);
-    eq(sent.map(m => [m.cid, m.state.hiddenCols.P, m.state.collapsedCols.P]), [[null, ['later', 'ready-to-ship'], ['ready-to-ship', 'waiting']]], 'ui-state: a rename is sent to open tabs');
+    eq(columns(), Array(2).fill([['later', 'ready-to-ship'], ['ready-to-ship', 'waiting']]), 'ui-state: a rename is in the state and in the file');
     removeColumnFromUiState('P', 'ready-to-ship', file);
-    eq(sent.slice(1).map(m => [m.cid, m.state.hiddenCols.P, m.state.collapsedCols.P]), [[null, ['later'], ['waiting']]], 'ui-state: a deletion is sent to open tabs');
+    eq(columns(), Array(2).fill([['later'], ['waiting']]), 'ui-state: a deletion is in the state and in the file');
     eq(JSON.parse(readFileSync(file, 'utf8')).hiddenCols.P, ['later'], 'ui-state: and the state is saved');
+    rmSync(file);
     removeColumnFromUiState('P', 'no-such', file);
-    eq(sent.length, 2, 'ui-state: without a change nothing is sent');
-    close();
+    eq(existsSync(file), false, 'ui-state: without a change nothing is saved');
   } finally { rmSync(folder, { recursive: true, force: true }); }
 }
 
