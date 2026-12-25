@@ -1,0 +1,17 @@
+// Turns server/, bin/ and the hooks into JavaScript for the npm package (tools/package/build.ts), since Node
+// does not run .ts files under node_modules. Everywhere else Node runs the .ts files directly.
+{
+  "extends": "./tsconfig.strict.json",
+  "compilerOptions": {
+    // bin/wahss-mcp.mjs belongs to the repository and does not go along.
+    "allowJs": false,
+    "checkJs": false,
+    "noEmit": false,
+    "noEmitOnError": true,
+    "rootDir": ".",
+    "outDir": "build/npm",
+    "removeComments": true
+  },
+  "include": ["server/**/*.ts", "bin/**/*.ts", ".claude/hooks/*.ts"],
+  "exclude": ["server/**/*-test.ts"]
+}

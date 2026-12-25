@@ -1,0 +1,1616 @@
+{
+  "_meta": {
+    "description": "Wahssboard is a kanban board for the PLAN.md files in a developer's projects. The user interface is used to read, create, move, edit and archive cards. The same files are written by AI coding agents.",
+    "audience": "Developers who work together with AI agents",
+    "product": "Local web app (desktop and phone), open source",
+    "tone": "Short, plain and direct. Sentence case – never capitalise every word. Column names (Backlog, Doing, Review, Done, Discovery, Waiting, Later), PLAN.md, ARCHIVE.md and agent names are data and stay untranslated.",
+    "placeholders": "{name} style placeholders must be kept exactly as they are, in any order. Plural entries have the forms one and other (Intl.PluralRules)."
+  },
+  "common.close": {
+    "description": "Accessible name of an X button that closes a panel, banner or dialog."
+  },
+  "common.closeInline": {
+    "description": "Small lowercase text link that dismisses the red error bar at the top of the board.",
+    "max_length": 10
+  },
+  "common.cancel": {
+    "description": "Button that leaves a dialog or the card panel without doing anything.",
+    "max_length": 10
+  },
+  "common.edit": {
+    "description": "Heading of the card panel when an existing card is open, and tooltip of the pencil button on a section header.",
+    "max_length": 12
+  },
+  "common.remove": {
+    "description": "Tooltip of the trash button on a section header.",
+    "max_length": 12
+  },
+  "common.reload": {
+    "description": "Button that re-reads the board from disk after the file was changed elsewhere.",
+    "max_length": 10
+  },
+  "common.retry": {
+    "description": "Button that repeats a failed action (loading the board, restarting the server).",
+    "max_length": 14
+  },
+  "common.loading": {
+    "description": "Placeholder while the archive is being fetched."
+  },
+  "common.noneOption": {
+    "description": "Empty option in the value and type select boxes of the card panel.",
+    "max_length": 12
+  },
+  "common.more": {
+    "description": "Shows how many items are hidden: banners in the banner stack, or operations in a failed queued write.",
+    "max_length": 14,
+    "placeholders": "{count} is the number of hidden items."
+  },
+  "common.ofTotal": {
+    "description": "Counter such as \"3 of 12\" in the filter pill and under the archive list.",
+    "max_length": 20,
+    "placeholders": "{shown} is the number shown, {total} the total. {shown} is bold in the filter pill."
+  },
+  "app.serverError": {
+    "description": "Full-page error when the project list cannot be fetched.",
+    "placeholders": "{message} is the error text from the browser or server."
+  },
+  "app.initializing": {
+    "description": "Full-page placeholder before a project has been chosen."
+  },
+  "app.noProjects": {
+    "description": "Shown instead of the board when no project is registered.",
+    "placeholders": "{command} is a shell command in code style."
+  },
+  "time.justNow": {
+    "description": "Relative time in the toolbar for something that happened less than a minute ago.",
+    "max_length": 10
+  },
+  "time.minutesAgo": {
+    "description": "Compact relative time in minutes, in the toolbar.",
+    "max_length": 14,
+    "placeholders": "{count} is whole minutes."
+  },
+  "time.hoursAgo": {
+    "description": "Compact relative time in hours, in the toolbar.",
+    "max_length": 14,
+    "placeholders": "{count} is whole hours."
+  },
+  "time.daysAgo": {
+    "description": "Compact relative time in days, in the toolbar.",
+    "max_length": 14,
+    "placeholders": "{count} is whole days."
+  },
+  "agent.unknown": {
+    "description": "Name used for an AI agent whose name is not known, in the middle of a sentence."
+  },
+  "agent.unknownCapital": {
+    "description": "Name used for an AI agent whose name is not known, at the start of a sentence."
+  },
+  "agent.terminal": {
+    "description": "Name shown for a person who wrote with the wahss command in a terminal, where an agent's name is otherwise shown. The computer program where you type commands."
+  },
+  "status.waitingForCommit": {
+    "description": "Toolbar status while writes are paused because a git commit hook is running.",
+    "max_length": 20
+  },
+  "status.queued": {
+    "description": "Number of agent writes waiting in the queue, next to the waiting-for-commit status.",
+    "max_length": 16,
+    "placeholders": "{count} is the number of queued writes."
+  },
+  "status.queuedTitle": {
+    "description": "Tooltip on the queued-writes counter.",
+    "placeholders": "{count} is the number of queued writes."
+  },
+  "status.saving": {
+    "description": "Toolbar status while a change is being saved.",
+    "max_length": 12
+  },
+  "status.writing": {
+    "description": "Toolbar status while an AI agent holds a write lock.",
+    "max_length": 26,
+    "placeholders": "{name} is the agent name, for example Code."
+  },
+  "status.editedByAgent": {
+    "description": "Toolbar status: the last change to the file came from an agent.",
+    "max_length": 26,
+    "placeholders": "{name} is the agent name, for example Code."
+  },
+  "status.changed": {
+    "description": "Toolbar status: the file was last changed by an unknown source, for example a text editor or git. Followed by the time.",
+    "max_length": 20
+  },
+  "status.editedByMe": {
+    "description": "Toolbar status: the last change came from the user, on this or another device.",
+    "max_length": 20
+  },
+  "board.errorPrefix": {
+    "description": "Error shown when the board cannot be loaded.",
+    "placeholders": "{message} is the error text."
+  },
+  "board.fileMissingTitle": {
+    "description": "Heading shown instead of the board when the project's PLAN.md does not exist.",
+    "placeholders": "{project} is the project name."
+  },
+  "board.fileMissing": {
+    "description": "Below board.fileMissingTitle: where the file should be and what to do. A 'Try again' button follows.",
+    "placeholders": "{path} is the full path of the file. {command} is the shell command wahss init, shown as code."
+  },
+  "board.loading": {
+    "description": "Placeholder while a project's board is loading.",
+    "placeholders": "{project} is the project name."
+  },
+  "board.screenReaderDrag": {
+    "description": "Screen reader instruction for a draggable card."
+  },
+  "board.doneFoot": {
+    "description": "Footer of the Done column.",
+    "max_length": 80,
+    "placeholders": "{count} is how many cards Done keeps (5, 10, 20 or 50)."
+  },
+  "board.openArchive": {
+    "description": "Link in the Done column footer.",
+    "max_length": 18
+  },
+  "board.pile": {
+    "description": "Chip on a dragged section header showing how many cards move with it.",
+    "max_length": 16,
+    "placeholders": "{count} is the number of cards under the header."
+  },
+  "board.conflictTitle": {
+    "description": "Title of the red bar after a drag was rejected because the file changed.",
+    "max_length": 40,
+    "placeholders": "{name} is the agent name."
+  },
+  "board.conflictMessage": {
+    "description": "Explanation under the conflict title."
+  },
+  "board.changedElsewhere": {
+    "description": "Banner while the card panel has unsaved text and the file changed from another device."
+  },
+  "board.changedUnknown": {
+    "description": "Banner while the card panel has unsaved text and the file was changed by an unknown source, for example a text editor or git."
+  },
+  "board.changedBy": {
+    "description": "Banner while the card panel has unsaved text and an agent changed the file.",
+    "placeholders": "{name} is the agent name."
+  },
+  "board.confirmDiscardReload": {
+    "description": "Browser confirm dialog before reloading over unsaved panel text."
+  },
+  "error.withContext": {
+    "description": "Error bar combining what failed with why.",
+    "placeholders": "{context} is a short failure text, {message} the underlying error."
+  },
+  "error.saveFailed": {
+    "description": "Error when a change could not be saved."
+  },
+  "error.save": {
+    "description": "Error in the settings menu when a setting could not be saved."
+  },
+  "error.create": {
+    "description": "Error in the card panel when creating a card failed."
+  },
+  "error.archive": {
+    "description": "Error in the card panel when archiving failed."
+  },
+  "error.move": {
+    "description": "Error in the card panel when moving a card failed."
+  },
+  "error.delete": {
+    "description": "Error in the card panel when deleting a card failed."
+  },
+  "error.emptyTitle": {
+    "description": "Validation error in the card panel."
+  },
+  "error.noBoard": {
+    "description": "Internal error: an action was attempted before the board was loaded."
+  },
+  "error.fieldClash": {
+    "description": "Error when a save is stopped because the file and the user changed the same field. The panel shows its conflict banner instead; this text is the fallback."
+  },
+  "error.boardNotLoaded": {
+    "description": "Internal error when adding a column before the board is loaded."
+  },
+  "error.noCreateMode": {
+    "description": "Internal error when saving a new card with no open create form."
+  },
+  "error.slotGone": {
+    "description": "Error after choosing a move target that disappeared."
+  },
+  "error.createHeader": {
+    "description": "Error when creating a section header failed."
+  },
+  "error.updateHeader": {
+    "description": "Error when renaming a section header failed."
+  },
+  "error.deleteHeader": {
+    "description": "Error when deleting a section header failed."
+  },
+  "error.archiveMissing": {
+    "description": "Archive view error: the project has no archive file."
+  },
+  "error.archiveRead": {
+    "description": "Archive view error when the archive cannot be read."
+  },
+  "error.serverStatus": {
+    "description": "Error when a setting was rejected without a message.",
+    "placeholders": "{status} is the HTTP status code."
+  },
+  "settings.title": {
+    "description": "Name of the gear button in the header and its menu.",
+    "max_length": 14
+  },
+  "settings.newCards": {
+    "description": "Section heading in the settings menu.",
+    "max_length": 20
+  },
+  "settings.defaultAssigned": {
+    "description": "Label of the select that decides who a new card is assigned to.",
+    "max_length": 24
+  },
+  "settings.keepInDone": {
+    "description": "Label of the select for how many cards the Done column keeps. Done is a column name and is not translated.",
+    "max_length": 18
+  },
+  "settings.cardCount": {
+    "description": "A number of cards: the Done limit options and the counter next to a column in the settings menu.",
+    "max_length": 14,
+    "placeholders": "{count} is the number of cards."
+  },
+  "settings.doneHint": {
+    "description": "Help text under the Done limit.",
+    "max_length": 60
+  },
+  "settings.appearance": {
+    "description": "Section heading in the settings menu for theme and language.",
+    "max_length": 20
+  },
+  "settings.theme": {
+    "description": "Label of the colour theme select.",
+    "max_length": 18
+  },
+  "theme.system": {
+    "description": "Theme option: follow the operating system.",
+    "max_length": 16
+  },
+  "theme.light": {
+    "description": "Theme option: light.",
+    "max_length": 16
+  },
+  "theme.dark": {
+    "description": "Theme option: dark.",
+    "max_length": 16
+  },
+  "settings.language": {
+    "description": "Label of the interface language select.",
+    "max_length": 18
+  },
+  "language.system": {
+    "description": "Language option: follow the browser language.",
+    "max_length": 12
+  },
+  "language.en": {
+    "description": "Language option: English. The name of the language in the language itself – never translate.",
+    "max_length": 12
+  },
+  "language.sv": {
+    "description": "Language option: Swedish. The name of the language in the language itself – never translate.",
+    "max_length": 12
+  },
+  "settings.extraColumns": {
+    "description": "Section heading for the optional columns.",
+    "max_length": 24
+  },
+  "settings.columnHasCards": {
+    "description": "Tooltip on a column that cannot be hidden because it has cards.",
+    "placeholders": "{count} is the number of cards."
+  },
+  "settings.addColumnTitle": {
+    "description": "Tooltip on the button that adds a missing column.",
+    "placeholders": "{name} is a column name and is not translated."
+  },
+  "settings.addColumn": {
+    "description": "Lowercase hint to the right of a column that can be added.",
+    "max_length": 10
+  },
+  "settings.footnote": {
+    "description": "Footnote of the settings menu. The column names are data and are not translated.",
+    "max_length": 100
+  },
+  "settings.newColumn": {
+    "description": "Button last in the column list of the settings menu. Opens a dialog where the user names the column.",
+    "max_length": 24
+  },
+  "toolbar.clearAllTitle": {
+    "description": "Tooltip on the filter pill that shows how many cards are visible."
+  },
+  "toolbar.searchPlaceholder": {
+    "description": "Placeholder of the search field in the toolbar (200 px wide).",
+    "max_length": 26
+  },
+  "toolbar.clearSearch": {
+    "description": "Button that empties the search field."
+  },
+  "toolbar.filterTitle": {
+    "description": "Tooltip on the Filter button."
+  },
+  "toolbar.filter": {
+    "description": "Toolbar button that opens the filter menu.",
+    "max_length": 8
+  },
+  "toolbar.archive": {
+    "description": "Toolbar button that opens the archive (noun).",
+    "max_length": 8
+  },
+  "toolbar.archiveTitle": {
+    "description": "Tooltip on the archive button. ARCHIVE.md is a file name."
+  },
+  "filter.searchHead": {
+    "description": "Heading above the search field inside the filter menu on narrow screens.",
+    "max_length": 16
+  },
+  "filter.searchPlaceholder": {
+    "description": "Placeholder of the search field inside the filter menu.",
+    "max_length": 24
+  },
+  "filter.head": {
+    "description": "Heading above the select boxes in the filter menu.",
+    "max_length": 16
+  },
+  "filter.priorityLabel": {
+    "description": "Accessible name of the value filter."
+  },
+  "filter.typeLabel": {
+    "description": "Accessible name of the type filter."
+  },
+  "filter.assignedLabel": {
+    "description": "Accessible name of the assignee filter."
+  },
+  "filter.priorityAll": {
+    "description": "First option of the value filter: no filtering.",
+    "max_length": 14
+  },
+  "filter.typeAll": {
+    "description": "First option of the type filter: no filtering.",
+    "max_length": 14
+  },
+  "filter.assignedAll": {
+    "description": "First option of the assignee filter: no filtering.",
+    "max_length": 18
+  },
+  "filter.clear": {
+    "description": "Button at the bottom of the filter menu.",
+    "max_length": 34,
+    "placeholders": "{shown} is the number of visible cards, {total} all cards."
+  },
+  "priority.high": {
+    "description": "Label of the card value (priority) stored as high.",
+    "max_length": 10
+  },
+  "priority.medium": {
+    "description": "Label of the card value (priority) stored as medium.",
+    "max_length": 10
+  },
+  "priority.low": {
+    "description": "Label of the card value (priority) stored as low.",
+    "max_length": 10
+  },
+  "type.story": {
+    "description": "Label of the card type story. Shown in capitals on the card badge.",
+    "max_length": 8
+  },
+  "type.task": {
+    "description": "Label of the card type task. Shown in capitals on the card badge.",
+    "max_length": 8
+  },
+  "type.bug": {
+    "description": "Label of the card type bug. Shown in capitals on the card badge.",
+    "max_length": 8
+  },
+  "assigned.human": {
+    "description": "Assignee: a person rather than an AI agent.",
+    "max_length": 12
+  },
+  "assigned.unassigned": {
+    "description": "Assignee option: nobody is assigned.",
+    "max_length": 14
+  },
+  "assigned.none": {
+    "description": "Default assignee setting: new cards get no assignee.",
+    "max_length": 12
+  },
+  "card.priorityTitle": {
+    "description": "Tooltip on a card with a value set.",
+    "placeholders": "{value} is the value label in lower case."
+  },
+  "card.lockedBy": {
+    "description": "Tooltip on a card that another client is writing to.",
+    "placeholders": "{name} is the id of the client holding the lock."
+  },
+  "card.unknownLocker": {
+    "description": "Used in the locked-by tooltip when the lock holder is not known."
+  },
+  "card.locked": {
+    "description": "Chip on a locked card.",
+    "max_length": 8
+  },
+  "card.assignedTitle": {
+    "description": "Tooltip on the assignee icon of a card.",
+    "placeholders": "{name} is a person label or an agent name."
+  },
+  "card.sizeTitle": {
+    "description": "Tooltip on the size chip of a card. Size is the estimate set on the card."
+  },
+  "card.commentsTitle": {
+    "description": "Tooltip on the number of comments shown on a card.",
+    "placeholders": "{count} is a number."
+  },
+  "comments.heading": {
+    "description": "Heading of the comment thread in the card panel.",
+    "max_length": 20
+  },
+  "comments.placeholder": {
+    "description": "Placeholder in the field for a new comment."
+  },
+  "comments.new": {
+    "description": "Screen-reader name of the field for a new comment."
+  },
+  "comments.add": {
+    "description": "Button that posts the comment written in the field. A verb.",
+    "max_length": 14
+  },
+  "comments.empty": {
+    "description": "Shown in the comment section of a card that has no comments."
+  },
+  "comments.you": {
+    "description": "Author name shown on a comment the reader wrote on the board themselves. The second-person pronoun, capitalised.",
+    "max_length": 10
+  },
+  "comments.edited": {
+    "description": "Marker after the time of a comment whose text has been changed. Lower case, follows a middle dot.",
+    "max_length": 12
+  },
+  "comments.editedTitle": {
+    "description": "Tooltip on the edited marker.",
+    "placeholders": "{time} is a date and time, {name} the name of who changed it (or the word for 'You')."
+  },
+  "comments.edit": {
+    "description": "Screen-reader name of the pencil button on a comment."
+  },
+  "comments.delete": {
+    "description": "Screen-reader name of the bin button on a comment."
+  },
+  "comments.text": {
+    "description": "Screen-reader name of the field where an existing comment is changed."
+  },
+  "comments.confirmDelete": {
+    "description": "Confirmation dialog before a comment is removed."
+  },
+  "comments.showOlder": {
+    "description": "Button under the five newest comments that shows the rest.",
+    "placeholders": "{count} is the number of older comments."
+  },
+  "panel.saveAsNew": {
+    "description": "Button that saves the text of a row (comment or checklist item) as a new row, because the row being edited no longer exists.",
+    "max_length": 16
+  },
+  "panel.unsentLost": {
+    "description": "Added as its own paragraph to the question before archiving or deleting a card, when the user has typed a comment or checklist item that has not been saved."
+  },
+  "error.archiveTextFailed": {
+    "description": "Shown when a card could not be archived because a comment or checklist item that was still being saved could not be saved."
+  },
+  "error.archiveSaveFailed": {
+    "description": "Shown when a card could not be archived because some other change to it that was still being saved could not be saved (its title, its text, a ticked item)."
+  },
+  "panel.archiving": {
+    "description": "Status line in the panel's footer after the user confirmed archiving the card: every field is disabled until it is done. The server is answering."
+  },
+  "panel.archivingAfterCommit": {
+    "description": "Status line in the panel's footer after the user confirmed archiving the card: every field is disabled until it is done. A git commit is running, and the card is archived when it finishes."
+  },
+  "panel.deleting": {
+    "description": "Status line in the panel's footer after the user confirmed deleting the card: every field is disabled until it is done. The server is answering."
+  },
+  "panel.deletingAfterCommit": {
+    "description": "Status line in the panel's footer after the user confirmed deleting the card: every field is disabled until it is done. A git commit is running, and the card is deleted when it finishes."
+  },
+  "panel.looseText": {
+    "description": "Notice above a comment or checklist item the user wrote that did not reach the file: the save failed, or the page was reloaded while it was on its way. It may still have been saved, so the text hedges."
+  },
+  "panel.looseSame": {
+    "description": "Notice above a comment or checklist item the user wrote whose save was never confirmed, when the card already has a row with exactly the same text. Either it was saved after all, or it is another row, so the text hedges. Shown with the buttons Discard and Save anyway."
+  },
+  "panel.saveAnyway": {
+    "description": "Button under the notice that the card already has the same text: saves the text once more, as one more row.",
+    "max_length": 16
+  },
+  "panel.looseFrom": {
+    "description": "Line under a notice about unsaved text: what the comment or checklist item said before the user changed it. {text} is that earlier text."
+  },
+  "panel.checklistOrphan": {
+    "description": "Notice above a text the user was writing as a change to a checklist item that has since been changed or removed by someone else."
+  },
+  "panel.checklistStranded": {
+    "description": "Notice above text the user typed for a checklist item, shown when the card has turned into a Markdown card and the checklist fields no longer exist."
+  },
+  "comments.orphan": {
+    "description": "Notice above a text the user was writing as a change to a comment that has since been changed or removed by someone else."
+  },
+  "card.checklistTitle": {
+    "description": "Tooltip on the count (2/5) of ticked checklist items on a card.",
+    "placeholders": "{done} and {total} are numbers."
+  },
+  "card.pending": {
+    "description": "Chip on a card whose change waits for a git commit to finish.",
+    "max_length": 22
+  },
+  "card.pendingTitle": {
+    "description": "Tooltip on the waiting chip."
+  },
+  "card.failed": {
+    "description": "Chip on a card whose change could not be saved.",
+    "max_length": 16
+  },
+  "card.failedTitle": {
+    "description": "Tooltip on the not-saved chip."
+  },
+  "section.edit": {
+    "description": "Name of the button that renames a section header."
+  },
+  "section.move": {
+    "description": "Name of the button and menu that move a section header with its cards."
+  },
+  "section.moveTitle": {
+    "description": "Tooltip on the move-section button."
+  },
+  "section.delete": {
+    "description": "Accessible name of the button that deletes a section header."
+  },
+  "section.deleteNamed": {
+    "description": "Tooltip on the delete button in list view.",
+    "placeholders": "{title} is the header text."
+  },
+  "section.listRowTitle": {
+    "description": "Tooltip on a section header row in list view.",
+    "placeholders": "{title} is the header text."
+  },
+  "section.newPlaceholder": {
+    "description": "Placeholder of the inline field for a new section header.",
+    "max_length": 24
+  },
+  "section.inputPlaceholder": {
+    "description": "Placeholder of the inline header field in list view.",
+    "max_length": 46
+  },
+  "column.readOnly": {
+    "description": "Small label on a column that cannot be edited.",
+    "max_length": 10
+  },
+  "column.listTitle": {
+    "description": "Tooltip on the list view button of a column.",
+    "placeholders": "{name} is a column name and is not translated."
+  },
+  "column.listAria": {
+    "description": "Accessible name of the list view button.",
+    "placeholders": "{name} is a column name."
+  },
+  "column.collapse": {
+    "description": "Button that collapses a column to a narrow strip.",
+    "placeholders": "{name} is a column name."
+  },
+  "column.addHeader": {
+    "description": "Accessible name of the heading button in a column header."
+  },
+  "column.addHeaderTop": {
+    "description": "Tooltip on the button that adds a section header first in a column."
+  },
+  "column.addCard": {
+    "description": "Accessible name of the plus button in a column header."
+  },
+  "column.addCardTitle": {
+    "description": "Tooltip on the plus button in a column header."
+  },
+  "column.showTitle": {
+    "description": "Tooltip on a collapsed column strip.",
+    "placeholders": "{name} is a column name."
+  },
+  "column.showAria": {
+    "description": "Accessible name of a collapsed column strip.",
+    "placeholders": "{name} is a column name."
+  },
+  "column.menu": {
+    "description": "Accessible name and tooltip of the three-dot button in a column heading, and of its menu.",
+    "placeholders": "{name} is a column name."
+  },
+  "column.rename": {
+    "description": "Menu item that renames the column (verb).",
+    "max_length": 20
+  },
+  "column.remove": {
+    "description": "Menu item that deletes the column (verb).",
+    "max_length": 20
+  },
+  "column.removeBlocked": {
+    "description": "Help text in the column menu when Delete is unavailable because the column has cards.",
+    "max_length": 60
+  },
+  "column.renameNamed": {
+    "description": "Accessible name and tooltip of the pencil button next to a column in the settings menu.",
+    "placeholders": "{name} is a column name."
+  },
+  "column.removeNamed": {
+    "description": "Accessible name and tooltip of the trash button next to a column in the settings menu.",
+    "placeholders": "{name} is a column name."
+  },
+  "columnForm.addHeading": {
+    "description": "Title of the dialog that adds a column.",
+    "max_length": 30
+  },
+  "columnForm.renameHeading": {
+    "description": "Title of the dialog that renames a column.",
+    "placeholders": "{name} is the current column name."
+  },
+  "columnForm.deleteHeading": {
+    "description": "Title of the dialog that confirms deleting a column.",
+    "placeholders": "{name} is a column name."
+  },
+  "columnForm.deleteBody": {
+    "description": "Text of the delete-column dialog."
+  },
+  "columnForm.name": {
+    "description": "Label of the column name field.",
+    "max_length": 20
+  },
+  "columnForm.place": {
+    "description": "Label of the select for where in the board a new column goes.",
+    "max_length": 20
+  },
+  "columnForm.placeLast": {
+    "description": "Option: the new column goes last, to the far right.",
+    "max_length": 20
+  },
+  "columnForm.placeBefore": {
+    "description": "Option: the new column goes to the left of an existing column.",
+    "placeholders": "{name} is a column name."
+  },
+  "columnForm.add": {
+    "description": "Primary button of the dialog that adds a column.",
+    "max_length": 20
+  },
+  "columnForm.rename": {
+    "description": "Primary button of the dialog that renames a column.",
+    "max_length": 20
+  },
+  "columnForm.remove": {
+    "description": "Primary button of the delete-column dialog.",
+    "max_length": 20
+  },
+  "columnForm.waiting": {
+    "description": "Status in the column dialog while the write waits for a running git commit in the project. Cancel is the button next to it."
+  },
+  "columnForm.nameEmpty": {
+    "description": "Error in the column dialog: the name field is empty."
+  },
+  "columnForm.nameTaken": {
+    "description": "Error in the column dialog: another column has the same name, or one that counts as the same.",
+    "placeholders": "{name} is the name of the existing column."
+  },
+  "columnForm.nameBuiltIn": {
+    "description": "Error when a column is renamed to a built-in name such as Done.",
+    "placeholders": "{name} is the built-in column name and is not translated."
+  },
+  "columnForm.nameInvalid": {
+    "description": "Error in the column dialog: the name can't be written as a heading."
+  },
+  "columnForm.fileChanged": {
+    "description": "Error in the column dialog: someone else wrote to the file. What the user typed is still in the field."
+  },
+  "columnForm.stillPaused": {
+    "description": "Error in the column dialog after waiting very long for a git commit."
+  },
+  "columnForm.gone": {
+    "description": "Error in the column dialog: the column disappeared while the dialog was open.",
+    "placeholders": "{name} is the column name as it was."
+  },
+  "columnForm.hasText": {
+    "description": "Error when deleting a column that looks empty on the board but has text in the file."
+  },
+  "columnForm.noServer": {
+    "description": "Error in the column dialog when the request never reached the server."
+  },
+  "columnForm.failed": {
+    "description": "First half of an error message; the technical reason follows after a colon."
+  },
+  "columnForm.hasCards": {
+    "description": "Error when deleting a column that got cards while the dialog was open.",
+    "placeholders": "{count} is the number of cards."
+  },
+  "insert.placeholder": {
+    "description": "Accessible name of the dashed box marking where a new card goes."
+  },
+  "insert.card": {
+    "description": "Button in the gap between cards: add a card here.",
+    "max_length": 16
+  },
+  "insert.header": {
+    "description": "Button in the gap between cards: add a section header here.",
+    "max_length": 18
+  },
+  "insert.here": {
+    "description": "Accessible name of the thin clickable gap between cards."
+  },
+  "list.card": {
+    "description": "Short button in list view: add a card here (next to a plus icon).",
+    "max_length": 8
+  },
+  "list.header": {
+    "description": "Short button in list view: add a section header here (next to a heading icon).",
+    "max_length": 8
+  },
+  "list.addCardHere": {
+    "description": "Tooltip on the add-card button between rows."
+  },
+  "list.addHeaderHere": {
+    "description": "Tooltip on the add-header button between rows."
+  },
+  "list.mode": {
+    "description": "Hint next to the column name in list view.",
+    "max_length": 28
+  },
+  "list.addCardTop": {
+    "description": "Button in the list view header."
+  },
+  "list.close": {
+    "description": "Button that leaves list view."
+  },
+  "list.empty": {
+    "description": "Shown in list view for an empty column.",
+    "max_length": 16
+  },
+  "list.addFirst": {
+    "description": "Link next to the empty-column text.",
+    "max_length": 20
+  },
+  "move.button": {
+    "description": "Button in the card panel that opens the move menu (verb).",
+    "max_length": 8
+  },
+  "move.card": {
+    "description": "Accessible name of the card move menu."
+  },
+  "move.title": {
+    "description": "Heading of the move menu.",
+    "placeholders": "{title} is the card or header title."
+  },
+  "move.count": {
+    "description": "Number of cards that move with a section, after the menu heading.",
+    "max_length": 16,
+    "placeholders": "{count} is the number of cards."
+  },
+  "move.here": {
+    "description": "Hint marking the column the card is already in.",
+    "max_length": 6
+  },
+  "move.back": {
+    "description": "Accessible name of the back row in the move menu.",
+    "placeholders": "{name} is a column name."
+  },
+  "move.top": {
+    "description": "Move target: first in the column.",
+    "max_length": 16
+  },
+  "move.topTaking": {
+    "description": "Move target: first in the column, which also adopts cards that have no header.",
+    "max_length": 36,
+    "placeholders": "{count} is the number of loose cards."
+  },
+  "move.before": {
+    "description": "Move target: before a section header.",
+    "placeholders": "{title} is the header text."
+  },
+  "move.after": {
+    "description": "Move target: after a section.",
+    "placeholders": "{title} is the header text."
+  },
+  "move.under": {
+    "description": "Move target: at the end of a section.",
+    "placeholders": "{title} is the header text."
+  },
+  "move.bottom": {
+    "description": "Move target: last in the column.",
+    "max_length": 16
+  },
+  "headerDelete.heading": {
+    "description": "Title of the dialog that confirms deleting a section header.",
+    "placeholders": "{title} is the header text."
+  },
+  "headerDelete.body": {
+    "description": "Text of the delete-header dialog.",
+    "placeholders": "{count} is the number of cards under the header. The singular form does not use it."
+  },
+  "headerDelete.confirm": {
+    "description": "Primary button of the delete-header dialog.",
+    "max_length": 20
+  },
+  "panel.newCard": {
+    "description": "Heading of the card panel when creating a card.",
+    "max_length": 14
+  },
+  "panel.sizeTitle": {
+    "description": "Tooltip on the size badge in the panel: a size estimate and who sets it.",
+    "placeholders": "{name} is the agent name."
+  },
+  "panel.draft": {
+    "description": "Banner offering to restore a local draft.",
+    "placeholders": "{time} is a formatted date and time."
+  },
+  "panel.markdownLabel": {
+    "description": "Accessible name of the text of a card written in Markdown: the box that shows it and the field that edits it.",
+    "max_length": 30
+  },
+  "panel.editText": {
+    "description": "Small button above the text of a card written in Markdown. Switches from reading the text to editing the raw text in a text field.",
+    "max_length": 24
+  },
+  "panel.cancelEditText": {
+    "description": "Small button above the Markdown text field. Leaves editing and throws away the unsaved change of the text (asks first when there is one).",
+    "max_length": 24
+  },
+  "panel.ticksAfterSave": {
+    "description": "Note under the Markdown text field. While the raw text is being edited the checklist boxes in it are not shown as boxes."
+  },
+  "panel.theirsText": {
+    "description": "Label over the box in the conflict banner that shows the text now in the file, written by somebody else.",
+    "placeholders": "{owner} is the agent name in the possessive form (Code's)."
+  },
+  "panel.theirsEmpty": {
+    "description": "Shown in the conflict banner's box when the other writer emptied the text."
+  },
+  "panel.goneTitle": {
+    "description": "Title of the banner shown when the open card has disappeared from PLAN.md while the panel holds unsaved changes."
+  },
+  "panel.goneBody": {
+    "description": "Text of the banner shown when the open card has disappeared from the file. The fields stay readable so the user can copy their text."
+  },
+  "panel.checklistHeading": {
+    "description": "Heading of the checklist section in the card panel.",
+    "max_length": 20
+  },
+  "panel.checklistLabel": {
+    "description": "Accessible name of the checklist, read by screen readers.",
+    "placeholders": "{done} and {total} are counts of items."
+  },
+  "panel.checklistStart": {
+    "description": "Button on a card that has no checklist yet. Opens the field for the first item.",
+    "max_length": 28
+  },
+  "panel.checklistNew": {
+    "description": "Placeholder and accessible name of the field for a new checklist item.",
+    "max_length": 20
+  },
+  "panel.checklistAdd": {
+    "description": "Button beside the new-item field: adds the item to the checklist.",
+    "max_length": 14
+  },
+  "panel.checklistEdit": {
+    "description": "Accessible name of the pencil button on a checklist item."
+  },
+  "panel.checklistDelete": {
+    "description": "Accessible name of the bin button on a checklist item."
+  },
+  "panel.checklistItemText": {
+    "description": "Accessible name of the field shown while a checklist item's text is edited."
+  },
+  "panel.checklistConfirmDelete": {
+    "description": "Confirmation dialog before a checklist item is removed.",
+    "placeholders": "{text} is the item's text."
+  },
+  "panel.restore": {
+    "description": "Button that restores the draft.",
+    "max_length": 10
+  },
+  "panel.discard": {
+    "description": "Button that throws the draft away.",
+    "max_length": 10
+  },
+  "panel.conflictTitle": {
+    "description": "Title of the conflict banner: the user and the file changed the same fields of the open card.",
+    "placeholders": "{fields} is a comma-separated list of field labels (Title, Text, Value …)."
+  },
+  "panel.conflictBody": {
+    "description": "Text of the conflict banner. Only the fields named in the title are in conflict; the user's changes in other fields are kept whichever button is pressed."
+  },
+  "panel.keepMine": {
+    "description": "Conflict button: save the user's text over the other change.",
+    "max_length": 24
+  },
+  "panel.takeTheirs": {
+    "description": "Conflict button: throw away the user's change in the fields named in the banner title, and show the file's version there. Changes in other fields are kept, and the button text must say that it only concerns those fields.",
+    "max_length": 40,
+    "placeholders": "{owner} is the agent name in the possessive form (Code's)."
+  },
+  "panel.text": {
+    "description": "Name of the card's description field in the conflict banner's field list. The field itself has no label in the panel.",
+    "max_length": 12
+  },
+  "panel.otherDevice": {
+    "description": "Who wants to write: the user's own other device."
+  },
+  "panel.pendingWriter": {
+    "description": "Banner title while the open card blocks a write.",
+    "placeholders": "{name} is an agent name or Another device."
+  },
+  "panel.pendingBody": {
+    "description": "Text of the waiting-writer banner."
+  },
+  "panel.lockedOwn": {
+    "description": "Banner title when the user's other device holds the lock."
+  },
+  "panel.lockedAgent": {
+    "description": "Banner title when an agent holds the lock.",
+    "placeholders": "{name} is the agent name."
+  },
+  "panel.lockedOwnBody": {
+    "description": "Help text when the user's other device holds the lock. Force is the button label panel.force."
+  },
+  "panel.lockedAgentBody": {
+    "description": "Help text when an agent holds the lock.",
+    "placeholders": "{name} is the agent name."
+  },
+  "panel.force": {
+    "description": "Button that saves even though another client holds an abandoned lock.",
+    "max_length": 10
+  },
+  "panel.pauseBanner": {
+    "description": "Banner while create, archive or delete waits for a git commit."
+  },
+  "panel.title": {
+    "description": "Label and placeholder of the card title field.",
+    "max_length": 10
+  },
+  "panel.value": {
+    "description": "Label of the value (priority) select.",
+    "max_length": 12
+  },
+  "panel.type": {
+    "description": "Label of the type select.",
+    "max_length": 12
+  },
+  "panel.assigned": {
+    "description": "Label of the assignee select.",
+    "max_length": 12
+  },
+  "panel.planned": {
+    "description": "Label of the planned date field.",
+    "max_length": 12
+  },
+  "panel.clearPlanned": {
+    "description": "Button that empties the planned date."
+  },
+  "panel.unknownValue": {
+    "description": "Disabled option for a value in the file that the app does not know.",
+    "placeholders": "{value} is the raw value."
+  },
+  "panel.added": {
+    "description": "Metadata line: when the card was added.",
+    "placeholders": "{date} is an ISO date."
+  },
+  "panel.started": {
+    "description": "Metadata line: when work started.",
+    "placeholders": "{date} is an ISO date."
+  },
+  "panel.done": {
+    "description": "Metadata line: when the card was finished.",
+    "placeholders": "{date} is an ISO date."
+  },
+  "panel.archive": {
+    "description": "Button that moves the card to ARCHIVE.md (verb).",
+    "max_length": 10
+  },
+  "panel.delete": {
+    "description": "Button that permanently deletes the card.",
+    "max_length": 10
+  },
+  "panel.create": {
+    "description": "Primary button when creating a card.",
+    "max_length": 10
+  },
+  "panel.creating": {
+    "description": "Primary button while creating.",
+    "max_length": 12
+  },
+  "panel.save": {
+    "description": "Primary button when editing a card.",
+    "max_length": 10
+  },
+  "panel.saving": {
+    "description": "Primary button while saving.",
+    "max_length": 12
+  },
+  "panel.confirmDiscard": {
+    "description": "Browser confirm dialog when closing the panel with unsaved text."
+  },
+  "panel.confirmArchive": {
+    "description": "Browser confirm dialog before archiving.",
+    "placeholders": "{title} is the card title."
+  },
+  "panel.confirmDelete": {
+    "description": "Browser confirm dialog before deleting.",
+    "placeholders": "{title} is the card title."
+  },
+  "editor.toolbar": {
+    "description": "Accessible name of the formatting toolbar."
+  },
+  "editor.bold": {
+    "description": "Formatting button."
+  },
+  "editor.italic": {
+    "description": "Formatting button."
+  },
+  "editor.underline": {
+    "description": "Formatting button."
+  },
+  "editor.strike": {
+    "description": "Formatting button."
+  },
+  "editor.code": {
+    "description": "Formatting button."
+  },
+  "editor.bullets": {
+    "description": "Formatting button."
+  },
+  "editor.numbered": {
+    "description": "Formatting button."
+  },
+  "editor.divider": {
+    "description": "Formatting button."
+  },
+  "projects.navLabel": {
+    "description": "Accessible name of the project tab bar."
+  },
+  "projects.all": {
+    "description": "Name of the plus tab and the project menu."
+  },
+  "projects.allNow": {
+    "description": "Accessible name of the plus tab while it shows an unpinned project, and of the project switcher in the header.",
+    "placeholders": "{name} is the project name."
+  },
+  "projects.more": {
+    "description": "Button at the end of the project tab bar: how many tabs are cut off or out of sight. Opens the project menu.",
+    "max_length": 12,
+    "placeholders": "{count} is the number of tabs."
+  },
+  "projects.moreLabel": {
+    "description": "Accessible name of the button at the end of the project tab bar.",
+    "placeholders": "{count} is the number of tabs out of sight."
+  },
+  "projects.search": {
+    "description": "Placeholder and accessible name of the search field in the project menu.",
+    "max_length": 30
+  },
+  "projects.noMatch": {
+    "description": "Shown in the project menu when the search has no hits.",
+    "placeholders": "{query} is what the user typed."
+  },
+  "projects.addTitle": {
+    "description": "Heading at the bottom of the project menu when there is only one project."
+  },
+  "projects.addHow": {
+    "description": "Below projects.addTitle: how to add another project.",
+    "placeholders": "{command} is the shell command wahss init, shown as code."
+  },
+  "projects.none": {
+    "description": "Shown in the project menu when there are no projects."
+  },
+  "projects.open": {
+    "description": "Tooltip on a project row.",
+    "placeholders": "{name} is the project name."
+  },
+  "projects.missing": {
+    "description": "Tooltip on a project whose PLAN.md file does not exist."
+  },
+  "projects.pin": {
+    "description": "Button that gives a project its own tab.",
+    "placeholders": "{name} is the project name."
+  },
+  "projects.unpin": {
+    "description": "Button that removes a project's tab.",
+    "placeholders": "{name} is the project name."
+  },
+  "projects.unpinHint": {
+    "description": "Tooltip on a project tab."
+  },
+  "projects.menuFoot": {
+    "description": "Footer of the project menu.",
+    "max_length": 80,
+    "placeholders": "{pin} is replaced by a pin icon."
+  },
+  "archive.title": {
+    "description": "Heading of the archive panel.",
+    "placeholders": "{project} is the project name."
+  },
+  "archive.searchPlaceholder": {
+    "description": "Placeholder of the archive search field.",
+    "max_length": 36
+  },
+  "archive.noMatches": {
+    "description": "Shown when a search finds nothing."
+  },
+  "archive.empty": {
+    "description": "Shown when the archive is empty."
+  },
+  "archive.showFull": {
+    "description": "Link on a long archived card that opens the full text.",
+    "max_length": 12
+  },
+  "archive.showMore": {
+    "description": "Button that loads more archived cards.",
+    "max_length": 12
+  },
+  "banner.showFewer": {
+    "description": "Collapses the stack of banners again.",
+    "max_length": 14
+  },
+  "queue.add": {
+    "description": "A queued operation that adds a card.",
+    "placeholders": "{title} is the card title."
+  },
+  "queue.addBare": {
+    "description": "A queued add operation with no card title."
+  },
+  "queue.edit": {
+    "description": "A queued operation that edits a card.",
+    "placeholders": "{title} is the card title."
+  },
+  "queue.editBare": {
+    "description": "A queued edit operation with no card title."
+  },
+  "queue.move": {
+    "description": "A queued operation that moves a card.",
+    "placeholders": "{title} is the card title."
+  },
+  "queue.moveBare": {
+    "description": "A queued move operation with no card title."
+  },
+  "queue.archive": {
+    "description": "A queued operation that archives a card.",
+    "placeholders": "{title} is the card title."
+  },
+  "queue.archiveBare": {
+    "description": "A queued archive operation with no card title."
+  },
+  "queue.delete": {
+    "description": "A queued operation that deletes a card.",
+    "placeholders": "{title} is the card title."
+  },
+  "queue.deleteBare": {
+    "description": "A queued delete operation with no card title."
+  },
+  "queue.other": {
+    "description": "A queued operation of a kind the app does not know.",
+    "placeholders": "{verb} is the raw operation name, {title} the card title."
+  },
+  "queue.write": {
+    "description": "A queued operation with no kind.",
+    "placeholders": "{title} is the card title."
+  },
+  "queue.writeBare": {
+    "description": "A queued operation with neither kind nor title."
+  },
+  "queue.dismissAll": {
+    "description": "Button that closes every failed-write banner.",
+    "max_length": 20,
+    "placeholders": "{count} is the number of entries."
+  },
+  "queue.unknownRestart": {
+    "description": "Why the outcome of a queued write is unknown after a restart."
+  },
+  "queue.unknown": {
+    "description": "The outcome of a queued write is unknown."
+  },
+  "queue.pauseExpired": {
+    "description": "Why a queued write failed."
+  },
+  "queue.restart": {
+    "description": "Why a queued write failed."
+  },
+  "queue.failedDetail": {
+    "description": "A queued write failed with a server error.",
+    "placeholders": "{detail} is the server's error text."
+  },
+  "queue.failed": {
+    "description": "A queued write failed without an error text."
+  },
+  "repair.summary": {
+    "description": "Banner offering to repair card ids. Id is the name of a field in the file.",
+    "placeholders": "{count} is the number of cards. The singular form does not use it."
+  },
+  "repair.show": {
+    "description": "Button that previews the repair.",
+    "max_length": 16
+  },
+  "repair.apply": {
+    "description": "Button that writes the repair to PLAN.md.",
+    "max_length": 20,
+    "placeholders": "{count} is the number of ids."
+  },
+  "repair.panelOpenTitle": {
+    "description": "Tooltip on the disabled repair button."
+  },
+  "repair.changedSince": {
+    "description": "Error when the file changed between preview and repair."
+  },
+  "repair.card": {
+    "description": "One line in the repair preview, for a card.",
+    "placeholders": "{title} is the card title (bold), {column} the column name, {problem} one of the repair.* problem texts."
+  },
+  "repair.header": {
+    "description": "One line in the repair preview, for a section header.",
+    "placeholders": "{title} is the header text (bold), {column} the column name, {problem} one of the repair.* problem texts."
+  },
+  "repair.missing": {
+    "description": "Repair problem: the card has no id line."
+  },
+  "repair.empty": {
+    "description": "Repair problem: the id line is empty."
+  },
+  "repair.malformed": {
+    "description": "Repair problem: the id is not in the right format."
+  },
+  "repair.duplicate": {
+    "description": "Repair problem: two cards share an id."
+  },
+  "repair.checksFailed": {
+    "description": "Shown in the preview when the repair is not safe.",
+    "placeholders": "{errors} is a list of error texts from the server."
+  },
+  "server.restartNow": {
+    "description": "Button in the banner that restarts the server.",
+    "max_length": 16
+  },
+  "server.restarting": {
+    "description": "Banner while the server restarts."
+  },
+  "server.noRestartSeen": {
+    "description": "Internal error text when the restart was never observed."
+  },
+  "server.timeout": {
+    "description": "Banner after a restart that never happened.",
+    "placeholders": "{command} is a shell command in code style."
+  },
+  "server.failed": {
+    "description": "Banner after the restart request was refused.",
+    "placeholders": "{error} is the server's error text."
+  },
+  "server.committed": {
+    "description": "Stale-server banner when a restart is safe."
+  },
+  "server.uncommitted": {
+    "description": "Stale-server banner while server code is uncommitted."
+  },
+  "server.gitUnknown": {
+    "description": "Stale-server banner when git status is unknown."
+  },
+  "server.manual": {
+    "description": "Stale-server banner without a restart button.",
+    "placeholders": "{command} is a shell command in code style."
+  },
+  "serverText.project-unknown": {
+    "description": "Error from the server when a change could not be saved."
+  },
+  "serverText.plan-missing": {
+    "description": "Error instead of the board when PLAN.md is missing or cannot be read."
+  },
+  "serverText.request-too-large": {
+    "description": "Error when the text of a card, or a whole change, is too large to save."
+  },
+  "serverText.file-is-link": {
+    "description": "Error when PLAN.md or ARCHIVE.md is a symbolic link.",
+    "placeholders": "{file} is PLAN.md or ARCHIVE.md. {target} is where the link leads."
+  },
+  "serverText.file-is-folder": {
+    "description": "Error when there is a folder named PLAN.md or ARCHIVE.md.",
+    "placeholders": "{path} is the path of the folder."
+  },
+  "serverText.file-is-special": {
+    "description": "Error when PLAN.md or ARCHIVE.md is neither a file, a folder nor a link.",
+    "placeholders": "{path} is its path."
+  },
+  "serverText.file-unreadable": {
+    "description": "Error when the computer does not let the server read PLAN.md or ARCHIVE.md.",
+    "placeholders": "{path} is the path of the file. {reason} is a code from the operating system, such as EACCES."
+  },
+  "serverText.file-not-utf8": {
+    "description": "Error when PLAN.md or ARCHIVE.md is saved in another text encoding than UTF-8.",
+    "placeholders": "{path} is the path of the file."
+  },
+  "serverText.file-read-only": {
+    "description": "Error when the computer does not let the server write PLAN.md or ARCHIVE.md.",
+    "placeholders": "{path} is the path of the file. {reason} is a code from the operating system, such as EACCES."
+  },
+  "serverText.plan-heading-unreadable": {
+    "description": "Error instead of the board when PLAN.md is missing or cannot be read.",
+    "placeholders": "{line} is a line number. {column} is the id of a column. {heading} is the heading as it stands in the file, in quotes."
+  },
+  "serverText.plan-column-twice": {
+    "description": "Error instead of the board when PLAN.md is missing or cannot be read.",
+    "placeholders": "{first} is a line number. {second} is a line number. {name} is the name of a column. {firstHeading} is the heading as it stands in the file, in quotes. {secondHeading} is the heading as it stands in the file, in quotes."
+  },
+  "serverText.plan-column-same-id": {
+    "description": "Error instead of the board when PLAN.md is missing or cannot be read.",
+    "placeholders": "{first} is a line number. {second} is a line number. {id} is an id. {firstHeading} is the heading as it stands in the file, in quotes. {secondHeading} is the heading as it stands in the file, in quotes."
+  },
+  "serverText.registry-unreadable": {
+    "description": "Error when the file that lists the projects cannot be used. Nothing on the board works until it is fixed.",
+    "placeholders": "{path} is a file path. {reason} is a technical reason in English."
+  },
+  "serverText.registry-broken-link": {
+    "description": "Error when the file that lists the projects cannot be used. Nothing on the board works until it is fixed.",
+    "placeholders": "{path} is a file path."
+  },
+  "serverText.registry-missing": {
+    "description": "Error when the file that lists the projects cannot be used. Nothing on the board works until it is fixed.",
+    "placeholders": "{path} is a file path. {writes} is a file path."
+  },
+  "serverText.registry-not-json": {
+    "description": "Error when the file that lists the projects cannot be used. Nothing on the board works until it is fixed.",
+    "placeholders": "{path} is a file path. {reason} is a technical reason in English."
+  },
+  "serverText.registry-invalid": {
+    "description": "Error when the file that lists the projects cannot be used. Nothing on the board works until it is fixed.",
+    "placeholders": "{path} is a file path. {reason} is a technical reason in English."
+  },
+  "serverText.file-changed": {
+    "description": "Error from the server when a change could not be saved."
+  },
+  "serverText.project-paused": {
+    "description": "Error from the server when a change could not be saved.",
+    "placeholders": "{project} is the name of a project."
+  },
+  "serverText.queue-not-saved": {
+    "description": "Error from the server when a change could not be saved.",
+    "placeholders": "{project} is the name of a project."
+  },
+  "serverText.card-locked": {
+    "description": "Error when another client holds the lock of a card."
+  },
+  "serverText.card-just-locked": {
+    "description": "Error when another client holds the lock of a card."
+  },
+  "serverText.cards-locked": {
+    "description": "Error when another client holds the lock of a card.",
+    "placeholders": "{cards} is ids of cards."
+  },
+  "serverText.lock-held-by-panel": {
+    "description": "Error when another client holds the lock of a card."
+  },
+  "serverText.lock-held-by-write": {
+    "description": "Error when another client holds the lock of a card."
+  },
+  "serverText.lock-held": {
+    "description": "Error when another client holds the lock of a card.",
+    "placeholders": "{holder} is the technical name of the client."
+  },
+  "serverText.card-unknown": {
+    "description": "Error from the server when a change could not be saved.",
+    "placeholders": "{id} is an id."
+  },
+  "serverText.cards-unknown": {
+    "description": "Error from the server when a change could not be saved.",
+    "placeholders": "{ids} is ids of cards."
+  },
+  "serverText.title-empty": {
+    "description": "Error from the server when a change could not be saved."
+  },
+  "serverText.title-html": {
+    "description": "Error from the server when a change could not be saved.",
+    "placeholders": "{tags} is HTML tags."
+  },
+  "serverText.title-dashes": {
+    "description": "Error from the server when a change could not be saved.",
+    "placeholders": "{title} is a title."
+  },
+  "serverText.html-not-allowed": {
+    "description": "Error from the server when a change could not be saved.",
+    "placeholders": "{tags} is HTML tags. {snippet} is a part of the text. {allowed} is the allowed words or tags, never translated."
+  },
+  "serverText.html-comment": {
+    "description": "Error from the server when a change could not be saved.",
+    "placeholders": "{snippet} is a part of the text."
+  },
+  "serverText.html-word-marks": {
+    "description": "Error from the server when a change could not be saved.",
+    "placeholders": "{snippet} is a part of the text."
+  },
+  "serverText.html-broken": {
+    "description": "Error from the server when a change could not be saved.",
+    "placeholders": "{tags} is HTML tags. {snippet} is a part of the text."
+  },
+  "serverText.markdown-kept": {
+    "description": "Error from the server when a change could not be saved."
+  },
+  "serverText.markdown-key-missing": {
+    "description": "Error from the server when a new text of a card was sent without a key. It is read by a program or an agent."
+  },
+  "serverText.card-id-shared": {
+    "description": "Error from the server when a card that was written by hand and has no id of its own cannot be changed. The repair message is the banner at the top of the board."
+  },
+  "serverText.markdown-changed": {
+    "description": "Error from the server when somebody else changed the text of the card first."
+  },
+  "serverText.markdown-field-line": {
+    "description": "Error when a new text of a card could not be saved. The text is Markdown.",
+    "placeholders": "{line} is the line as it was written."
+  },
+  "serverText.markdown-not-readable": {
+    "description": "Error when a new text of a card could not be saved. The text is Markdown."
+  },
+  "serverText.card-to-heading": {
+    "description": "Error when a change or a move would take the last text or field from a card."
+  },
+  "serverText.field-twice": {
+    "description": "Error from the server when a change could not be saved.",
+    "placeholders": "{field} is the name of the field in PLAN.md, never translated. {count} is a number."
+  },
+  "serverText.id-would-change": {
+    "description": "Error from the server when a change could not be saved.",
+    "placeholders": "{id} is an id. {next} is an id."
+  },
+  "serverText.heading-not-archivable": {
+    "description": "Error from the server when a change could not be saved."
+  },
+  "serverText.comment-unknown": {
+    "description": "Error when a comment on a card could not be saved."
+  },
+  "serverText.comment-unknown-mark": {
+    "description": "Error when a comment on a card could not be saved."
+  },
+  "serverText.comment-not-readable": {
+    "description": "Error when a comment on a card could not be saved."
+  },
+  "serverText.item-unknown": {
+    "description": "Error when the checklist of a card could not be saved."
+  },
+  "serverText.item-has-lines": {
+    "description": "Error when the checklist of a card could not be saved."
+  },
+  "serverText.item-not-readable": {
+    "description": "Error when the checklist of a card could not be saved."
+  },
+  "serverText.item-exists": {
+    "description": "Error when the checklist of a card could not be saved.",
+    "placeholders": "{item} is the text of the item."
+  },
+  "serverText.column-unknown": {
+    "description": "Error when a column cannot be used or changed.",
+    "placeholders": "{column} is the id of a column. {project} is the name of a project. {columns} is the ids of the columns."
+  },
+  "serverText.column-unknown-optional": {
+    "description": "Error when a column cannot be used or changed.",
+    "placeholders": "{column} is the id of a column. {project} is the name of a project. {columns} is the ids of the columns."
+  },
+  "serverText.column-read-only": {
+    "description": "Error when a column cannot be used or changed.",
+    "placeholders": "{column} is the id of a column."
+  },
+  "serverText.column-protected": {
+    "description": "Error when a column cannot be used or changed.",
+    "placeholders": "{column} is the id of a column."
+  },
+  "serverText.column-exists": {
+    "description": "Error when a column cannot be used or changed.",
+    "placeholders": "{column} is the id of a column."
+  },
+  "serverText.column-has-cards": {
+    "description": "Error when a column cannot be used or changed.",
+    "placeholders": "{column} is the id of a column. {count} is a number."
+  },
+  "serverText.layout-card-missing": {
+    "description": "Error when the order of the cards could not be saved.",
+    "placeholders": "{title} is a title. {id} is an id."
+  },
+  "serverText.layout-card-twice": {
+    "description": "Error when the order of the cards could not be saved.",
+    "placeholders": "{title} is a title. {id} is an id. {count} is a number."
+  },
+  "serverText.layout-column-unknown": {
+    "description": "Error when the order of the cards could not be saved.",
+    "placeholders": "{column} is the id of a column. {columns} is the ids of the columns."
+  },
+  "serverText.done-keep-invalid": {
+    "description": "Error from the server when a change could not be saved.",
+    "placeholders": "{choices} is numbers. {value} is what stands in the file."
+  },
+  "serverText.restart-not-service": {
+    "description": "Reason why the board cannot restart the server. Follows \"Restart failed: \"."
+  },
+  "serverText.restart-fresh": {
+    "description": "Reason why the board cannot restart the server. Follows \"Restart failed: \"."
+  },
+  "serverText.restart-git-unknown": {
+    "description": "Reason why the board cannot restart the server. Follows \"Restart failed: \"."
+  },
+  "serverText.restart-uncommitted": {
+    "description": "Reason why the board cannot restart the server. Follows \"Restart failed: \".",
+    "placeholders": "{files} is file names."
+  },
+  "serverText.restart-cooldown": {
+    "description": "Reason why the board cannot restart the server. Follows \"Restart failed: \"."
+  },
+  "serverText.repair-file-changed": {
+    "description": "Error in the ID repair banner."
+  },
+  "serverText.repair-unreadable": {
+    "description": "Error in the ID repair banner.",
+    "placeholders": "{reason} is a technical reason in English."
+  },
+  "serverText.repair-checks-failed": {
+    "description": "Error in the ID repair banner."
+  },
+  "serverText.repair-locked": {
+    "description": "Error in the ID repair banner."
+  },
+  "serverText.warn-id-lines": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{count} is a number."
+  },
+  "serverText.warn-id-empty": {
+    "description": "Warning on a card, under its title."
+  },
+  "serverText.warn-id-duplicate": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{id} is an id."
+  },
+  "serverText.warn-field-lines": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{field} is the name of the field in PLAN.md, never translated. {count} is a number."
+  },
+  "serverText.warn-old-field-lines": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{field} is the name of the field in PLAN.md, never translated. {count} is a number."
+  },
+  "serverText.warn-comment-open": {
+    "description": "Warning on a card, under its title."
+  },
+  "serverText.warn-field-bullet": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{key} is the line as it stands in the file. {field} is the name of the field in PLAN.md, never translated."
+  },
+  "serverText.warn-field-spelling": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{key} is the line as it stands in the file. {field} is the name of the field in PLAN.md, never translated."
+  },
+  "serverText.warn-title-emoji": {
+    "description": "Warning on a card, under its title."
+  },
+  "serverText.warn-value-extra": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{value} is what stands in the file. {word} is the word that is read, never translated."
+  },
+  "serverText.warn-value": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{value} is what stands in the file. {allowed} is the allowed words or tags, never translated."
+  },
+  "serverText.warn-type": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{value} is what stands in the file. {allowed} is the allowed words or tags, never translated."
+  },
+  "serverText.warn-assigned": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{value} is what stands in the file. {allowed} is the allowed words or tags, never translated."
+  },
+  "serverText.warn-size": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{value} is what stands in the file. {allowed} is the allowed words or tags, never translated."
+  },
+  "serverText.warn-planned": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{value} is what stands in the file."
+  },
+  "serverText.warn-html": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{found} is tags and a part of the text around each."
+  }
+}

@@ -1,0 +1,9 @@
+// The server and the command line, strict, except that the error in a catch is `any`.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "useUnknownInCatchVariables": false
+  },
+  "include": ["server", "bin"]
+}

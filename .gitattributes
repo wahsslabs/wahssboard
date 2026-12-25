@@ -1,0 +1,2 @@
+# The made-up plans are test data: git must not change their line endings.
+server/test-plans/** -text

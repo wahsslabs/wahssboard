@@ -1,0 +1,14 @@
+node_modules/
+dist/
+logs/
+input/
+.DS_Store
+.env
+.env.local
+*.log
+
+# Settings of Claude Code for this computer only.
+.claude/settings.local.json
+
+# The npm package and the extension for Claude Desktop (npm run package, npm run mcpb).
+build/

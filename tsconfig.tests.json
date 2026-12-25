@@ -1,0 +1,8 @@
+// The tests in server/, not strict. Run it with tools/typecheck-tests.ts, which drops errors in
+// the files that the strict programs check. `exclude` is emptied: tsconfig.json leaves out
+// exactly these files.
+{
+  "extends": "./tsconfig.json",
+  "include": ["server/**/*-test.ts"],
+  "exclude": []
+}

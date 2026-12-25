@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0F1117" />
+    <!-- On the home screen of an iPhone. Without it the page opens with a bar from Safari,
+         and all of it scrolls, not only the columns. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Wahssboard" />
+    <!-- The paths are relative, so that they also work behind a proxy at /wahssboard. iOS uses
+         apple-touch-icon, and other systems the icons in the manifest. The icon of the tab is
+         an SVG that follows light and dark mode, with a PNG for browsers without SVG icons. -->
+    <!-- Raise ?v= when an icon changes: iOS keeps the old one, also after the app has been
+         removed from the home screen and added again. -->
+    <link rel="apple-touch-icon" href="apple-touch-icon.png?v=5" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg?v=5" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=5" />
+    <link rel="manifest" href="manifest.webmanifest?v=5" />
+    <title>Wahssboard</title>
+    <script>
+      // Before the first paint, or a dark page would flash white. The same rule as
+      // resolveTheme in src/lib/theme.ts, which cannot be imported here. The app sets the
+      // attribute again when it has started.
+      (function () {
+        var theme = 'system';
+        try {
+          var saved = JSON.parse(localStorage.getItem('wahss.settings') || 'null');
+          if (saved && (saved.theme === 'light' || saved.theme === 'dark')) theme = saved.theme;
+        } catch (e) { /* nothing saved, or no access: follow the system */ }
+        if (theme === 'system') {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+
+        // The saved choice, or else the first language of the browser. The same rule as
+        // resolveLanguage in src/lib/i18n.ts.
+        var language = null;
+        try { language = localStorage.getItem('wahss.language'); } catch (e) { /* no access */ }
+        if (language !== 'en' && language !== 'sv') {
+          var first = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+          language = /^sv\b/i.test(first) ? 'sv' : 'en';
+        }
+        document.documentElement.lang = language;
+      })();
+    </script>
+    <script>
+      // Without a slash at the end, relative addresses like "api/..." would lose the last part
+      // of the path behind a proxy.
+      (function () {
+        var p = window.location.pathname;
+        if (p !== '/' && !p.endsWith('/')) {
+          window.location.replace(
+            window.location.protocol + '//' + window.location.host +
+            p + '/' + window.location.search + window.location.hash
+          );
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

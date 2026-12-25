@@ -1,0 +1,73 @@
+# The words that bin/ and server/ may print: English words, and terms of the code.
+# server/english-test.ts fails on a word that is not here. Add it if it is English.
+abandoned abbr about above absolute accents accept access acronym across active add added adding
+address adds after afterwards again against agent agents ai alive all allow allowed alone along
+already also always amp an ancestors and anonymous another answer answered answers any anything
+anyway apart api append applet application applied applies apply archivable archive archived are
+area argument arguments around array article as aside asked asks assertion assigned assignee at
+attempt attempts audio author auto automatic away back backlog backticks bad base basefont bdi bdo be
+became because become becomes been before begin beginning behind being belong belongs below bgsound
+big bin blank blink block blockquote blocks board body bom boolean both br break broke broken bug
+bugs build built bullet but button by byte cache call calls can cannot canvas caption capture card
+cards case cc cdn center certs cf cgi change changed changes changing characters charset chat check
+checklist checklists checkout checks choices choose chooses cid cite claude claudecode clear clears
+cli client clients close closed closes closest closing cloudflareaccess code codes codex col colgroup
+collapsed cols column columns com combined command commands comment commented comments commit
+commits committed committing commondir completed computer conditional config conflict connect
+connection contain content continuing control cooldown copy core correct corrupt could count counts
+cover covers cowork cr create created creates crlf current cursor cut cuts dashes data datalist date day
+days dd decides defaults defer del delete device deleted deletes deleting deny deploy depth derived
+description design desktop destroyed details dev development dfn dialog did differ different differs digit
+digits dir directly directory discovery disk dist div dl do doc doctype does doing done dragging dry
+dt due duplicate eacces each eaddrinuse eai earlier ebusy econnrefused econnreset edit edited editing
+edits edquot eexist ehostunreach einval eisdir either eloop else em email embed emoji empty emptyblock end endif endings
+ends enetunreach english enoent enospc enosys enotconn enotdir enotfound enotsup enough entity entries entry env eopnotsupp eperm epipe
+erofs err error esrch event every everything exactly example exception exempt exist existed existing
+exists exit exp expected expired extended extension extra fail failed false fe field fields fieldset
+figcaption figure file files filled find findings finish finished first fit fits fixed folder follow
+follows font footer for forbidden force form format formatting found four frame frameset free fresh
+from full function gave gemini generic get gets getuid gi git gitdir give given gives go goes gone
+good got gt gu gui hand has have head header headers heading headings held help here hex hgroup
+hidden high history holder hook host how hr href html http https human hyphen hyphens id identity
+ids if iframe ignore image img in includes incomplete indented index info init inline input ins
+inside install instead instructions intended internal interpreted interrupted into invalid invisible
+is isindex iso issuer it item items its itself iy job jose js json jsonl just jwks jwt kanban kbd keep
+keeps kept key keygen keys kickstart kind know label lacks lands large larger last later latest launch
+launchctl launchd layout leads least leave leaves left legacy legend lets letters level lf li lib
+library like limit line lines link linked list listen listening listing lists load loaded localhost
+lock locked locker locks log logged logs lone longer longest looks loopback lose losing lost low
+lower lt made mail main make malformed many map mark markdown marked marker marks marquee match
+matched matches math matter may mb mc mcp md me mean means meant meanwhile medium mentioned menu
+menuitem merge message meta meter microsoft milliseconds misdirected missing mjs mm mn mode modules
+moment more most move moved moves ms msg mtime multicol must my name named names nav need needed
+needs neither net never new newer newest newhdr next nextid nfc nfkd no nobr node noembed noframes
+non none nor normally noscript nosniff not note nothing now npm null number object of off ok ol old older on
+once one ones only op open opened opens operation operations ops optgroup option optional options or
+order ordinary origin original other others otherwise out outcome output outside over overridden own
+owns package panel paragraph paragraphs param parse part parts pass past paste patch path pause
+paused payload per permission person picture ping pipe place places plain plaintext plan planerad
+planned plist points policy porcelain port position possible post pre prefer prepend preview prints
+priority process program progress project projects protected proven put queue queued quot quotes ran
+raw rb reach read readable reads ready real rearrange reason recorded redirect ref refresh refused refuses register
+registered registry rejected rejection related release released relevant remote removal remove
+removed rename renamed renames renewed repair repaired repairs replace replaced replaces repo
+reports repository req request requested resemble rest restart restarted restarting result resume
+resumed returned rev revalidate review right rm room row rp rs rt rtc ruby rule rules run running runs
+safe same samp sanitizing save saved saves saving say says scheme script se search searched searches
+second seconds section security see select selector send sent server service set sets setting settings share shared shares space special
+several sh sha shell ship short shorter should show showing shown shows sigint sigterm since single
+size skill skills skip slash sleep slot small snippet so some somebody someone something source
+spacer spaces span specific spelling splat stamp stand standard stands start started starts state
+status stay stays stderr stdin stdio stdout step steps still stop stopped stopping store stored
+story stream strike string stripping strong structure style sub submodule such summary sup sv svg
+swedish symlink tab table tag tags tailnet take taken takes talks target task tasks tbody td team
+tell template temporary terminal test tests text textarea texts tfoot th than that the thead their
+them then there these they this those thread three tick ticked ticking ticks tillagd time timeout
+times title titles tmp to today together token too tool tools top tr track transform translate
+translated true try ts tt ttl turns twice two type ui ul unavailable uncaught unchanged uncommitted
+under undone unexpected unhandled unique unknown unless unreachable unreadable unsupported until
+untitled untracked up update updated upper url usage use used user uses using usual utf valid value values
+var variation verbose version versions video visible wahss wahssboard wait waited waiting waits want
+warn warning warnings was way wbr web webapp went were what when where whether which while whole
+whom whose why will window with without word words work works worktree worktrees would writable
+write writer writes written wrong wx xl xmp xs yet you your yourself yyyy za zl zp

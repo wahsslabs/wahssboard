@@ -1,0 +1,7 @@
+// The board in the browser, strict. Import no types from server/index.ts here: that brings in
+// the files of the server, which are not written for useUnknownInCatchVariables.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "strict": true },
+  "include": ["src"]
+}

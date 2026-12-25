@@ -1,0 +1,29 @@
+// The type check (`npm run typecheck`). This program has tools/, not strict. The others build on
+// it: tsconfig.strict.json (server/ and bin/), tsconfig.src.json (src/) and tsconfig.tests.json
+// (the tests in server/). allowJs and checkJs are for bin/wahss-mcp.mjs.
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    // On by default in TypeScript 7. The tools and the tests are not written for it.
+    "strict": false,
+    // TypeScript 7 loads no global types by itself, and the code needs Node's (process, Buffer).
+    "types": ["node"],
+    // Otherwise the import of a style sheet in src/main.tsx is an error.
+    "noUncheckedSideEffectImports": false,
+    "skipLibCheck": true,
+    "module": "nodenext",
+    "jsx": "react-jsx",
+    // Imports name the .ts file, since Node runs it directly. In the npm package they must name
+    // the .js file, and this makes tsc rewrite them.
+    "rewriteRelativeImportExtensions": true,
+    // Only what Node can strip away: an enum, for example, is an error here and not first when
+    // the code runs.
+    "erasableSyntaxOnly": true,
+    // A type imported as a value stops Node. This requires `import type`.
+    "verbatimModuleSyntax": true
+  },
+  "include": ["tools", ".claude/hooks"],
+  "exclude": ["server/**/*-test.ts"]
+}

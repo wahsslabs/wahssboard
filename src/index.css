@@ -1,0 +1,1173 @@
+@import 'tailwindcss';
+
+/* Dark mode is `data-theme="dark"` on <html> (src/lib/theme.ts), not
+   prefers-color-scheme, because the theme can be chosen in the settings. Tailwind's
+   `dark:` reads the same attribute. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@theme {
+  --color-bg-light: #ffffff;
+  --color-bg-dark: #0f1117;
+
+  --color-surface-light: #f5f5f5;
+  --color-surface-dark: #1a1a2e;
+
+  --color-ink-light: #1a1a1a;
+  --color-ink-dark: #e8e8e8;
+
+  --font-sans:
+    'Inter Variable', -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif;
+  --font-mono:
+    'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Tailwind 4 uses `currentcolor` for borders by default. This keeps the colour that
+   the elements rely on. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+/* The rules must be in a layer. Tailwind 4 puts its utilities in layers, and a rule
+   OUTSIDE a layer always wins over one inside, whatever the specificity. In `base`
+   they lose to the utilities, which is what the components expect. */
+@layer base {
+
+/* Tailwind 4 gives buttons `cursor: default`. Set in one place, so that no component
+   forgets it. Cards that can be dragged have their own cursors. */
+button:not(:disabled),
+[role="button"],
+select,
+summary,
+label[for],
+input[type="checkbox"] {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* The button in the banners above the board. A surface of its own and a stronger
+   border lift it from the coloured banner. */
+.banner-btn {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 32%, transparent);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.banner-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.banner-btn:disabled {
+  opacity: 0.5;
+}
+
+/* With two or more banners only the first is shown (BannerStack.tsx counts them).
+   !important is needed: the banners have Tailwind's `flex`, and a utility wins over a
+   rule in the base layer. */
+.banner-stack:not([data-open]) > :not(:first-child):not([data-banner-stack-more]) {
+  display: none !important;
+}
+
+/* The colours, light theme. */
+:root {
+  --bg: #FAFAFA;
+  --surface: #F4F4F5;
+  --surface-2: #E4E4E7;
+  --card: #FFFFFF;
+  --ink: #18181B;
+  --ink-muted: #63636B;
+  --border: #E4E4E7;
+  --border-strong: #D4D4D8;
+  --accent: #6366F1;
+  --accent-fg: #FFFFFF;
+
+  /* Type badges. */
+  --type-story-bg: rgba(99, 102, 241, 0.14);
+  --type-story-fg: #4F46E5;
+  --type-task-bg:  rgba(168, 85, 247, 0.14);
+  --type-task-fg:  #7E22CE;
+  --type-bug-bg:   rgba(244, 63, 94, 0.14);
+  --type-bug-fg:   #BE123C;
+
+  /* Values. */
+  --prio-high:    #EF4444;
+  --prio-medium:  #F59E0B;
+  --prio-low:    #10B981;
+
+  /* The shadow under floating panels. */
+  --shadow-panel: 0 20px 40px -8px rgba(24, 24, 27, 0.20), 0 6px 16px -4px rgba(24, 24, 27, 0.10);
+}
+
+/* Dark theme. color-scheme makes the browser's own parts, such as scroll bars,
+   follow. */
+:root { color-scheme: light; }
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    /* Clear steps from the board to the columns to the cards, otherwise they run
+       together. */
+    --bg: #050507;
+    --surface: #18181C;
+    --surface-2: #2A2A30;
+    --card: #232328;
+    --ink: #FAFAFA;
+    --ink-muted: #A1A1AA;
+    --border: #34343A;
+    --shadow-panel: 0 24px 48px rgba(0, 0, 0, 0.6);
+    --border-strong: #45454C;
+    --accent: #818CF8;
+    --accent-fg: #0A0A0C;
+
+    --type-story-bg: rgba(129, 140, 248, 0.16);
+    --type-story-fg: #C7CCFF;
+    --type-task-bg:  rgba(216, 180, 254, 0.16);
+    --type-task-fg:  #E9D5FF;
+    --type-bug-bg:   rgba(253, 164, 175, 0.16);
+    --type-bug-fg:   #FDA4AF;
+}
+
+html, body, #root {
+  /* dvh leaves out Safari's address bar, so that the last card is not behind it. 100%
+     is for older browsers. */
+  height: 100%;
+  height: 100dvh;
+  /* The page itself never scrolls, only the columns. On an iPhone it could otherwise
+     be moved although nothing sticks out. */
+  overflow: hidden;
+  /* Scrolling does not go on from the columns to the page. 'none' is only for touch
+     screens, where it stops the bounce: with a trackpad it can lose scrolling at the
+     edges. */
+  overscroll-behavior: contain;
+}
+@media (pointer: coarse) {
+  html, body, #root { overscroll-behavior: none; }
+}
+/* As an installed app there is no address bar, and dvh is a few pixels too small. */
+@media (display-mode: standalone) {
+  html, body, #root { height: 100lvh; }
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  /* Inter is part of the build (src/main.tsx). Code uses Geist Mono, further down. */
+  font-family: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.surface { background: var(--surface); }
+.surface-2 { background: var(--surface-2); }
+.surface-card { background: var(--card); }
+/* A softer step between surface and surface-2. */
+.surface-subtle { background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+.ink-muted { color: var(--ink-muted); }
+/* The browser's own colour is too light. */
+input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1; }
+.border-soft { border-color: var(--border); }
+
+/* ── The toolbar (BoardToolbar.tsx) ── These classes own the look of the controls: do
+   not add Tailwind utilities for the same properties on the elements. The exception
+   is `display`, which the responsive variants set, so .toolbar-search and
+   .filter-pill have none here.
+   
+   Hover rules are in @media (hover: hover), because on a touch screen :hover stays on
+   what was pressed last. */
+.toolbar-search {
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  width: 200px;
+  height: 26px;
+  flex-shrink: 0;
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  transition: border-color 120ms, box-shadow 120ms;
+}
+/* The focus ring is on the wrapper, so that it follows the whole control. The <input>
+   draws none. */
+.toolbar-search:focus-within,
+.toolbar-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.toolbar-search.full { width: 100%; height: 38px; }
+.toolbar-input {
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 8px;
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  outline: none;
+  appearance: none;
+}
+/* At least 16px: iOS zooms in on focus below that. */
+.toolbar-search.full .toolbar-input { font-size: 16px; }
+/* The field has its own ✕. */
+.toolbar-input::-webkit-search-cancel-button,
+.toolbar-input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.toolbar-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-muted);
+}
+.toolbar-select {
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 6px;
+  height: 26px;
+  flex-shrink: 0;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  outline: none;
+}
+.toolbar-select.full { flex: 1; min-width: 0; height: 38px; }
+.toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  transition: opacity 120ms;
+}
+.toolbar-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 220px;
+  /* Never higher than the screen, for a phone held sideways. */
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+  padding: 4px 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  z-index: 30;
+}
+.toolbar-menu.wide { width: 260px; }
+.toolbar-menu-head {
+  padding: 6px 12px 4px;
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+.toolbar-menu-pad { padding: 0 12px 6px; }
+.toolbar-menu-pad.row { display: flex; gap: 6px; }
+/* "Clear filters" in the menu. */
+.toolbar-clear {
+  width: 100%;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 4px 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  transition: opacity 120ms;
+}
+
+/* A control that hides cards has the accent colour WHEN IT DOES NOT HAVE FOCUS. With
+   focus the calmer ring takes over. */
+.toolbar-search.is-filtering:not(:focus-within),
+.toolbar-select.is-filtering:not(:focus) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.toolbar-search.is-filtering:not(:focus-within) { color: var(--ink); }
+.toolbar-select.is-filtering { color: var(--ink); font-weight: 600; }
+.toolbar-btn.is-filtering {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+  color: var(--ink);
+  font-weight: 600;
+}
+/* "N of M", and a click clears everything. */
+.filter-pill {
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
+  transition: background 120ms;
+}
+.filter-pill strong { font-weight: 700; }
+.filter-pill .filter-pill-x { opacity: 0.65; }
+
+@media (hover: hover) {
+  .toolbar-btn:hover,
+  .toolbar-clear:hover { opacity: 0.8; }
+  .toolbar-search-clear:hover {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+  .filter-pill:hover { background: color-mix(in srgb, var(--accent) 20%, var(--surface)); }
+}
+
+/* ── Settings in the header (SettingsMenu.tsx) ── The menu uses .toolbar-menu but is
+   in a portal, with its position inline. */
+.header-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 12px;
+  transition: background 120ms, color 120ms;
+}
+.header-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+/* Touch screen: only the icon, 44 px wide to press. The negative margins keep it from
+   making the row higher. */
+@media (pointer: coarse) {
+  .header-btn { width: 44px; height: 36px; padding: 0; justify-content: center; margin: -4px -8px -4px 0; }
+  .header-btn-label { display: none; }
+}
+.settings-menu { width: 264px; }
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 12px 8px;
+  font-size: 12px;
+  color: var(--ink);
+}
+.settings-hint { padding: 0 12px 8px; margin-top: -2px; font-size: 10px; line-height: 1.4; color: var(--ink-muted); }
+/* The foot of the Done column. */
+.column-foot { flex-shrink: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px 10px; border-top: 1px solid var(--border); font-size: 11px; line-height: 1.4; color: var(--ink-muted); }
+.column-foot-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); white-space: nowrap; }
+@media (hover: hover) { .column-foot-link:hover { text-decoration: underline; } }
+.toolbar-menu-head.divided { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; }
+.toolbar-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--ink);
+}
+.toolbar-menu-check { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; cursor: pointer; }
+.toolbar-menu-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Rename and delete in a row. The negative margins keep the row as high as one
+   without buttons. */
+.settings-col-btn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 24px; height: 24px; margin: -4px -2px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ink-muted); }
+@media (pointer: coarse) { .settings-col-btn { width: 40px; height: 40px; } }
+/* A column with cards cannot be hidden. */
+.toolbar-menu-check.forced { color: var(--ink-muted); cursor: default; }
+.toolbar-menu-check.forced input { cursor: not-allowed; }
+.toolbar-menu-count { margin-left: auto; flex-shrink: 0; font-size: 10px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+/* A column that is not in PLAN.md: a plus instead of the box. */
+.toolbar-menu-row.add-col { width: 100%; border: 0; background: none; font: inherit; font-size: 13px; text-align: left; }
+.toolbar-menu-row.add-col .add-col-plus,
+.toolbar-menu-row.add-col .toolbar-menu-count { color: var(--accent); }
+.toolbar-menu-foot {
+  padding: 6px 12px;
+  font-size: 10px;
+  font-style: italic;
+  color: var(--ink-muted);
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
+@media (hover: hover) {
+  .header-btn:hover { background: var(--surface-2); color: var(--ink); }
+  .toolbar-menu-row:hover { background: var(--surface-2); }
+  .settings-col-btn:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink); }
+}
+
+/* ── The tab row (ProjectTabs.tsx) ── Only with a mouse and at least two projects.
+   Otherwise .project-switch takes its place. */
+.tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px 12px 0;
+  /* The same height when nothing is pinned. */
+  min-height: 35px;
+}
+/* The tabs rest on the lower edge of the row. overflow-y: hidden keeps the line under
+   the open tab inside it. */
+.tabs-scroll {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.tabs-scroll::-webkit-scrollbar { display: none; }
+/* The plus tab, always first. Collapsed it only has the plus. For an UNPINNED project
+   it widens and shows its name. */
+.tab-plus {
+  flex-shrink: 0;
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid;
+  border-color: var(--border-strong) var(--border-strong) transparent;
+  border-radius: 6px 6px 0 0;
+  background: var(--surface-2);
+  transition: border-color 200ms;
+}
+.tab-plus.open { border-color: var(--accent) var(--accent) transparent; }
+.tab-plus-main {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  transition: color 120ms;
+}
+.tab-plus.open .tab-plus-main,
+.tab-plus.expanded .tab-plus-main { color: var(--ink); }
+.tab-plus.open .tab-plus-main > svg { color: var(--accent); }
+/* The label opens through max-width: one control that grows, not a tab that appears. */
+.tab-plus-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 280ms cubic-bezier(0.2, 0.8, 0.2, 1), margin-left 280ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 200ms;
+}
+.tab-plus.expanded .tab-plus-label { max-width: 220px; margin-left: 6px; opacity: 1; }
+.tab-plus-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.tab-plus-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tab-plus-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin: 0 2px 0 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-muted);
+}
+/* A newly pinned tab comes out of the plus tab. */
+@keyframes tab-pop {
+  from { opacity: 0; transform: translateX(-14px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+.tab-pop { animation: tab-pop 280ms cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: left center; }
+@media (prefers-reduced-motion: reduce) {
+  .tab-plus, .tab-plus-label { transition: none; }
+  .tab-pop { animation: none; }
+}
+
+/* ── The project switcher in the header (App.tsx) ── The basic form is for a touch
+   screen: 44 px to press, with margins that keep the header from growing.
+   .beside-title is the form after the name, with a mouse and a single project. */
+.project-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px;
+  margin: -8px 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+}
+.project-switch:active,
+.project-switch[aria-expanded="true"] { background: var(--surface-2); }
+.project-switch-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.project-switch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-switch-chevron { color: var(--ink-muted); flex-shrink: 0; }
+.project-switch.beside-title {
+  flex: 0 1 auto;
+  max-width: 360px;
+  height: 28px;
+  margin: 0 0 0 4px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.project-switch.beside-title .project-switch-dot { width: 8px; height: 8px; }
+/* "+N more", when tabs are outside the row. */
+.tabs-more {
+  flex: none;
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  margin-left: -4px;
+  border: 0;
+  border-left: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── The project menu (ProjectMenu.tsx) ── A popover with a mouse, a sheet from below
+   on a touch screen. */
+.pm-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+}
+.pm-popover {
+  position: fixed;
+  z-index: 100;
+  width: 300px;
+  max-height: 70vh;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-panel);
+}
+.pm-scroll { overflow-y: auto; padding: 4px; }
+.pm-empty { padding: 8px 12px 12px; font-size: 13px; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
+/* The search field is outside what scrolls. */
+.pm-search { flex: none; padding: 8px 8px 4px; }
+.pm-search .toolbar-search { width: 100%; height: 32px; background: var(--card); border-color: var(--border-strong); }
+.pm-search .toolbar-search:focus-within { border-color: var(--accent); }
+.pm-search .toolbar-input { font-size: 13px; }
+.pm-row { display: flex; align-items: center; gap: 2px; border-radius: 6px; }
+.pm-row.current { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+/* The row with focus, and the first hit while the focus is in the search field. */
+.pm-row:focus-within,
+.pm-scroll:not(:focus-within) .pm-row.focused {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.pm-row-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  outline: none;
+}
+.pm-row-main:disabled { opacity: 0.4; }
+.pm-dot { width: 9px; height: 9px; border-radius: 999px; flex-shrink: 0; }
+.pm-name { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-row.current .pm-name { font-weight: 600; }
+/* The pin: grey outline without a tab, filled when pinned. */
+.pm-pin {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--ink-muted);
+  opacity: 0.6;
+  transition: opacity 120ms, background 120ms, color 120ms;
+}
+.pm-pin.on { opacity: 1; color: var(--accent); }
+.pm-pin.on svg { fill: color-mix(in srgb, var(--accent) 28%, transparent); }
+.pm-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.pm-foot-pin { color: var(--accent); }
+/* A single project: how to add another. */
+.pm-add { flex: none; padding: 10px 14px 12px; border-top: 1px solid var(--border); font-size: 12px; line-height: 1.5; color: var(--ink); }
+.pm-add strong { display: block; font-weight: 600; }
+.pm-add code { padding: 1px 5px; border-radius: 4px; background: var(--surface-2); font-family: var(--font-mono); font-size: 0.92em; white-space: nowrap; }
+/* The sheet. */
+.pm-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-end; }
+.pm-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.32); animation: wb-fade-in 150ms ease-out; }
+.pm-sheet {
+  position: relative;
+  width: 100%;
+  max-height: 75vh;
+  border-top: 1px solid var(--border);
+  border-radius: 18px 18px 0 0;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  animation: wb-slide-up 220ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.pm-handle {
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 2px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+/* 44 px to press and larger text. No focus ring, since one points. */
+.pm-sheet .pm-row-main { padding: 12px 12px; min-height: 44px; }
+.pm-sheet .pm-name { font-size: 15px; }
+.pm-sheet .pm-row:focus-within { background: none; box-shadow: none; }
+.pm-sheet .pm-scroll:not(:focus-within) .pm-row.focused { box-shadow: none; }
+/* With the search field the sheet keeps its height, so that the field stands still
+   while the list gets shorter. 16 px: iOS zooms in on focus below that. */
+.pm-sheet.searchable { height: 75vh; }
+.pm-sheet .pm-search { padding: 6px 12px 4px; }
+.pm-sheet .pm-search .toolbar-search { height: 46px; padding-right: 0; }
+.pm-sheet .pm-search .toolbar-search-clear { width: 44px; height: 44px; }
+.pm-sheet .pm-search .toolbar-input { height: 44px; font-size: 16px; }
+.pm-sheet .pm-empty { padding: 12px 16px; font-size: 15px; }
+.pm-sheet .pm-add { padding: 12px 16px; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) {
+  .pm-backdrop, .pm-sheet { animation: none; }
+}
+
+@media (hover: hover) {
+  .tab-plus-main:hover { color: var(--ink); }
+  .project-switch.beside-title:hover,
+  .tabs-more:hover { background: var(--surface-2); }
+  .tab-plus-pin:hover { background: var(--surface); color: var(--accent); }
+  .pm-row:hover { background: var(--surface-2); }
+  .pm-pin:hover { opacity: 1; }
+}
+
+/* The move menu (MoveMenu.tsx). useAnchoredPopover sets the position and the height
+   inline; max-height here is the fallback. */
+.section-move-menu {
+  position: fixed;
+  z-index: 120;
+  width: 248px;
+  max-width: calc(100vw - 16px);
+  max-height: 60vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-panel);
+  padding: 6px 0;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+  cursor: default;
+}
+.section-move-head {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  padding: 4px 12px 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.section-move-count { margin-left: 4px; text-transform: none; }
+.section-move-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink); text-align: left; transition: background 120ms; outline: none; }
+.section-move-item:focus-visible { background: var(--surface-2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
+.section-move-item:disabled { color: var(--ink-muted); cursor: default; }
+.section-move-item > .icon, .section-move-item > span > .icon { color: var(--ink-muted); flex-shrink: 0; }
+.section-move-item > span:has(> .icon) { display: inline-flex; }
+.section-move-item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.section-move-item-hint { font-size: 10px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.section-move-item.back { font-weight: 600; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.section-move-item.pos { padding-left: 20px; }
+/* The column menu: why the column cannot be deleted. */
+.column-menu-note { padding: 2px 12px 6px; font-size: 11px; line-height: 1.4; color: var(--ink-muted); }
+@media (pointer: coarse) { .section-move-item { min-height: 44px; } }
+@media (hover: hover) {
+  .section-move-item:hover:not(:disabled) { background: var(--surface-2); }
+}
+
+.card-shadow { box-shadow: 0 1px 2px rgba(0,0,0,0.06), 0 1px 1px rgba(0,0,0,0.04); }
+:root[data-theme="dark"] .card-shadow { box-shadow: 0 1px 2px rgba(0,0,0,0.4); }
+
+.dragging { opacity: 0.4; }
+
+/* Dragging a section. The pile is the drag image: a card with two sheets under it and
+   the number of cards. The placeholder is where it lands: a SOLID colour, since a
+   dashed line already means the column under the pointer. */
+.section-pile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 220px;
+  max-width: 280px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin-bottom: 9px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  cursor: grabbing;
+  box-shadow: 0 4px 0 -1px var(--card), 0 4px 0 0 var(--border), 0 8px 0 -2px var(--card), 0 8px 0 -1px var(--border), 0 10px 28px rgba(0, 0, 0, 0.18);
+}
+.section-pile-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.section-pile--row { width: 100%; min-width: 0; max-width: none; } /* the list view: as wide as the row, so that the pile is under the pointer */
+.section-pile-chip {
+  display: inline-block;
+  flex-shrink: 0;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  vertical-align: 1px;
+}
+.section-pile-placeholder {
+  opacity: 1;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface)) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface));
+  border-radius: 8px;
+  margin-bottom: 9px;
+  box-shadow: 0 4px 0 -1px color-mix(in srgb, var(--accent) 16%, var(--surface)), 0 8px 0 -2px color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+/* The placeholder has no buttons. */
+.section-pile-placeholder .header-actions { display: none; }
+
+/* The card that is dragged is tilted and a little smaller, as if lifted. */
+.card-drag-overlay {
+  transform: scale(0.96) rotate(2deg);
+  transform-origin: center center;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.20), 0 4px 10px rgba(0, 0, 0, 0.14);
+  cursor: grabbing;
+}
+.over { outline: 2px dashed var(--accent); outline-offset: -4px; }
+
+/* A locked card. Orange and not the accent colour, so that the ring is not taken for
+   focus or dragging. Must come AFTER .card-shadow, which it replaces. */
+.card-locked {
+  border-color: color-mix(in srgb, var(--prio-medium) 60%, var(--border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--prio-medium) 40%, transparent);
+}
+/* Pulses, because it is happening now. */
+.card-lock {
+  margin-left: auto;
+  color: var(--prio-medium);
+  font-weight: 700;
+  animation: wb-pulse 2s infinite;
+}
+@keyframes wb-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.5; }
+}
+
+/* A row in the strip of collapsed columns as the drop target. It has no border of its
+   own, so .over does not work. */
+.spine-rail-row-over {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  outline: 2px dashed var(--accent);
+  outline-offset: -3px;
+}
+
+/* Hover on a collapsed column. It must NOT be --surface-2, which is the colour of the
+   board behind it: the strip would seem to disappear. Mixed from --ink the tone
+   differs from both in either theme. The text gets full --ink to stay readable, and
+   the rule must reach the children, because .ink-muted sets the colour on them.
+   
+   Only with (hover: hover): on a touch screen :hover stays after a press, and when
+   the strips move the tone would be on the wrong column. */
+@media (hover: hover) {
+  .spine-hover:hover {
+    background: color-mix(in srgb, var(--ink) 14%, var(--surface));
+  }
+  .spine-hover:hover .ink-muted {
+    color: var(--ink);
+  }
+}
+
+/* Somebody else wrote to PLAN.md first. A row that pushes the board down, so that it
+   is not missed. */
+.sync-banner-conflict {
+  background: color-mix(in srgb, var(--prio-high) 14%, var(--surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--prio-high) 45%, transparent);
+  color: var(--ink);
+}
+
+/* The line between cards is shown with :hover only. State in JavaScript got out of
+   step when the pointer passed quickly. */
+.insert-line .insert-line-bar { opacity: 0; transition: opacity 120ms; }
+@media (hover: hover) {
+  .insert-line:hover:not(:disabled) .insert-line-bar { opacity: 0.8; }
+}
+/* Focus must not keep the line visible after a click. */
+.insert-line:focus { outline: none; }
+
+/* At most two lines of the text on the card. */
+.card-desc-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* Double <br> stay as space between paragraphs. */
+.card-desc-preview ul, .card-desc-preview ol { list-style-position: inside; }
+.card-desc-preview strong { font-weight: 600; }
+.card-desc-preview em { font-style: italic; }
+
+/* The text of an archived card in its dialog. */
+.html-render { font-size: 13px; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; }
+.html-render p { margin: 0.7em 0; }
+.html-render p:first-child { margin-top: 0; }
+.html-render ul, .html-render ol { padding-left: 1.5em; margin: 0.7em 0; }
+.html-render hr { border: none; border-top: 1px solid var(--ink-muted); margin: 1em 0; }
+.html-render code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 0.05em 0.35em; }
+.html-render a { color: var(--accent); text-decoration: underline; }
+
+/* Turns off iOS Safari's menu on a long press. Set on the root, since iOS does not
+   always follow selectors for descendants. Fields are excepted, because they need
+   text selection. */
+body {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+input,
+textarea,
+[contenteditable="true"],
+.html-editor {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* The text editor in the panel. Long words are broken, so that they give no
+   horizontal scroll bar. */
+.html-editor {
+  word-break: break-word;
+  overflow-wrap: break-word;
+  scrollbar-width: thin; /* Firefox */
+}
+/* No horizontal scroll bar: macOS can show one although nothing sticks out. */
+.html-editor::-webkit-scrollbar { width: 6px; height: 0; }
+.html-editor::-webkit-scrollbar-thumb { background: rgba(127,127,127,0.35); border-radius: 3px; }
+.html-editor::-webkit-scrollbar-track { background: transparent; }
+.html-editor ul { list-style: disc; padding-left: 1.5rem; }
+.html-editor ol { list-style: decimal; padding-left: 1.5rem; }
+.html-editor strong { font-weight: 700; }
+.html-editor em { font-style: italic; }
+.html-editor s { text-decoration: line-through; }
+.html-editor u { text-decoration: underline; }
+/* Code in a text. */
+.html-editor code,
+.card-desc-preview code {
+  font-family: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.92em;
+  /* Mixed from --ink, so that it follows the theme. */
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  padding: 0.05em 0.35em;
+  border-radius: 0.25em;
+}
+/* A line between parts of a long text. */
+.html-editor hr,
+.card-desc-preview hr {
+  border: 0;
+  /* --border is hardly visible on surface-2. */
+  border-top: 1px solid var(--ink-muted);
+  margin: 0.75em 0;
+}
+
+/* Snapping to the columns only on touch screens: with a trackpad small movements jump
+   back. */
+.cols-scroll {
+  -webkit-overflow-scrolling: touch;
+}
+@media (pointer: coarse) {
+  .cols-scroll {
+    scroll-snap-type: x proximity;
+  }
+  .cols-scroll > * {
+    scroll-snap-align: start;
+  }
+}
+
+/* No horizontal scroll bar on the board and the tab row, on screens where it is
+   always shown. */
+.cols-scroll { scrollbar-width: none; }
+.cols-scroll::-webkit-scrollbar { display: none; }
+
+/* Scrolling in a column does not go on to the page. Only for the y axis: `overflow-y:
+   auto` makes the element a scroll container for BOTH axes, and with the shorthand a
+   sideways swipe over a card would never reach the board.
+   
+   scrollbar-gutter keeps room for the scroll bar, otherwise the text moves when the
+   panel opens and the bar goes away. */
+.cols-scroll [class*="overflow-y"] {
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  /* `overflow-y: auto` also gives `overflow-x: auto`. A sideways swipe on a touch
+     screen that starts on a card would then belong to the column and not scroll the
+     board. There is nothing to scroll sideways in the column, so nothing is cut off.
+     Not `clip`: next to `auto` it is computed as `hidden` anyway. */
+  overflow-x: hidden;
+}
+
+/* Nothing scrolls behind the open panel. */
+html.panel-open .cols-scroll,
+html.panel-open .cols-scroll [class*="overflow-y"] {
+  overflow: hidden !important;
+  touch-action: none;
+}
+
+/* In iOS Safari a date field has a width of its own and sticks out of the panel.
+   Without `appearance` it obeys, and the date picker still opens. It is also centred
+   by default. */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  max-width: 100%;
+  text-align: left;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* The sheet of the project menu and its backdrop. The curve is the one of iOS sheets. */
+@keyframes wb-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes wb-slide-up {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Show it at once. */
+  [style*="wb-slide-up"], [style*="wb-fade-in"] {
+    animation: none !important;
+  }
+}
+
+} /* end of @layer base */
+
+/* On a touch screen every field has at least 16 px, otherwise iOS zooms in on focus.
+   OUTSIDE @layer base on purpose: a rule without a layer wins over Tailwind's
+   utilities, also on a field with text-xs. */
+@media (pointer: coarse) {
+  input, select, textarea, [contenteditable="true"] { font-size: 16px; }
+  .settings-row .toolbar-select { height: 34px; }
+}
+
+/* ── The card panel: checklist, Markdown text and comments ── The panel is ONE
+   scrolling area (.body.flow): the text grows with its content. With `pointer:
+   coarse` everything that can be pressed is at least 44 px. */
+.panel .body.flow > * { flex: none; }
+.panel .body.flow .html-editor { flex: none; overflow: visible; max-height: none; min-height: 120px; }
+/* The formatting buttons stay within reach while a long text scrolls under them. */
+.panel .body.flow .html-editor-toolbar {
+  position: sticky; top: -16px; z-index: 1;
+  margin: 0; padding: 6px 0; background: var(--surface);
+}
+.panel-section {
+  display: flex; flex-direction: column; gap: 6px;
+  padding-top: 10px; border-top: 1px solid var(--border);
+}
+.panel-section-head {
+  display: flex; align-items: center; gap: 8px; min-height: 26px;
+  font-size: 12px; color: var(--ink-muted);
+}
+.panel-section-head h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--ink); }
+.panel-section-head .count { font-variant-numeric: tabular-nums; }
+.panel-section-head .btn { margin-left: auto; }
+.panel-section-note { font-size: 12px; line-height: 1.4; color: var(--ink-muted); }
+/* The small buttons of the sections. */
+.panel .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer;
+}
+.panel .btn:hover:not(:disabled) { opacity: 0.8; }
+.panel .btn:disabled { opacity: 0.5; cursor: default; }
+.panel .btn.micro { padding: 2px 8px; font-size: 11px; }
+
+.checklist { list-style: none; margin: 0; padding: 0; }
+.check-row {
+  display: flex; align-items: flex-start; margin: 0 -6px; padding: 0 0 0 6px;
+  border-radius: 4px;
+}
+.check-row.depth-1 { padding-left: 32px; }
+.check-row.depth-2 { padding-left: 58px; }
+.check-row .check-label {
+  flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px;
+  padding: 5px 0; font-size: 14px; line-height: 1.5; color: var(--ink); cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.check-label input { flex: none; width: 16px; height: 16px; margin: 2.5px 0 0; accent-color: var(--accent); cursor: pointer; }
+.check-label input:disabled { cursor: default; }
+.check-row.done .check-label { color: var(--ink-muted); }
+.check-row > .panel-input { flex: 1; margin-right: 6px; }
+
+.row-actions { display: flex; flex: none; padding: 2px 0; }
+.row-action {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; color: var(--ink-muted); cursor: pointer;
+}
+.row-action:disabled { opacity: 0.5; cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .check-row:not(.locked):hover { background: var(--surface-2); }
+  .row-action:hover { background: var(--card); color: var(--ink); }
+  .row-actions { opacity: 0; transition: opacity 120ms; }
+  .check-row:hover .row-actions, .check-row:has(:focus-visible) .row-actions,
+  .comment:hover .row-actions, .comment:has(:focus-visible) .row-actions,
+  .show-actions .row-actions { opacity: 1; }
+}
+
+.panel-input {
+  display: block; width: 100%; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 12px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px;
+  font: inherit; font-size: 16px; color: var(--ink);
+}
+/* The field grows with its text. In browsers without field-sizing the component sets
+   the height. */
+textarea.panel-input { height: auto; min-height: 60px; padding: 8px 12px; line-height: 1.4; resize: none; field-sizing: content; }
+.panel-add { display: flex; gap: 8px; }
+.panel-add .btn { flex: none; height: 36px; }
+.panel-add.stacked { flex-direction: column; }
+.panel-add.stacked .btn { align-self: flex-end; }
+
+/* Comments. */
+.comments { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; }
+.comment { padding: 6px 0 10px; }
+.comment + .comment { border-top: 1px solid var(--border); }
+.comment-head { display: flex; align-items: center; gap: 6px; min-height: 30px; font-size: 12px; color: var(--ink-muted); }
+.comment-head .author { font-weight: 600; color: var(--ink); }
+.comment-head .row-actions { margin-left: auto; }
+.comment-text { font-size: 14px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.comment-edit-actions { display: flex; gap: 8px; align-self: flex-end; }
+/* A card that is being archived or deleted is closed. */
+.panel fieldset:disabled :is(input, textarea, select, .html-editor, .html-editor-toolbar button) { opacity: 0.5; cursor: default; }
+/* Text that was not saved and has no field (LooseTexts.tsx). Each text has a box of
+   its own, so that two are never read as one. */
+.row-orphan {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px;
+  background: var(--card); border: 1px solid var(--border-strong); border-radius: 4px;
+}
+.row-orphan + .row-orphan { margin-top: 6px; }
+.row-orphan .panel-section-note[role="status"] { color: var(--ink); }
+/* A locked row: its text is on the way. During a pause a message is shown where the
+   pencil would be. */
+.row-wait { flex: none; font-size: 11px; color: var(--ink); }
+.comment-head .row-wait { margin-left: auto; }
+.check-row > .row-wait { padding: 8px 6px 0 8px; }
+.check-row.locked .check-label, .check-row.locked .check-label input { cursor: default; }
+
+.markdown-text {
+  padding: 10px 12px; background: var(--card); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 4px;
+  font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+  -webkit-touch-callout: default; -webkit-user-select: text; user-select: text;
+}
+.markdown-text .check-row { white-space: normal; }
+textarea.markdown-edit {
+  background: var(--card); padding: 10px 12px; min-height: 120px;
+  font-size: 14px; line-height: 1.5;
+}
+
+/* The clash banner: the other text in a box of its own. */
+.panel-banner-theirs { margin-top: 8px; }
+.panel-banner-theirs-label { font-size: 11px; font-weight: 600; margin-bottom: 4px; }
+.panel-banner-theirs-text {
+  max-height: 160px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px 10px; background: var(--card); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 4px;
+  font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+  -webkit-touch-callout: default; -webkit-user-select: text; user-select: text;
+}
+
+@media (pointer: coarse) {
+  .row-actions { opacity: 1; padding: 0; }
+  .row-action { width: 44px; height: 44px; }
+  .row-actions .row-action:last-child { margin-right: -10px; }
+  .check-row .check-label { min-height: 44px; padding: 11.5px 0; box-sizing: border-box; }
+  .panel-input, .panel-add .btn, .row-orphan .btn, .comment-edit-actions .btn { min-height: 44px; }
+  .panel-section-head .btn, .panel-section > .btn { min-height: 44px; padding-left: 14px; padding-right: 14px; font-size: 13px; }
+  textarea.panel-input { min-height: 60px; }
+  textarea.markdown-edit { font-size: 16px; min-height: 120px; }
+  .check-row { margin-right: 0; }
+  .check-row > .row-wait { padding: 14.5px 0 0 8px; }
+  .comment-head { min-height: 44px; }
+  .comment { padding-top: 0; }
+  .panel .panel-banner-btn { white-space: nowrap; min-height: 44px; padding: 4px 12px; font-size: 13px; }
+}

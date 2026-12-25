@@ -1,0 +1,30 @@
+{
+  "manifest_version": "0.3",
+  "name": "wahssboard-desktop",
+  "display_name": "Wahssboard for Claude Desktop",
+  "description": "Read and change the cards on your Wahssboard, a kanban board for the PLAN.md files in your projects.",
+  "long_description": "The extension talks to the Wahssboard server on this computer, and to nothing else. Install Wahssboard with `npm install -g wahssboard` and start it with `wahss start`. It must be running when you use the tools.",
+  "author": { "name": "Wahss Labs AB" },
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "bin/wahss-mcp.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/bin/wahss-mcp.js"],
+      "env": { "WAHSS_URL": "http://127.0.0.1:${user_config.port}" }
+    }
+  },
+  "user_config": {
+    "port": {
+      "type": "number",
+      "title": "Port",
+      "description": "The port of the Wahssboard server on this computer. Change it only if you start the server with another PORT.",
+      "default": 5004,
+      "min": 1,
+      "max": 65535,
+      "required": false
+    }
+  },
+  "tools_generated": true
+}
