@@ -9,6 +9,7 @@ export const PUBLIC_DOCS = [
   'README.md', 'CONTRIBUTING.md', 'SECURITY.md',
   'docs/format.md', 'docs/cli.md', 'docs/mcp.md', 'docs/api.md',
   'docs/autostart.md', 'docs/claude-ai.md', 'docs/agent-guide/AGENTS-snippet.md',
+  'docs/working-on-its-own.md',
 ];
 
 /** Where a document lies on disk. */

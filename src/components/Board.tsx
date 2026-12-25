@@ -37,7 +37,7 @@ import { missingPlanPath, failedRead, oneAtATime, READ_LIMIT_MS } from '../lib/b
 import { subscribeFailures, failureIn, setFailure } from '../lib/newCardDrafts.ts';
 import { mergeWriteResponse } from '../lib/boardMerge.ts';
 import { computeSectionMove, sectionCardIds } from '../../server/section-move.ts';
-import { colsToUnhide, columnCardCount } from '../lib/hiddenColumns.ts';
+import { colsToUnhide, columnHolds } from '../lib/hiddenColumns.ts';
 import { columnActions, columnErrorText, type ColumnOp } from '../lib/columnForm.ts';
 import { buildSectionMoveLayout, buildCardMoveLayout, cardMovePosition } from '../lib/sectionMoveLayout.ts';
 import type { CardSlot } from '../lib/sectionMoveLayout.ts';
@@ -1418,7 +1418,7 @@ export default function Board({
                 createPosition={createPosition}
                 onCollapse={isTogglable ? () => toggleColCollapsed(col.id) : null}
                 onExpand={isExpandable ? () => toggleColExpanded(col.id) : null}
-                totalCardCount={columnCardCount(board.columns.find(c => c.id === col.id))}
+                holds={columnHolds(board.columns.find(c => c.id === col.id))}
                 onRename={can.rename ? () => setColumnDialog({ target: { action: 'rename', column: col }, from: 'header' }) : null}
                 onDelete={can.remove ? () => setColumnDialog({ target: { action: 'delete', column: col }, from: 'header' }) : null}
                 // Says that Done only keeps the latest cards, and where the rest are.

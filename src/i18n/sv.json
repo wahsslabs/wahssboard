@@ -95,6 +95,10 @@
       "one": "{count} kort",
       "other": "{count} kort"
     },
+    "headerCount": {
+      "one": "{count} rubrik",
+      "other": "{count} rubriker"
+    },
     "doneHint": "Äldre klara kort flyttas automatiskt till arkivet.",
     "appearance": "Utseende",
     "theme": "Tema",
@@ -104,9 +108,13 @@
       "one": "Kolumnen har {count} kort",
       "other": "Kolumnen har {count} kort"
     },
+    "columnHasHeaders": {
+      "one": "Kolumnen har {count} rubrik",
+      "other": "Kolumnen har {count} rubriker"
+    },
     "addColumnTitle": "Lägg till {name} i PLAN.md",
     "addColumn": "lägg till",
-    "footnote": "Backlog, Doing, Review, Done och kolumner med kort går inte att dölja.",
+    "footnote": "Backlog, Doing, Review, Done och kolumner som inte är tomma går inte att dölja.",
     "newColumn": "Ny kolumn…"
   },
   "theme": {
@@ -197,6 +205,10 @@
     "rename": "Byt namn",
     "remove": "Ta bort",
     "removeBlocked": "Flytta korten först för att ta bort kolumnen.",
+    "removeBlockedHeaders": {
+      "one": "Ta bort rubriken först för att ta bort kolumnen.",
+      "other": "Ta bort rubrikerna först för att ta bort kolumnen."
+    },
     "renameNamed": "Byt namn på {name}",
     "removeNamed": "Ta bort {name}"
   },
@@ -226,6 +238,10 @@
     "hasCards": {
       "one": "Kolumnen har {count} kort nu. Flytta det först.",
       "other": "Kolumnen har {count} kort nu. Flytta dem först."
+    },
+    "hasHeaders": {
+      "one": "Kolumnen har {count} rubrik nu. Ta bort den först.",
+      "other": "Kolumnen har {count} rubriker nu. Ta bort dem först."
     }
   },
   "insert": {

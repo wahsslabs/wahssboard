@@ -52,6 +52,7 @@ docs/claude-ai.md
 docs/cli.md
 docs/format.md
 docs/mcp.md
+docs/working-on-its-own.md
 hooks/check-plan-write.js
 hooks/detect-outofband-write.js
 npm-shrinkwrap.json

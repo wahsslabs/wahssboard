@@ -95,6 +95,10 @@
       "one": "{count} card",
       "other": "{count} cards"
     },
+    "headerCount": {
+      "one": "{count} header",
+      "other": "{count} headers"
+    },
     "doneHint": "Older done cards move to the archive automatically.",
     "appearance": "Appearance",
     "theme": "Theme",
@@ -104,9 +108,13 @@
       "one": "The column has {count} card",
       "other": "The column has {count} cards"
     },
+    "columnHasHeaders": {
+      "one": "The column has {count} header",
+      "other": "The column has {count} headers"
+    },
     "addColumnTitle": "Add {name} to PLAN.md",
     "addColumn": "add",
-    "footnote": "Backlog, Doing, Review, Done and columns with cards can't be hidden.",
+    "footnote": "Backlog, Doing, Review, Done and columns that aren't empty can't be hidden.",
     "newColumn": "New column…"
   },
   "theme": {
@@ -197,6 +205,10 @@
     "rename": "Rename",
     "remove": "Delete",
     "removeBlocked": "Move the cards first to delete the column.",
+    "removeBlockedHeaders": {
+      "one": "Remove the header first to delete the column.",
+      "other": "Remove the headers first to delete the column."
+    },
     "renameNamed": "Rename {name}",
     "removeNamed": "Delete {name}"
   },
@@ -226,6 +238,10 @@
     "hasCards": {
       "one": "The column has {count} card now. Move it first.",
       "other": "The column has {count} cards now. Move them first."
+    },
+    "hasHeaders": {
+      "one": "The column has {count} header now. Remove it first.",
+      "other": "The column has {count} headers now. Remove them first."
     }
   },
   "insert": {

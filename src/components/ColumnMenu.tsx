@@ -2,15 +2,16 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon.tsx';
 import { stepMenuFocus, useAnchoredPopover } from '../lib/useAnchoredPopover.ts';
-import { t, tn } from '../lib/i18n.ts';
+import { t } from '../lib/i18n.ts';
+import type { ColumnHolds } from '../lib/hiddenColumns.ts';
 
 const MENU_WIDTH = 220;
 
 // Rename and delete a column. Not drawn for the built-in columns that always exist. A
-// column with cards cannot be deleted: the row is off and the menu says why. `cardCount`
-// counts the whole column, whatever a filter hides.
-export default function ColumnMenu({ column, cardCount: count, onRename, onDelete }: {
-  column: { id: string; name: string }; cardCount: number;
+// column with cards or headings cannot be deleted: the row is off and the menu says why.
+// `holds` is about the whole column, whatever a filter hides.
+export default function ColumnMenu({ column, holds, onRename, onDelete }: {
+  column: { id: string; name: string }; holds: ColumnHolds | null;
   onRename: (() => void) | null; onDelete: (() => void) | null;
 }) {
   const [open, setOpen] = useState(false);
@@ -79,16 +80,16 @@ export default function ColumnMenu({ column, cardCount: count, onRename, onDelet
               role="menuitem"
               data-column-delete=""
               className="section-move-item"
-              disabled={count > 0}
-              aria-describedby={count > 0 ? blockedId : undefined}
+              disabled={!!holds}
+              aria-describedby={holds ? blockedId : undefined}
               onClick={() => { close(); onDelete(); }}
             >
               <Icon name="trash" size={14} className="icon" />
               <span className="section-move-item-name">{t('column.remove')}</span>
-              {count > 0 && <span className="toolbar-menu-count">{tn('settings.cardCount', count)}</span>}
+              {holds && <span className="toolbar-menu-count">{holds.count}</span>}
             </button>
           )}
-          {onDelete && count > 0 && <div id={blockedId} className="column-menu-note">{t('column.removeBlocked')}</div>}
+          {onDelete && holds && <div id={blockedId} className="column-menu-note">{holds.removeBlocked}</div>}
         </div>,
         document.body
       )}

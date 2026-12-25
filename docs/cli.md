@@ -296,7 +296,7 @@ Use one of them, not both. A section moved with `--with-cards` never lands in th
 
 - Swedish names of options and values from older versions, such as `sist` for `last`, are still read.
 - An option must have a value. `--size` with nothing after it is an error, and `--size ""` clears the field.
-- A title that starts with a hyphen goes after `--`: `wahss add -- "--verbose does nothing"`. An option's value goes after `=`: `--title="--verbose does nothing"`.
+- A title, a comment or a step that starts with a hyphen goes after `--`: `wahss add -- "--verbose does nothing"`. An option's value goes after `=`: `--title="--verbose does nothing"`.
 - Titles are plain text, without HTML tags. The symbols 🔴 🟡 🟢 🟠 🔵 🟣 ⚪ ⚠️ ✅ ❗ are removed from titles, since the board has fields for what they usually mean.
 
 ## Exit codes and output

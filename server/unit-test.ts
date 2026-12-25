@@ -3794,7 +3794,8 @@ import { buildCardMoveLayout, cardMovePosition, cardSlotLabel } from '../src/lib
 
 // ── Hidden columns that hold cards (src/lib/hiddenColumns.ts) ──
 // Which hidden columns to show again. A heading counts as a card.
-import { colsToUnhide, columnCardCount } from '../src/lib/hiddenColumns.ts';
+import { colsToUnhide, columnCardCount, columnHolds } from '../src/lib/hiddenColumns.ts';
+import { t as holdsT, tn as holdsTn } from '../src/lib/i18n.ts';
 {
   const k = (id, extra = {}) => ({ id, title: id, isHeader: false, ...extra });
   const cols = [
@@ -3817,6 +3818,15 @@ import { colsToUnhide, columnCardCount } from '../src/lib/hiddenColumns.ts';
   eq(colsToUnhide(null, new Set(['discovery'])), [], 'colsToUnhide: a missing board gives nothing');
   eq(columnCardCount(cols[1]), 2, 'columnCardCount: counts the column\'s cards');
   eq(columnCardCount({ id: 'x' }), 0, 'columnCardCount: a column without a list of cards has 0');
+
+  const h = (id: string) => ({ id, title: id, isHeader: true });
+  eq(columnHolds({ cards: [] }), null, 'columnHolds: an empty column holds nothing');
+  eq(columnHolds({ cards: [h('h1'), k('a'), h('h2'), k('b')] })?.count, holdsTn('settings.cardCount', 2), 'columnHolds: headings are not counted as cards');
+  eq(columnHolds({ cards: [h('h1'), k('a')] }), { count: holdsTn('settings.cardCount', 1), hint: holdsTn('settings.columnHasCards', 1), removeBlocked: holdsT('column.removeBlocked') },
+    'columnHolds: a card and a heading is told as one card');
+  eq(columnHolds({ cards: [h('h1')] }), { count: holdsTn('settings.headerCount', 1), hint: holdsTn('settings.columnHasHeaders', 1), removeBlocked: holdsTn('column.removeBlockedHeaders', 1) },
+    'columnHolds: a column with only a heading says so, not 0 cards');
+  eq(columnHolds({ cards: [h('h1'), h('h2')] })?.count, holdsTn('settings.headerCount', 2), 'columnHolds: several headings');
 }
 
 

@@ -34,6 +34,7 @@ A board may lack some of these columns or have others. `wahss list` shows the on
    - A question: answer it in a comment.
    - A request for a change: take the card back with `wahss edit ID --column doing --assigned code`, make the change, and finish it as below. The comment that hands it over says what you changed.
    - An approval: move the card to Done.
+   If Backlog has a heading for what the person has to do, read the cards under it as well: an answer there may let a waiting card go on.
 2. **Choose.** If the person named a card, take that one. Otherwise take the top card in Backlog that is assigned to `code` or to nobody. A card assigned to `human`, `chat` or `design` is not yours to start.
 3. **Read the whole card.** `wahss show ID`. The text says what the card is. The comments under it are its history, newest first, and a decision there can change what you should build.
 4. **Move it to Doing before you begin**, not when you are done. `wahss move ID doing`. Doing should always show what is actually going on. If the card has no size, set it: `wahss edit ID --size S`. Leave the assignee as it is. If the work has no card, create one first. Typos and one-line fixes do not need a card.
@@ -46,6 +47,28 @@ A board may lack some of these columns or have others. `wahss list` shows the on
 7. **Commit `PLAN.md` together with the work it describes**, one commit per card. If `ARCHIVE.md` has changed, commit it too: a full Done moves its oldest cards there. Stage files by name, never `git add -A`: the person may have moved cards while you worked. Committing is part of this only if the project lets you commit.
 
 If you have to stop before the card is finished, do not leave it in Doing. If something blocks it, move it to Waiting and say in a comment what it is waiting for. If it waits for a date, set that too: `wahss edit ID --column waiting --planned YYYY-MM-DD`. If the plan has no such column, run `wahss column add waiting` first. Otherwise move it back to the top of Backlog with a comment on what remains.
+
+## When you need the person
+
+A question goes in a comment on the card it is about, and the card goes to Waiting if the work cannot go on without the answer.
+
+One way that works better when there is more than a question or two is a heading at the top of Backlog for everything the person has to do. Use it if the project has one, under whatever name it has. If not, you may suggest it, but do not set it up without a yes:
+
+```bash
+wahss header add "Up next" --column backlog --position first
+wahss header add "Needs you" --column backlog --position first
+```
+
+The order matters: cards that had no heading end up under "Up next". Without it they would end up under "Needs you".
+
+- **Questions:** one card, `wahss add "Questions" --type task --assigned human --section "Needs you"`. Number the questions, and do not change the number of an open one. Each has the background, the options, what you recommend, and what stands still until it is answered. Add one with `--append-body`.
+- **Things to do by hand:** one card each, also assigned to `human`, with the steps and how the person can tell that it is done.
+- **A card already in Backlog that only the person can do** moves there: `wahss edit ID --section "Needs you" --assigned human`. If only a part of it is theirs, make a card for that part, and move the first card to Waiting. The yes to the heading covers these moves, and no others.
+- **The card that is blocked** says in a comment what it waits for: "Waiting for question 3".
+- **When a question is answered or a task is done,** clear it at once. Write the answer in a comment on the card it was about, and move that card on. Take the question out of the text, or move the card to Done if nothing is left on it. Leave the heading when it is empty.
+- **New cards:** a bug or a task still goes to the top of Backlog, above the heading. Give a story `--section "Up next"`, or it ends up above the heading too. A card that comes back from Doing or Waiting also lands there, and that is right: it has been started, so it goes first.
+
+A person can also let an agent take card after card without asking in between. `docs/working-on-its-own.md` in the wahssboard package describes one way (`echo "$(npm root -g)/wahssboard/docs"` prints the folder). If you can read the project's `AGENTS.md` or `CLAUDE.md`, and it does not say whether they want that, you may ask once, when no work is in progress. If you cannot read those files, do not bring it up.
 
 ## Creating a card
 
@@ -69,7 +92,7 @@ wahss add "Export keeps the order the user chose" --type bug --body "The CSV is 
 | assigned | `code`, `human`, `chat`, `design` | Who does the next step. Empty means not decided |
 | planned | `YYYY-MM-DD` | The first day the card can be acted on |
 
-The server sets the added, started and completed dates and the id. The order of Backlog is the person's priority: do not rearrange it.
+The server sets the added, started and completed dates and the id. The order of Backlog is the person's priority: do not rearrange it. The exception is what belongs under a heading for the person, see above.
 
 ## Text in the body
 

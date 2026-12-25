@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon, { columnIconName } from './Icon.tsx';
-import { columnCardCount } from '../lib/hiddenColumns.ts';
+import { columnHolds } from '../lib/hiddenColumns.ts';
 import { columnActions } from '../lib/columnForm.ts';
 import type { ColumnDialogTarget } from './ColumnDialog.tsx';
 import { assignedDefaultOptions } from '../lib/assigned.ts';
@@ -169,23 +169,23 @@ export default function SettingsMenu({ settings, onSettingsChange, doneKeep, onD
           {togglableColumns.map(col => {
             // Counted as in colsToUnhide: a column that is always shown again must not have
             // a box that can be unticked.
-            const count = columnCardCount(col);
+            const holds = columnHolds(col);
             const can = columnActions(col, togglableIds);
             return (
               <div key={col.id} className="toolbar-menu-row" data-fidelity="settings-col-row">
                 <label
-                  className={`toolbar-menu-check${count > 0 ? ' forced' : ''}`}
-                  title={count > 0 ? tn('settings.columnHasCards', count) : undefined}
+                  className={`toolbar-menu-check${holds ? ' forced' : ''}`}
+                  title={holds?.hint}
                 >
                   <input
                     type="checkbox"
-                    checked={count > 0 || !hiddenColIds.has(col.id)}
-                    disabled={count > 0}
+                    checked={!!holds || !hiddenColIds.has(col.id)}
+                    disabled={!!holds}
                     onChange={() => onToggleColHidden(col.id)}
                   />
                   <Icon name={columnIconName(col.id)} size={13} />
                   <span className="toolbar-menu-name" title={col.name}>{col.name}</span>
-                  {count > 0 && <span className="toolbar-menu-count">{tn('settings.cardCount', count)}</span>}
+                  {holds && <span className="toolbar-menu-count">{holds.count}</span>}
                 </label>
                 {can.rename && (
                   <button
@@ -199,7 +199,7 @@ export default function SettingsMenu({ settings, onSettingsChange, doneKeep, onD
                     <Icon name="pencil" size={13} />
                   </button>
                 )}
-                {can.remove && count === 0 && (
+                {can.remove && !holds && (
                   <button
                     type="button"
                     data-column-delete=""

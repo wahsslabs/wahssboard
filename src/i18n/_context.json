@@ -258,6 +258,11 @@
     "max_length": 14,
     "placeholders": "{count} is the number of cards."
   },
+  "settings.headerCount": {
+    "description": "Counter next to a column in the settings menu and the column menu when the column has section headers but no cards.",
+    "max_length": 14,
+    "placeholders": "{count} is the number of headers."
+  },
   "settings.doneHint": {
     "description": "Help text under the Done limit.",
     "max_length": 60
@@ -305,6 +310,10 @@
   "settings.columnHasCards": {
     "description": "Tooltip on a column that cannot be hidden because it has cards.",
     "placeholders": "{count} is the number of cards."
+  },
+  "settings.columnHasHeaders": {
+    "description": "Tooltip on a column that cannot be hidden because it has section headers but no cards.",
+    "placeholders": "{count} is the number of headers."
   },
   "settings.addColumnTitle": {
     "description": "Tooltip on the button that adds a missing column.",
@@ -636,6 +645,11 @@
     "description": "Help text in the column menu when Delete is unavailable because the column has cards.",
     "max_length": 60
   },
+  "column.removeBlockedHeaders": {
+    "description": "Help text in the column menu when Delete is unavailable because the column has section headers but no cards.",
+    "max_length": 60,
+    "placeholders": "{count} is the number of headers. The text does not show it."
+  },
   "column.renameNamed": {
     "description": "Accessible name and tooltip of the pencil button next to a column in the settings menu.",
     "placeholders": "{name} is a column name."
@@ -726,6 +740,10 @@
   "columnForm.hasCards": {
     "description": "Error when deleting a column that got cards while the dialog was open.",
     "placeholders": "{count} is the number of cards."
+  },
+  "columnForm.hasHeaders": {
+    "description": "Error when deleting a column that got section headers, but no cards, while the dialog was open.",
+    "placeholders": "{count} is the number of headers."
   },
   "insert.placeholder": {
     "description": "Accessible name of the dashed box marking where a new card goes."

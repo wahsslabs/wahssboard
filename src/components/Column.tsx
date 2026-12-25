@@ -5,6 +5,7 @@ import Card from './Card.tsx';
 import type { HeaderUpdate, HeaderDelete, MoveSection, SectionMoveLayout } from './Card.tsx';
 import Icon, { columnIconName } from './Icon.tsx';
 import ColumnMenu from './ColumnMenu.tsx';
+import type { ColumnHolds } from '../lib/hiddenColumns.ts';
 import { t } from '../lib/i18n.ts';
 
 // Without a position the server chooses the place.
@@ -135,7 +136,7 @@ function InsertSlot({ onCreateCard, onCreateHeader, disabled, isCreatingHere, ma
 }
 
 // `lockedByCardId`: cardId → who holds the lock, without our own.
-export default function Column({ column, onSelectCard, onCreateCard, onCreateHeader, onHeaderUpdate, onHeaderDelete, isDragTarget, dragDisabled, flashCardId, lockedByCardId, pendingByCardId, createInColumn, createPosition, onMoveSection, getSectionMoveLayout, getSectionCardCount = null, sortStrategy = verticalListSortingStrategy, extraCount = 0, headerDragDisabled = false, onCollapse, onExpand, onRename = null, onDelete = null, totalCardCount = 0, foot = null }: {
+export default function Column({ column, onSelectCard, onCreateCard, onCreateHeader, onHeaderUpdate, onHeaderDelete, isDragTarget, dragDisabled, flashCardId, lockedByCardId, pendingByCardId, createInColumn, createPosition, onMoveSection, getSectionMoveLayout, getSectionCardCount = null, sortStrategy = verticalListSortingStrategy, extraCount = 0, headerDragDisabled = false, onCollapse, onExpand, onRename = null, onDelete = null, holds = null, foot = null }: {
   column: BoardColumn; onSelectCard: (cardId: string) => void;
   onCreateCard?: CreateCard; onCreateHeader?: CreateHeader;
   onHeaderUpdate?: HeaderUpdate; onHeaderDelete?: HeaderDelete;
@@ -150,7 +151,7 @@ export default function Column({ column, onSelectCard, onCreateCard, onCreateHea
   // null: the column cannot be renamed or deleted. Without both there is no menu.
   onRename?: (() => void) | null; onDelete?: (() => void) | null;
   // Everything in the column, also what a filter hides.
-  totalCardCount?: number; foot?: ReactNode;
+  holds?: ColumnHolds | null; foot?: ReactNode;
 }) {
   // Scrolls to the place where the new card will be.
   const createMarkerRef = useRef<HTMLDivElement>(null);
@@ -187,7 +188,7 @@ export default function Column({ column, onSelectCard, onCreateCard, onCreateHea
     <div
       ref={setNodeRef}
       data-fidelity="column"
-      className={`flex flex-col w-[280px] sm:w-[300px] shrink-0 surface rounded-xl border border-soft ${isDragTarget ? 'over' : ''}`}
+      className={`cols-column flex flex-col w-[280px] sm:w-[300px] shrink-0 surface rounded-xl border border-soft ${isDragTarget ? 'over' : ''}`}
     >
       <div className="flex items-center justify-between px-3 py-2 border-b border-soft">
         <div className="flex items-center gap-2 min-w-0">
@@ -221,7 +222,7 @@ export default function Column({ column, onSelectCard, onCreateCard, onCreateHea
               <Icon name="chevrons-left" size={13} />
             </button>
           )}
-          {(onRename || onDelete) && <ColumnMenu column={column} cardCount={totalCardCount} onRename={onRename} onDelete={onDelete} />}
+          {(onRename || onDelete) && <ColumnMenu column={column} holds={holds} onRename={onRename} onDelete={onDelete} />}
           {!readOnly && onCreateHeader && (
             <button
               type="button"

@@ -24,7 +24,7 @@ export default function SpineStrip({ column, onExpand, acceptsDrop = true, isDra
     <div
       ref={setNodeRef}
       data-fidelity="column-spine"
-      className={`w-[44px] shrink-0 surface rounded-xl border ${showOver ? 'border-dashed border-2 border-(--accent)' : 'border-soft'} transition-colors`}
+      className={`cols-spine w-[44px] shrink-0 surface rounded-xl border ${showOver ? 'border-dashed border-2 border-(--accent)' : 'border-soft'} transition-colors`}
     >
       <button
         type="button"
@@ -104,7 +104,7 @@ export function SpineRail({ columns, onExpand, acceptsDrop = true, dragTargetCol
   return (
     <div
       data-fidelity="column-spine-rail"
-      className="w-[44px] shrink-0 surface rounded-xl border border-soft flex flex-col overflow-hidden"
+      className="cols-spine w-[44px] shrink-0 surface rounded-xl border border-soft flex flex-col overflow-hidden"
     >
       {columns.map((col, i) => (
         <SpineRailRow

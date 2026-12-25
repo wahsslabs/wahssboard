@@ -290,7 +290,7 @@ Places:
 
 Values:
   An option must have a value: --size with nothing after it is an error. --size "" clears the field.
-  A title that starts with a hyphen goes after --:
+  A title, a comment or a step that starts with a hyphen goes after --:
                               wahss add --column backlog -- "--verbose does nothing"
   An option's value that starts with a hyphen goes after =:
                               wahss edit CARD-ID --title="--verbose does nothing"

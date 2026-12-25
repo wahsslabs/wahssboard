@@ -956,9 +956,17 @@ textarea,
 @media (pointer: coarse) {
   .cols-scroll {
     scroll-snap-type: x proximity;
+    /* As the padding of the row (p-3). Without it the first column snaps 12 px from the
+       edge and the row cannot be scrolled all the way back. */
+    scroll-padding-inline: 0.75rem;
   }
   .cols-scroll > * {
     scroll-snap-align: start;
+  }
+  /* The first column after the collapsed ones does not snap: its place is so near the start
+     that the row would stop there with the strip out of sight. */
+  .cols-scroll > .cols-spine + .cols-column {
+    scroll-snap-align: none;
   }
 }
 

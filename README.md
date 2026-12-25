@@ -107,6 +107,8 @@ echo "$(npm root -g)/wahssboard/docs/agent-guide"
 
 The longer guide is `skills/board/SKILL.md` in the same package. An MCP client gets its instructions from the server, so it needs neither.
 
+If you want the agent to take card after card without asking in between, [docs/working-on-its-own.md](docs/working-on-its-own.md) describes one way to do it, with a text to paste. The agent asks you before it works like that.
+
 ### Claude Code with MCP
 
 ```bash

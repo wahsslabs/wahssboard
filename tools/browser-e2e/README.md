@@ -64,6 +64,7 @@ The scenarios are listed at the top of each file, with the same codes as in the 
 | `same-id.ts` | Two projects have a card with the same id: drafts and unsent text stay in their project. |
 | `section-move.ts` | Moving a heading with its cards, with the menu and by dragging. |
 | `settings.ts` | Default assignee, optional columns and theme, on this device and another. |
+| `side-snap.ts` | On a touch screen the row of columns snaps and still scrolls all the way to both ends. |
 | `shared-title.ts` | Two cards with the same title and no id: the change is refused, and the banner repairs them. |
 | `tab-row.ts` | Pinning and unpinning projects, and the project menu. |
 

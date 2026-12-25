@@ -48,8 +48,12 @@ export function columnErrorText(op: ColumnOp, err: { status?: number; body?: any
   if (err.status === 409 && err.body && 'diskMtime' in err.body) return t('columnForm.fileChanged');
   if (op.action === 'delete') {
     if (err.status === 409) {
-      const count = columnCardCount(columns.find(c => c.id === op.column.id));
-      return count > 0 ? tn('columnForm.hasCards', count) : t('columnForm.hasText');
+      const column = columns.find(c => c.id === op.column.id);
+      const count = columnCardCount(column);
+      if (count === 0) return t('columnForm.hasText');
+      // Headings are not counted as cards, and a column with only headings says so.
+      const cards = (column!.cards as { isHeader?: boolean }[]).filter(c => !c.isHeader).length;
+      return cards > 0 ? tn('columnForm.hasCards', cards) : tn('columnForm.hasHeaders', count);
     }
   } else if (err.status === 400 || err.status === 409) {
     return columnNameProblem(op.name, columns, op.action === 'rename' ? op.column : null) ?? t('columnForm.nameInvalid');
