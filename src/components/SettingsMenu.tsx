@@ -17,6 +17,8 @@ import { useMobileUx } from '../lib/useMobileUx.ts';
 import { t, tn, languageOptions } from '../lib/i18n.ts';
 
 const MENU_WIDTH = 264;
+// What is seen of the menu below a field that is typed in.
+const FIELD_ROOM = 64;
 
 // The short name of a column that is not in PLAN.md: the menu has little room.
 const shortLabel = (name: string) => name.split(' / ')[0].split(' (')[0];
@@ -96,13 +98,14 @@ export default function SettingsMenu({ settings, onSettingsChange, doneKeep, onD
   }
   // On a touch screen the menu is short from the first field that is typed in (index.css), so that
   // the field can be scrolled up from under the keyboard. It stays short until it closes: if it
-  // grew when the field is left, a tap on a button would miss, since the button moves.
+  // grew when the field is left, a tap on a button would miss, since the button moves. The field
+  // moves no more than it has to, with room for the text below it.
   function onFieldFocus(e: FocusEvent) {
     const field = e.target, menu = menuRef.current;
     if (!mobileUx || !menu || !(field instanceof HTMLInputElement) || field.type !== 'text') return;
     menu.classList.add('typed-in');
     const f = field.getBoundingClientRect(), m = menu.getBoundingClientRect();
-    menu.scrollTop += f.top + f.height / 2 - (m.top + m.height / 2);
+    menu.scrollTop += Math.max(0, f.bottom + FIELD_ROOM - m.bottom) || Math.min(0, f.top - 8 - m.top);
   }
   const ready = open && !!pos;
   useEffect(() => { if (ready) menuRef.current?.focus({ preventScroll: true }); }, [ready]);

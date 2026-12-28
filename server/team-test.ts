@@ -72,7 +72,7 @@ const only = (text: string): Card => parsePlan(text).columns[0].cards[0];
     const text = r.code ? message(r.code, r.params).error : '';
     eq([r.status, r.code, text !== '' && !/[{}]/.test(text)], [status, code, true], `code: ${what} (${text || r.error})`);
   }
-  eq(table[12][1].params, { id: 'codex', who: 'Codex', count: 1, cards: 'Card (P)' }, 'code: the values say who, which cards and in which project');
+  eq(table[12][1].params, { id: 'codex', who: 'Codex', count: 1, cards: '\u2022 Card (P)' }, 'code: the values say who, which cards and in which project');
 }
 
 // ── I7 ──
@@ -207,7 +207,7 @@ for (const [column, project] of [['backlog', 'P'], ['doing', 'Q'], ['own', 'Q']]
 eq(remove(LIST, 'codex', [cardOf('codex', 'done'), cardOf('human')]).ok, true, 'I5: a card in Done does not stop it, nor somebody else\'s');
 {
   const r = remove(LIST, 'codex', Array.from({ length: 12 }, () => cardOf('codex')));
-  eq([/12 cards outside Done/.test(r.error ?? ''), / and 2 more\. /.test(r.error ?? ''), r.cards?.length, String(r.params?.cards).endsWith('Card (P) \u00b7 \u2026')], [true, true, 12, true], 'I5: many cards are counted, and the texts have the first ones');
+  eq([/12 cards outside Done/.test(r.error ?? ''), / and 2 more\. /.test(r.error ?? ''), r.cards?.length, String(r.params?.cards).endsWith('Card (P)\n\u2026 +7')], [true, true, 12, true], 'I5: many cards are counted, and the texts have the first ones');
 }
 
 // ── `chat` and `design` ── They were built in before, and are now added like everybody else.

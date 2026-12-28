@@ -1709,8 +1709,8 @@
     "placeholders": "{who} is a person or an agent."
   },
   "serverText.team-has-cards": {
-    "description": "Error in the settings when a name for a person or an agent could not be saved.",
-    "placeholders": "{who} is a person or an agent. {count} is the number of cards. {cards} is titles of cards, each with its project in parentheses."
+    "description": "Error in the dialog that removes a person or an agent who still has cards. \\n is a new line. The field on a card is called Assignee in English (panel.assigned).",
+    "placeholders": "{who} is a person or an agent. {cards} is titles of cards, one on each line, each with its project in parentheses. {count} is the number of cards. The text does not show it."
   },
   "serverText.done-keep-invalid": {
     "description": "Error from the server when a change could not be saved.",

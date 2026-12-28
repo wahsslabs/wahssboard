@@ -223,6 +223,7 @@ const browser = await (await loadChromium()).launch();
 let least = 99;
 try {
   for (const site of ['now', 'all-on', 'off']) {
+    const counts = site === 'all-on' || (site === 'now' && config.umamiWebsiteId !== '');
     for (const theme of THEMES) {
       const ctx = await browser.newContext({ locale: 'en-US', colorScheme: theme, reducedMotion: 'reduce' });
       await ctx.addInitScript(addRatio);
@@ -230,7 +231,7 @@ try {
       await ctx.route(url => url.origin !== base, route => {
         const { url, method } = { url: route.request().url(), method: route.request().method() };
         foreign.push(url);
-        if (site !== 'all-on') return route.abort();
+        if (!counts) return route.abort();
         if (url === 'https://cloud.umami.is/script.js') {
           return route.fulfill({ contentType: 'text/javascript', body: `fetch('https://gateway.umami.is/api/send', { method: 'POST', body: document.currentScript.dataset.websiteId });` });
         }
@@ -247,7 +248,7 @@ try {
         await page.goto(`${base}/${site}/wahssboard/${name}`);
         await page.evaluate(() => { for (const img of document.images) img.loading = 'eager'; return Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode().catch(() => {}))]).then(() => null); });
         await page.waitForLoadState('networkidle');
-        eq([...new Set(foreign)], site === 'all-on' ? ['https://cloud.umami.is/script.js', 'https://gateway.umami.is/api/send'] : (config.umamiWebsiteId && site === 'now' ? ['https://cloud.umami.is/script.js'] : []), `${where}: calls to other servers`);
+        eq([...new Set(foreign)], counts ? ['https://cloud.umami.is/script.js', 'https://gateway.umami.is/api/send'] : [], `${where}: calls to other servers`);
         for (const width of WIDTHS) {
           await page.setViewportSize({ width, height: 900 });
           eq(await sticksOut(page), [], `${where}, ${width} px: nothing outside the edge`);

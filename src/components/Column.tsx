@@ -4,7 +4,6 @@ import { SortableContext, verticalListSortingStrategy, type SortingStrategy } fr
 import Card from './Card.tsx';
 import type { HeaderUpdate, HeaderDelete, HeadingAbove, MoveSection, SectionMoveLayout } from './Card.tsx';
 import Icon, { columnIconName } from './Icon.tsx';
-import { collapsesToRight } from '../lib/columnRow.ts';
 import { t } from '../lib/i18n.ts';
 
 // Without a position the server chooses the place.
@@ -135,7 +134,7 @@ function InsertSlot({ onCreateCard, onCreateHeader, disabled, isCreatingHere, ma
 }
 
 // `lockedByCardId`: cardId → who holds the lock, without our own.
-export default function Column({ column, onSelectCard, onCreateCard, onCreateHeader, onHeaderUpdate, onHeaderDelete, isDragTarget, dragDisabled, flashCardId, lockedByCardId, pendingByCardId, createInColumn, createPosition, onMoveSection, getSectionMoveLayout, getHeadingAbove, getSectionCardCount = null, sortStrategy = verticalListSortingStrategy, extraCount = 0, headerDragDisabled = false, onCollapse, onExpand, foot = null }: {
+export default function Column({ column, onSelectCard, onCreateCard, onCreateHeader, onHeaderUpdate, onHeaderDelete, isDragTarget, dragDisabled, flashCardId, lockedByCardId, pendingByCardId, createInColumn, createPosition, onMoveSection, getSectionMoveLayout, getHeadingAbove, getSectionCardCount = null, sortStrategy = verticalListSortingStrategy, extraCount = 0, headerDragDisabled = false, collapsesRight = false, onCollapse, onExpand, foot = null }: {
   column: BoardColumn; onSelectCard: (cardId: string) => void;
   onCreateCard?: CreateCard; onCreateHeader?: CreateHeader;
   onHeaderUpdate?: HeaderUpdate; onHeaderDelete?: HeaderDelete;
@@ -146,7 +145,7 @@ export default function Column({ column, onSelectCard, onCreateCard, onCreateHea
   getSectionCardCount?: ((headerId: string) => number) | null;
   sortStrategy?: SortingStrategy; extraCount?: number; headerDragDisabled?: boolean;
   // null: no button.
-  onCollapse?: (() => void) | null; onExpand?: (() => void) | null;
+  collapsesRight?: boolean; onCollapse?: (() => void) | null; onExpand?: (() => void) | null;
   foot?: ReactNode;
 }) {
   // Scrolls to the place where the new card will be.
@@ -216,7 +215,7 @@ export default function Column({ column, onSelectCard, onCreateCard, onCreateHea
               title={t('column.collapse', { name: column.name })}
               aria-label={t('column.collapse', { name: column.name })}
             >
-              <Icon name={collapsesToRight(column.id) ? 'chevrons-right' : 'chevrons-left'} size={13} />
+              <Icon name={collapsesRight ? 'chevrons-right' : 'chevrons-left'} size={13} />
             </button>
           )}
           {!readOnly && onCreateHeader && (
@@ -227,7 +226,7 @@ export default function Column({ column, onSelectCard, onCreateCard, onCreateHea
               title={t('column.addHeaderTop')}
               aria-label={t('column.addHeader')}
             >
-              <Icon name="heading" size={13} />
+              <Icon name="heading-plus" size={14} />
             </button>
           )}
           {!readOnly && onCreateCard && (
@@ -239,7 +238,7 @@ export default function Column({ column, onSelectCard, onCreateCard, onCreateHea
               title={t('column.addCardTitle')}
               aria-label={t('column.addCard')}
             >
-              <Icon name="plus" size={13} />
+              <Icon name="card-plus" size={14} />
             </button>
           )}
         </div>

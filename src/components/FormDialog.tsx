@@ -104,7 +104,7 @@ export default function FormDialog({ kind, heading, confirm, deleting = false, t
         <div className="px-3.5 py-2.5 text-[13px] font-semibold border-b border-soft wrap-anywhere">{heading}</div>
         <div className="px-3.5 pt-3.5 pb-1 flex flex-col gap-3">
           {children({ error, saving, clearError: () => setError(''), inputRef, errorId })}
-          {error && <div id={errorId} role="alert" data-fidelity={errorId} className="text-[13px] text-(--prio-high) wrap-anywhere">{error}</div>}
+          {error && <div id={errorId} role="alert" data-fidelity={errorId} className="text-[13px] text-(--prio-high) wrap-anywhere whitespace-pre-line">{error}</div>}
           <div role="status" data-fidelity={`${kind}-waiting`} className="text-[13px] ink-muted empty:hidden">{saving && waiting ? t('columnForm.waiting') : ''}</div>
         </div>
         <div className="flex flex-wrap justify-end gap-2 px-3.5 pt-3 pb-3.5">

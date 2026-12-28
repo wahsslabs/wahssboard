@@ -224,10 +224,12 @@ try {
   await until(async () => (await dialog.count()) === 0, 4000);
   await openSettings();
   await page.getByRole('button', { name: 'Ta bort Kim', exact: true }).click();
-  eq([await dialog.getAttribute('role'), /behåller id:t kim-berg/.test(await dialog.textContent() ?? '')], ['alertdialog', true], 'N9: removing asks first');
+  eq([await dialog.getAttribute('role'), /visar kim-berg i stället för namnet/.test(await dialog.textContent() ?? '')], ['alertdialog', true], 'N9: removing asks first');
   await page.keyboard.press('Enter');
   await dialog.getByRole('alert').waitFor();
-  eq(await dialog.getByRole('alert').textContent(), 'Kim har kort utanför Done (1): Card B2, on disk again (Test). Ingenting sparades. Ge dem till någon annan först.', 'N9: somebody with cards cannot be removed, and the card is named');
+  eq(await dialog.getByRole('alert').textContent(), 'Kim går inte att ta bort än. De här korten är tilldelade Kim:\n• Card B2, on disk again (Test)\nÖppna varje kort, välj någon annan under Tilldelad och försök igen.', 'N9: somebody with cards cannot be removed, and the card is named');
+  eq(await dialog.getByRole('alert').evaluate(e => getComputedStyle(e).whiteSpace), 'pre-line', 'N9: … each card on a line of its own');
+  if (process.env.WAHSS_SCREENSHOTS) await page.screenshot({ path: `${process.env.WAHSS_SCREENSHOTS}/bort.png` });
   await page.keyboard.press('Escape');
   // A project whose plan is gone: its cards may have the id.
   const other = rig.extraPlanPaths[0], otherPlan = readFileSync(other, 'utf8');

@@ -197,6 +197,8 @@ try {
   await menu.waitFor({ state: 'visible', timeout: 5000 });
   const m = await boxOf(menu);
   eq(Math.round(m.width), 264, 'S5: the menu is 264 wide');
+  const rowHeights = await menu.locator('.toolbar-menu-row').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().height)));
+  eq([rowHeights.length > 2, [...new Set(rowHeights)]], [true, [36]], 'S5: every row is as high, with and without buttons');
   const phoneName = menu.locator('[data-fidelity="settings-board-name"]');
   await phoneName.fill('Skrivet i telefonen');
   truthy(await until(() => uiState().boardName === 'Skrivet i telefonen', 5000), 'S5: the name in the header can be changed on a phone');
@@ -222,6 +224,8 @@ try {
   const agentField = menu.locator('.settings-name').nth(1);
   await agentField.tap();
   const f = await boxOf(agentField);
+  const short = await boxOf(menu);
+  eq(Math.round(short.y + short.height - f.y - f.height), 64, 'S5: ...and no higher than it has to, with room for the text below it');
   truthy(f.y > 0 && f.y + f.height < 844 / 2, `S5: the field that is typed in lies above the keyboard (${Math.round(f.y)}-${Math.round(f.y + f.height)})`);
   await teamField.tap();
   const moved = () => mpage.evaluate(() => { document.dispatchEvent(new Event('scroll')); });

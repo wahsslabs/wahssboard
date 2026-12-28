@@ -392,7 +392,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
 /* A long label in another language must not push the list out of the menu. */
 .settings-row .toolbar-select { flex-shrink: 1; min-width: 0; }
 .settings-board-name { width: 132px; }
-@media (pointer: coarse) { .settings-menu.typed-in { max-height: 38dvh; } }
+@media (pointer: coarse) { .settings-menu.typed-in { max-height: 44dvh; } }
 /* A name in the settings. The text is written, so it has the size of the rows. */
 .settings-row .settings-name { flex: 0 1 132px; font-size: 12px; }
 .settings-name::placeholder { color: var(--ink-muted); opacity: 1; }
@@ -418,7 +418,12 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
 /* Rename and delete in a row. The negative margins keep the row as high as one
    without buttons. */
 .settings-col-btn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 24px; height: 24px; margin: -4px -2px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ink-muted); }
-@media (pointer: coarse) { .settings-col-btn { width: 40px; height: 40px; } }
+/* On a touch screen the buttons fill the row, so that two rows never overlap, and all rows are
+   as high. */
+@media (pointer: coarse) {
+  .settings-col-btn { width: 40px; height: 36px; margin: -6px -2px; }
+  .toolbar-menu-row { min-height: 36px; }
+}
 /* A column with cards cannot be hidden. */
 .toolbar-menu-check.forced { color: var(--ink-muted); cursor: default; }
 .toolbar-menu-check.forced input { cursor: not-allowed; }

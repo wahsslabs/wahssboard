@@ -104,7 +104,7 @@ export function deleteMember(entries: unknown[], who: unknown, cards: AssignedCa
   const left = member.builtIn ? [] : cardsOf(cards.filter(k => k.column !== 'done'), member.id);
   if (left.length) {
     return fail(409, `${label(member)} has ${plural(left.length)} outside Done: ${some(left, 10, ', ', ` and ${left.length - 10} more`, k => `"${k.title}" (${k.id}) in ${k.column} in ${k.project}`)}. Nothing was saved. Give them to somebody else first`,
-      'team-has-cards', { ...whoIs(member), count: left.length, cards: some(left, 5, ' · ', ' · …', k => `${k.title} (${k.project})`) }, left);
+      'team-has-cards', { ...whoIs(member), count: left.length, cards: some(left, 5, '\n', `\n… +${left.length - 5}`, k => `• ${k.title} (${k.project})`) }, left);
   }
   return { ok: true, entries: entries.filter(entry => readEntry(entry)?.id !== member.id), member: member.builtIn ? { ...member, name: null } : member };
 }

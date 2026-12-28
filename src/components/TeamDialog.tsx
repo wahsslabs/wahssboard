@@ -19,7 +19,6 @@ export default function TeamDialog({ target, onSubmit, onDone }: {
   onSubmit: (op: TeamOp, signal: AbortSignal) => Promise<void>;
   onDone: () => void;
 }) {
-  const member = target.action === 'add' ? null : target.member;
   const startName = target.action === 'rename' ? target.member.name ?? '' : '';
   const [name, setName] = useState(startName);
   const [id, setId] = useState('');
@@ -56,9 +55,8 @@ export default function TeamDialog({ target, onSubmit, onDone }: {
       onCancel={onDone}
     >
       {form => target.action === 'delete' ? (
-        <div className="text-[13px] ink-muted wrap-anywhere">
-          {t('team.removeBody', { id: member!.id })}
-        </div>
+        // The error says why it cannot be done, and what happens when it can is then only in the way.
+        !form.error && <div className="text-[13px] ink-muted wrap-anywhere">{t('team.removeBody', { id: target.member.id })}</div>
       ) : (
         <>
           <NameInput kind="team" value={name} form={form} onChange={setName} />

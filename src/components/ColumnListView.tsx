@@ -91,7 +91,7 @@ function ListInsertSlot({ position, onCreateCard, onCreateHeader, isCreatingHere
           className="text-[10px] font-medium px-1.5 py-0.5 rounded-sm hover:bg-(--surface-2) inline-flex items-center gap-1 ink-muted"
           title={t('list.addCardHere')}
         >
-          <Icon name="plus" size={10} /> {t('list.card')}
+          <Icon name="card-plus" size={12} /> {t('list.card')}
         </button>
         <button
           type="button"
@@ -99,7 +99,7 @@ function ListInsertSlot({ position, onCreateCard, onCreateHeader, isCreatingHere
           className="text-[10px] font-medium px-1.5 py-0.5 rounded-sm hover:bg-(--surface-2) inline-flex items-center gap-1 ink-muted"
           title={t('list.addHeaderHere')}
         >
-          <Icon name="heading" size={10} /> {t('list.header')}
+          <Icon name="heading-plus" size={12} /> {t('list.header')}
         </button>
       </div>
     </div>
@@ -389,7 +389,7 @@ export default function ColumnListView({ column, onSelectCard, onClose, onCreate
             title={t('list.addCardTop')}
             aria-label={t('list.addCardTop')}
           >
-            <Icon name="plus" size={13} />
+            <Icon name="card-plus" size={14} />
           </button>
           <button
             type="button"
@@ -398,7 +398,7 @@ export default function ColumnListView({ column, onSelectCard, onClose, onCreate
             title={t('column.addHeaderTop')}
             aria-label={t('column.addHeaderTop')}
           >
-            <Icon name="heading" size={13} />
+            <Icon name="heading-plus" size={14} />
           </button>
           <button
             type="button"

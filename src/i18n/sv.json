@@ -184,7 +184,7 @@
     "add": "Lägg till",
     "id": "Id på korten",
     "removeHeading": "Ta bort {name}?",
-    "removeBody": "Kort i Done och äldre kommentarer behåller id:t {id}.",
+    "removeBody": "Klara kort och äldre kommentarer ligger kvar, men visar {id} i stället för namnet.",
     "remove": "Ta bort",
     "notSaved": "Namnet sparades inte. {message}",
     "gained": {
@@ -597,7 +597,7 @@
     "team-unknown": "{who} finns inte längre i listan. Ingenting sparades",
     "team-name-same": "{who} heter redan så",
     "team-no-name": "{who} har inget namn att ta bort",
-    "team-has-cards": "{who} har kort utanför Done ({count}): {cards}. Ingenting sparades. Ge dem till någon annan först",
+    "team-has-cards": "{who} går inte att ta bort än. De här korten är tilldelade {who}:\n{cards}\nÖppna varje kort, välj någon annan under Tilldelad och försök igen",
     "done-keep-invalid": "doneKeep ska vara ett av {choices} (fick {value})",
     "restart-not-service": "servern körs inte som en tjänst som boarden kan starta om. Starta om den där du startade den",
     "restart-fresh": "servern kör redan koden på disken",

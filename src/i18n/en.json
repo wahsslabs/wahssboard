@@ -184,7 +184,7 @@
     "add": "Add",
     "id": "Id on the cards",
     "removeHeading": "Remove {name}?",
-    "removeBody": "Cards in Done and older comments keep the id {id}.",
+    "removeBody": "Finished cards and older comments stay, but show {id} instead of the name.",
     "remove": "Remove",
     "notSaved": "The name wasn't saved. {message}",
     "gained": {
@@ -597,7 +597,7 @@
     "team-unknown": "{who} is no longer in the list. Nothing was saved",
     "team-name-same": "{who} already has that name",
     "team-no-name": "{who} has no name to remove",
-    "team-has-cards": "{who} has cards outside Done ({count}): {cards}. Nothing was saved. Give them to somebody else first",
+    "team-has-cards": "{who} cannot be removed yet. These cards are assigned to {who}:\n{cards}\nOpen each card, choose another assignee, and try again",
     "done-keep-invalid": "doneKeep must be one of {choices} (got {value})",
     "restart-not-service": "the server does not run as a service that the board can restart. Restart it where you started it",
     "restart-fresh": "the server already runs the code on disk",

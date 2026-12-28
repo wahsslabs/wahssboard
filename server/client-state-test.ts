@@ -28,7 +28,7 @@ import { sanitizeHtml } from './html-sanitize.ts';
 import { askForLock, writeWithLock, __setLockTimingForTest } from '../src/lib/cardLock.ts';
 import { caretAfterRewrite } from '../src/lib/caret.ts';
 import { columnActions, columnPlaces, columnNameProblem, columnErrorText, type ColumnOp } from '../src/lib/columnForm.ts';
-import { canCollapse, collapsesToRight, columnRow, hiddenOnBoard, scrollToShow } from '../src/lib/columnRow.ts';
+import { canCollapse, columnRow, hiddenOnBoard, rightIds, scrollToShow } from '../src/lib/columnRow.ts';
 import { dropPlace, type DropPlace } from '../src/lib/columnDrop.ts';
 import { dropAgain } from '../src/lib/dropAgain.ts';
 import { withUnknownOption, typeOptions } from '../src/lib/fieldLabels.ts';
@@ -1486,12 +1486,15 @@ pendingSaves.__resetForTest();
 
   eq(all.filter(c => canCollapse(c, optionalIds)).map(c => c.id), ['discovery', 'waiting', 'later', 'own', 'review', 'done'], 'canCollapse: every column but Backlog and Doing');
   eq(all.filter(c => columnActions(c, optionalIds).remove).map(c => c.id), ['discovery', 'waiting', 'later', 'own'], 'columnActions: Review and Done can be collapsed but never deleted');
-  eq(all.filter(c => collapsesToRight(c.id)).map(c => c.id), ['review', 'done'], 'collapsesToRight: Review and Done');
+  eq([...rightIds(all)], ['own', 'review', 'done'], 'rightIds: the columns after Doing');
+  const placed = [col('first', true), col('backlog'), col('next', true), col('doing'), col('test', true), col('review'), col('prod', true), col('done')];
+  eq([...rightIds(placed)], ['test', 'review', 'prod', 'done'], 'rightIds: an own column goes by its place');
+  eq(row(['first', 'next', 'prod', 'done'], { columns: placed }), ['rail:first+next', ...open('backlog', 'doing', 'test', 'review'), 'rail:prod+done'], 'columnRow: own columns on both sides');
 
   eq(row([]), open(...all.map(c => c.id)), 'columnRow: nothing collapsed');
   eq(row(['done']), [...open('discovery', 'waiting', 'later', 'backlog', 'doing', 'own', 'review'), 'spine:done'], 'columnRow: Done goes last');
   eq(row(['review']), [...open('discovery', 'waiting', 'later', 'backlog', 'doing', 'own', 'done'), 'spine:review'], 'columnRow: Review goes last, after the open Done');
-  eq(row(['done', 'own', 'review', 'waiting']), ['rail:waiting+own', ...open('discovery', 'later', 'backlog', 'doing'), 'rail:review+done'], 'columnRow: a strip on each side, in the order of the board');
+  eq(row(['done', 'own', 'review', 'waiting']), ['spine:waiting', ...open('discovery', 'later', 'backlog', 'doing'), 'rail:own+review+done'], 'columnRow: a strip on each side, in the order of the board');
   eq(row(['doing', 'backlog', 'no-such']), open(...all.map(c => c.id)), 'columnRow: Backlog, Doing and an unknown id stay open');
   eq(row(['own', 'done'], { columns: [col('own', true), col('done')] }), ['spine:own', 'spine:done'], 'columnRow: with nothing open the two sides are still two strips');
   for (const collapsed of [[], ['done', 'waiting'], ['review', 'done', 'own']]) {

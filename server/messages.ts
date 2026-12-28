@@ -94,7 +94,7 @@ const TEXTS = {
   'team-unknown': '{who} is no longer in the list. Nothing was saved',
   'team-name-same': '{who} already has that name',
   'team-no-name': '{who} has no name to remove',
-  'team-has-cards': '{who} has cards outside Done ({count}): {cards}. Nothing was saved. Give them to somebody else first',
+  'team-has-cards': '{who} cannot be removed yet. These cards are assigned to {who}:\n{cards}\nOpen each card, choose another assignee, and try again',
   // Settings, restart and repair
   'done-keep-invalid': 'doneKeep must be one of {choices} (got {value})',
   'restart-not-service': 'the server does not run as a service that the board can restart. Restart it where you started it',

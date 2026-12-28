@@ -155,7 +155,7 @@ try {
   reset(NAMED, FREE, inQ);
   const blocked = await call('DELETE', '/api/team/codex');
   eq([blocked.status, blocked.body.cards, saved()], [409, [{ project: 'Q', id: 'q:4', title: 'Four', column: 'doing' }], NAMED], 'I5: a card in another project stops DELETE, and is listed');
-  eq([blocked.body.code, blocked.body.params], ['team-has-cards', { id: 'codex', who: 'Codex', count: 1, cards: 'Four (Q)' }], 'and a code and the values, for the text on the board');
+  eq([blocked.body.code, blocked.body.params], ['team-has-cards', { id: 'codex', who: 'Codex', count: 1, cards: '\u2022 Four (Q)' }], 'and a code and the values, for the text on the board');
   const conflict = () => log.split('\n').filter(l => l.startsWith('[conflict] ')).map(l => JSON.parse(l.slice('[conflict] '.length))).findLast(l => l.path === '/api/team/codex');
   const logged = Date.now() + 20_000;
   while (Date.now() < logged && !conflict()) await new Promise(r => setTimeout(r, 20));

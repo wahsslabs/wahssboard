@@ -1,9 +1,9 @@
-// Review and Done are collapsed to the right of the open columns, on desktop and phone.
+// The columns after Doing are collapsed to the right of the open ones, on desktop and phone.
 //
 //   node tools/browser-e2e/collapse-right.ts        (after `npm run build`)
 //
-//   H1  every column but Backlog and Doing has the button. Review and Done go last in the row
-//       and share a strip, the others go first, and the strips count cards and not headings
+//   H1  every column but Backlog and Doing has the button. Those after Doing go last in the row
+//       and share a strip, also an own column, the others go first, and the strips count cards and not headings
 //   H2  the choice is on disk, survives a reload and reaches another tab
 //   H3  a card dropped on the strip gets its date in Done, the oldest card goes to the archive,
 //       and Review takes a card and a heading with its cards. On the phone with a long press
@@ -165,7 +165,7 @@ try {
     }
     await collapseButton('Waiting').click();
     await collapseButton('Ready to ship').click();
-    await rowIs(['[Waiting Ready to ship]', 'Discovery', 'Backlog', 'Doing', '[Review Done]'], 'H1: the others go first');
+    await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', '[Ready to ship Review Done]'], 'H1: Waiting goes first, and an own column after Doing to the right');
     await shots('3-both-sides');
 
     // H2
@@ -173,14 +173,14 @@ try {
     eq([...uiState().collapsedCols[PROJECT]].sort(), ['done', 'ready-to-ship', 'review', 'waiting'], `H2: the ids on disk (${what})`);
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await rowIs(['[Waiting Ready to ship]', 'Discovery', 'Backlog', 'Doing', '[Review Done]'], 'H2: after a reload, from the server');
+    await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', '[Ready to ship Review Done]'], 'H2: after a reload, from the server');
     const second = await open();
-    await rowIs(['[Waiting Ready to ship]', 'Discovery', 'Backlog', 'Doing', '[Review Done]'], 'H2: in a new tab', second);
+    await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', '[Ready to ship Review Done]'], 'H2: in a new tab', second);
     await strip('Review', second).click();
-    await rowIs(['[Waiting Ready to ship]', 'Discovery', 'Backlog', 'Doing', 'Review', '[Done]'], 'H2: Review is opened in the other tab', second);
-    await rowIs(['[Waiting Ready to ship]', 'Discovery', 'Backlog', 'Doing', 'Review', '[Done]'], 'H2: and it reaches this one');
+    await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', 'Review', '[Ready to ship Done]'], 'H2: Review is opened in the other tab', second);
+    await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', 'Review', '[Ready to ship Done]'], 'H2: and it reaches this one');
     await collapseButton('Review', second).click();
-    await rowIs(['[Waiting Ready to ship]', 'Discovery', 'Backlog', 'Doing', '[Review Done]'], 'H2: collapsed again there and here');
+    await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', '[Ready to ship Review Done]'], 'H2: collapsed again there and here');
     await second.close();
 
     // H3
@@ -204,13 +204,27 @@ try {
     // H4
     await strip('Review').focus();
     await page.keyboard.press('Enter');
-    await rowIs(['[Waiting Ready to ship]', 'Discovery', 'Backlog', 'Doing', 'Review', '[Done]'], 'H4: Enter opens Review');
+    await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', 'Review', '[Ready to ship Done]'], 'H4: Enter opens Review');
     await strip('Done').focus();
     await page.keyboard.press(' ');
-    await rowIs(['[Waiting Ready to ship]', 'Discovery', 'Backlog', 'Doing', 'Review', 'Done'], 'H4: Space opens Done');
+    await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', 'Review', 'Done', '[Ready to ship]'], 'H4: Space opens Done');
     await collapseButton('Done').focus();
     await page.keyboard.press('Enter');
-    await rowIs(['[Waiting Ready to ship]', 'Discovery', 'Backlog', 'Doing', 'Review', '[Done]'], 'H4: Enter collapses Done');
+    await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', 'Review', '[Ready to ship Done]'], 'H4: Enter collapses Done');
+    const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    await strip('Ready to ship').focus();
+    await page.keyboard.press('Enter');
+    await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', 'Ready to ship', 'Review', '[Done]'], 'H4: Enter opens an own column on the right');
+    truthy(await until(async () => await focused() === 'Fäll ihop Ready to ship', 3000), `H4: ... and focus is on its button (${what})`);
+    await page.keyboard.press('Enter');
+    await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', 'Review', '[Ready to ship Done]'], 'H4: ... which collapses it again');
+    // Waiting comes after Doing in the file, but not on the board.
+    await strip('Waiting').focus();
+    await page.keyboard.press('Enter');
+    await rowIs(['Discovery', 'Waiting', 'Backlog', 'Doing', 'Review', '[Ready to ship Done]'], 'H4: Waiting is opened from the left');
+    truthy(await focused() !== 'Fäll ihop Waiting', `H4: ... and is not scrolled to, since the strip was in view (${what})`);
+    await collapseButton('Waiting').click();
+    await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', 'Review', '[Ready to ship Done]'], 'H4: ... and collapsed again');
 
     // H5
     await page.locator('[data-fidelity="card"]', { hasText: 'Doing three' }).first().click();
@@ -233,7 +247,7 @@ try {
       };
       const LIST = ['[Discovery Waiting]', 'Backlog', '[Doing Ready to ship Review Done]'];
       eq(await inList(), LIST, 'H6: the list view with Done and Waiting collapsed');
-      await rowIs(['[Waiting Ready to ship]', 'Discovery', 'Backlog', 'Doing', 'Review', '[Done]'], 'H6: back as before');
+      await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', 'Review', '[Ready to ship Done]'], 'H6: back as before');
       for (const name of ['Waiting', 'Ready to ship', 'Done']) await strip(name).click();
       await rowIs(['Discovery', 'Waiting', 'Backlog', 'Doing', 'Ready to ship', 'Review', 'Done'], 'H6: all open again');
       eq(await inList(), LIST, 'H6: the list view with all open');

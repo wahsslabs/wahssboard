@@ -47,7 +47,7 @@ import { mergePoll, mergeWriteResponse } from '../lib/boardMerge.ts';
 import { computeSectionMove, sectionCardIds } from '../../server/section-move.ts';
 import { colsToUnhide } from '../lib/hiddenColumns.ts';
 import { columnErrorText, type ColumnOp } from '../lib/columnForm.ts';
-import { canCollapse, collapsesToRight, columnRow, hiddenOnBoard, REDUCED_MOTION_QUERY, scrollToShow } from '../lib/columnRow.ts';
+import { canCollapse, columnRow, hiddenOnBoard, isReviewOrDone, REDUCED_MOTION_QUERY, rightIds, scrollToShow } from '../lib/columnRow.ts';
 import { MOBILE_UX_QUERY } from '../lib/useMobileUx.ts';
 import { buildSectionMoveLayout, buildCardMoveLayout, cardMovePosition, headingAbove } from '../lib/sectionMoveLayout.ts';
 import { looseErrorText, looseMove, looseOps, type LooseMove } from '../lib/looseCards.ts';
@@ -319,7 +319,7 @@ export default function Board({
   const rowRef = useRef<HTMLDivElement>(null);
   const openedFromStripRef = useRef<string | null>(null);
   function openFromStrip(colId: string) {
-    if (collapsesToRight(colId)) openedFromStripRef.current = colId;
+    if (board && rightIds(reorderForDisplay(board.columns)).has(colId)) openedFromStripRef.current = colId;
     toggleColCollapsed(colId);
   }
   useLayoutEffect(() => {
@@ -1056,7 +1056,7 @@ export default function Board({
     const origin = dragOriginRef.current;
     const y = args.pointerCoordinates?.y;
     if (y === undefined || !origin || sectionDragRef.current) return collisions;
-    const onColumn = pointerWithin(args).find(c => collapsesToRight(String(c.id)));
+    const onColumn = pointerWithin(args).find(c => isReviewOrDone(String(c.id)));
     if (!onColumn || onColumn.id === origin.columnId || onColumn.data?.droppableContainer.data.current?.isSpine) return collisions;
     const cards = (boardRef.current?.columns.find(c => c.id === onColumn.id)?.cards || []).flatMap(c => {
       const rect = args.droppableRects.get(c.id);
@@ -1132,7 +1132,7 @@ export default function Board({
       if (cardIdx < 0) return prev;
       const [moved] = src.cards.splice(cardIdx, 1);
       if (over.id === dst.id) {
-        if (collapsesToRight(dst.id) && dst.id !== originId) {
+        if (isReviewOrDone(dst.id) && dst.id !== originId) {
           // On the background, or on a strip, no place has been chosen. Review and Done then get
           // the card first, as when the server chooses, whatever the filter shows. Further
           // down in Done it would be archived before older cards.
@@ -1310,6 +1310,7 @@ export default function Board({
   const pendingByCardId = new Map();
   if (pauseWait) for (const id of pendingSaves.pendingIds(projectName)) pendingByCardId.set(id, 'pending');
   for (const id of pendingSaves.failedIds(projectName)) pendingByCardId.set(id, 'failed');
+  const onRight = rightIds(renderColumns);
   const rowItems = columnRow<BoardColumn>(renderColumns, { collapsedIds: collapsedColIds, optionalIds: togglableIds, listId: expandedColId });
 
   // Our own lock is not shown to us, but those of other tabs and the command line are.
@@ -1588,6 +1589,7 @@ export default function Board({
                 pendingByCardId={pendingByCardId}
                 createInColumn={createInColumn}
                 createPosition={createShownAt}
+                collapsesRight={onRight.has(col.id)}
                 onCollapse={canCollapse(col, togglableIds) ? () => toggleColCollapsed(col.id) : null}
                 onExpand={isExpandable ? () => toggleColExpanded(col.id) : null}
                 // Says that Done only keeps the latest cards, and where the rest are.

@@ -122,7 +122,7 @@ function boardHtml(): string {
   return `<figure class="board"><figcaption class="spoken">The board for the project ${escape(project)}, with the same cards as the file</figcaption>
 <div class="wide" aria-hidden="true"><div class="board-top">${logo}<span class="board-name">Wahssboard</span><span class="board-project">${escape(project)}${icon('chevron-down', 15)}</span></div>
 <div class="toolbar"><span>${icon('pencil', 13)}changed · just now</span><span class="search">${icon('search', 13)}${escape(en.toolbar.searchPlaceholder)}</span><span class="tool">${icon('filter', 13)}${escape(en.toolbar.filter)}</span><span class="tool">${icon('archive', 13)}${escape(en.toolbar.archive)}</span></div></div>
-<div class="columns" tabindex="0" role="region" aria-label="The columns of the board">${columnHtml('backlog', ['list', 'heading', 'plus'])}${columnHtml('doing', ['heading', 'plus'])}<div class="rail">${collapsed('review')}${collapsed('done')}</div></div></figure>`;
+<div class="columns" tabindex="0" role="region" aria-label="The columns of the board">${columnHtml('backlog', ['list', 'heading-plus', 'card-plus'])}${columnHtml('doing', ['heading-plus', 'card-plus'])}<div class="rail">${collapsed('review')}${collapsed('done')}</div></div></figure>`;
 }
 
 // ── The style sheet ─────────────────────────────────────────────────────────

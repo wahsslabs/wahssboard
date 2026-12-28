@@ -190,11 +190,21 @@ const LUCIDE_PATHS: Record<string, import('react').ReactNode> = {
       <path d="M10 22h4" />
     </>
   ),
-  heading: (
+  // New heading and new card, drawn as a pair. Not from Lucide.
+  'heading-plus': (
     <>
-      <path d="M6 12h12" />
-      <path d="M6 20V4" />
-      <path d="M18 20V4" />
+      <path d="M3 8V5h11v3" />
+      <path d="M8.5 5v14" />
+      <path d="M6.5 19h4" />
+      <path d="M19 11v7" />
+      <path d="M15.5 14.5h7" />
+    </>
+  ),
+  'card-plus': (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="M12 9v6" />
+      <path d="M9 12h6" />
     </>
   ),
   'maximize-2': (
