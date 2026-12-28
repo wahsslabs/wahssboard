@@ -12,7 +12,9 @@
 // player when film/film.mp4 exists. Its length and the times beside the steps come from film/film.json,
 // which tools/preview/film.ts writes together with the film.
 //
-// All links are relative, so that the site works both in a folder on github.io and on a domain.
+// All links are relative, so that the site works both in a folder and on a domain. The exceptions are
+// 404.html, which is shown at any address, and what must have a whole address: the picture for
+// shared links, and the sitemap. They start with the url in config.json.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -30,6 +32,8 @@ const ROOT = resolve(SITE, '..');
 const read = (file: string) => readFileSync(join(ROOT, file), 'utf8');
 
 export interface Config {
+  /** Where the site is, with a / at the end. */
+  url: string;
   umamiWebsiteId: string;
   /** How long Umami keeps the visits, as the privacy page says it: "two years". */
   umamiRetention: string;
@@ -152,13 +156,16 @@ function fontFaces(): string {
 // ── The pages ───────────────────────────────────────────────────────────────
 const UMAMI_SCRIPT = 'https://cloud.umami.is/script.js';
 const UMAMI_EVENTS = 'https://gateway.umami.is';
-export const PAGES = ['index.html', 'privacy.html', 'accessibility.html'];
+export const PAGES = ['index.html', 'privacy.html', 'accessibility.html', '404.html'];
+/** The address of a page. */
+export const address = (url: string, page: string) => url + page.replace(/^index\.html$/, '');
 
 export interface Options { out: string; config: Config; film: string | null; }
 
 /** Builds the site and returns what is not turned on yet. */
 export function build({ out, config, film }: Options): string[] {
-  const { umamiWebsiteId, umamiRetention, sponsorUrl, company } = config;
+  const { url, umamiWebsiteId, umamiRetention, sponsorUrl, company } = config;
+  if (!/^https:\/\/[^"<>\s]+\/$/.test(url)) throw new Error('site/config.json: url is not https://…/ with a / at the end');
   if (umamiWebsiteId && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(umamiWebsiteId)) throw new Error('site/config.json: umamiWebsiteId is not a UUID');
   if (umamiWebsiteId && !umamiRetention.trim()) throw new Error('site/config.json: umamiRetention is empty. The privacy page must say how long the visits are kept');
   if (sponsorUrl && !/^https:\/\/github\.com\/sponsors\/[\w-]+$/.test(sponsorUrl)) throw new Error('site/config.json: sponsorUrl is not https://github.com/sponsors/NAME');
@@ -185,7 +192,7 @@ export function build({ out, config, film }: Options): string[] {
       : '',
   };
   const texts: Record<string, string> = {
-    repo, companyName: company.name, companyUrl: company.url, companyHost: new URL(company.url).host,
+    repo, url, year: read('LICENSE').match(/^Copyright \(c\) (\d{4})/m)![1], companyName: company.name, companyUrl: company.url, companyHost: new URL(company.url).host,
     legalName: company.legalName, city: company.city, orgNo: company.orgNo, umamiRetention,
   };
 
@@ -218,12 +225,16 @@ export function build({ out, config, film }: Options): string[] {
     ].filter(Boolean).join('; ');
     const fill = (html: string, values: Record<string, string>) => html.replace(/\{\{(\w+)\}\}/g, (hole, name) => values[name] ?? hole);
     const values = { ...blocks, ...Object.fromEntries(Object.entries(texts).map(([k, v]) => [k, escape(v)])) };
-    const html = fill(read('site/layout.html'), { ...values, csp, scripts, title: about('title'), description: about('description'), content: fill(content, values) });
+    let html = fill(read('site/layout.html'), { ...values, csp, scripts, pageUrl: escape(address(url, page)), title: about('title'), description: about('description'), content: fill(content, values) });
+    if (page === '404.html') html = html.replace(/(\s(?:href|src)=")(?!https:|#)/g, `$1${new URL(url).pathname}`);
     const hole = html.match(/\{\{\w+\}\}/);
     if (hole) throw new Error(`site/${page}: nothing fills ${hole[0]}`);
     writeFileSync(join(out, page), html);
   }
 
+  const listed = PAGES.filter(page => page !== '404.html').map(page => `<url><loc>${escape(address(url, page))}</loc></url>`);
+  writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${listed.join('\n')}\n</urlset>\n`);
+  writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${url}sitemap.xml\n`);
   writeFileSync(join(out, 'site.css'), [
     '/* Fonts: fonts/LICENSE.txt. Icons in the pages: icons-license.txt */', fontFaces(), colours(), read('site/site.css'),
   ].join('\n'));
@@ -231,6 +242,7 @@ export function build({ out, config, film }: Options): string[] {
   cpSync(join(ROOT, 'public/fonts-license.txt'), join(out, 'fonts/LICENSE.txt'));
   cpSync(join(ROOT, 'tools/package/lucide-license.txt'), join(out, 'icons-license.txt'));
   cpSync(join(ROOT, 'public/favicon.svg'), join(out, 'favicon.svg'));
+  cpSync(join(SITE, 'share.png'), join(out, 'share.png'));
   cpSync(join(SITE, 'film/still.png'), join(out, 'film/still.png'));
   if (film) {
     cpSync(film, join(out, 'film/film.mp4'));

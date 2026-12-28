@@ -28,9 +28,11 @@ const temp = mkdtempSync(join(tmpdir(), 'wahss-site-'));
 const folder = (name: string) => join(temp, name, 'wahssboard');
 const stub = join(temp, 'film.mp4');
 writeFileSync(stub, 'not a film');
-build({ out: folder('now'), config, film });
-build({ out: folder('all-on'), film: stub, config: { ...config, umamiWebsiteId: UMAMI_ID, umamiRetention: 'two years', sponsorUrl: 'https://github.com/sponsors/example' } });
-build({ out: folder('off'), film: null, config: { ...config, umamiWebsiteId: '', sponsorUrl: '' } });
+// Each site is in a folder of its own on the test server.
+const urlOf = (site: string) => `https://example.com/${site}/wahssboard/`;
+build({ out: folder('now'), config: { ...config, url: urlOf('now') }, film });
+build({ out: folder('all-on'), film: stub, config: { ...config, url: urlOf('all-on'), umamiWebsiteId: UMAMI_ID, umamiRetention: 'two years', sponsorUrl: 'https://github.com/sponsors/example' } });
+build({ out: folder('off'), film: null, config: { ...config, url: urlOf('off'), umamiWebsiteId: '', sponsorUrl: '' } });
 const html = (site: string, page: string) => readFileSync(join(folder(site), page), 'utf8');
 
 // ── The files ───────────────────────────────────────────────────────────────
@@ -48,7 +50,12 @@ for (const site of ['now', 'all-on', 'off']) {
       }
       if (/^https:/.test(target)) continue;
       inside++;
-      const [path, anchor] = target.split('#');
+      let [path, anchor] = target.split('#') as [string, string | undefined];
+      // 404.html is shown at any address, so its links start at the site.
+      if (page === '404.html' && path) {
+        eq(path.startsWith(`/${site}/wahssboard/`), true, `${site}/${page}: the link ${target} starts at the site`);
+        path = path.replace(`/${site}/wahssboard/`, '');
+      }
       eq(/^[/\\]|^\w+:/.test(path), false, `${site}/${page}: the link ${target} is relative`);
       const file = path || page;
       eq(existsSync(join(folder(site), file)), true, `${site}/${page}: the link ${target} leads to a file`);
@@ -58,6 +65,18 @@ for (const site of ['now', 'all-on', 'off']) {
   }
 }
 eq(inside > 30, true, 'CONTROL the links are found');
+
+// What must have a whole address.
+const shared = readFileSync(join(folder('now'), 'share.png'));
+eq([shared.toString('latin1', 1, 4), shared.readUInt32BE(16), shared.readUInt32BE(20)], ['PNG', 1200, 630], 'the picture for shared links has the size that the pages say');
+for (const page of PAGES) {
+  const of = (name: string) => html('now', page).match(new RegExp(`property="${name}" content="([^"]*)"`))?.[1];
+  eq([of('og:url'), of('og:image')], [`${urlOf('now')}${page === 'index.html' ? '' : page}`, `${urlOf('now')}share.png`], `${page}: the addresses for shared links`);
+  eq(text(html('now', page)).includes(`© 2026 ${config.company.legalName}`), true, `${page}: the copyright line`);
+}
+const file = (name: string) => readFileSync(join(folder('now'), name), 'utf8');
+eq([...file('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]), ['', 'privacy.html', 'accessibility.html'].map(p => urlOf('now') + p), 'the sitemap has every page but the 404');
+eq(file('robots.txt').includes(`Sitemap: ${urlOf('now')}sitemap.xml`), true, 'robots.txt says where the sitemap is');
 
 // Another server can only be named in a link, unless the visits are counted.
 const loads = (source: string) => [...source.matchAll(/<(?!a\s)\w+[^>]*\s(?:href|src|poster)="(https?:[^"]*)"/g)].map(m => m[1]);
@@ -72,6 +91,7 @@ const counted = { umamiWebsiteId: UMAMI_ID, umamiRetention: 'two years' };
 eq(refuses(counted), false, 'CONTROL a right id with a time is built');
 eq(refuses({ ...counted, umamiWebsiteId: `${UMAMI_ID}"` }), true, 'an id with something after it stops the build');
 eq(refuses({ ...counted, umamiRetention: ' ' }), true, 'an id without umamiRetention stops the build');
+eq(refuses({ url: 'https://example.com' }), true, 'an address without / at the end stops the build');
 eq(refuses({ sponsorUrl: 'https://example.com' }), true, 'a wrong sponsor address stops the build');
 for (const site of ['now', 'all-on', 'off']) for (const page of PAGES) {
   eq(html(site, page).match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1].split('; ')[0], "default-src 'none'", `${site}/${page}: the policy stops everything that it does not name`);
@@ -103,7 +123,13 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.c
 const server = createServer((req, res) => {
   const path = posix.normalize(decodeURIComponent(new URL(req.url!, 'http://x').pathname));
   const file = join(temp, path.endsWith('/') ? `${path}index.html` : path);
-  if (!existsSync(file) || !extname(file)) { res.writeHead(404).end(); return; }
+  if (!existsSync(file) || !extname(file)) {
+    // GitHub Pages answers with 404.html.
+    const missing = join(temp, ...path.split('/').slice(1, 3), '404.html');
+    if (existsSync(missing)) res.writeHead(404, { 'Content-Type': TYPES['.html'] }).end(readFileSync(missing));
+    else res.writeHead(404).end();
+    return;
+  }
   res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'text/plain' }).end(readFileSync(file));
 });
 await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
@@ -301,6 +327,12 @@ try {
   eq(shown.rail, ['Review 1', 'Done 2'], 'the columns to the right');
   eq(planText.includes(shown.proofs[4].replace(/^> /, '> ')) && parseCommentLine(shown.proofs[4])?.author, 'human', 'the comment on the page is a comment of the plan');
   for (const line of shown.proofs[5].split('\n')) eq(planText.split('\n').includes(line), true, `the format on the page: "${line}" is in the plan`);
+
+  const lost = await browser.newPage();
+  eq((await lost.goto(`${base}/now/wahssboard/docs/old/page`))?.status(), 404, 'CONTROL there is no such page');
+  eq(await lost.evaluate(() => document.fonts.ready.then(() => [document.querySelector('h1')?.textContent, getComputedStyle(document.body).fontFamily.split(',')[0]])), ['There is no page here', '"Inter Variable"'], 'an address that is wrong gives the 404 page, with its style');
+  await lost.getByRole('link', { name: 'the front page' }).click();
+  eq(await until(async () => new URL(lost.url()).pathname === '/now/wahssboard/index.html', 5000), true, 'and its link leads to the front page');
 
   if (process.argv.includes('--pictures')) {
     mkdirSync(pictures, { recursive: true });

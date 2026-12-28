@@ -9,6 +9,12 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{title}}">
 <meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{pageUrl}}">
+<meta property="og:image" content="{{url}}share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The board of Wahssboard, with cards in the columns Backlog, Doing, Review and Done">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="site.css">
 {{scripts}}
@@ -21,7 +27,7 @@
 </header>
 {{content}}
 <footer><div class="w">
-<div><div>{{legalName}}</div><div class="soft">{{city}}</div><div class="soft">Org. no. {{orgNo}}</div></div>
+<div><div>© {{year}} {{legalName}}</div><div class="soft">{{city}}</div><div class="soft">Org. no. {{orgNo}}</div></div>
 <nav aria-label="About"><a href="{{repo}}/blob/main/LICENSE">MIT</a><a href="privacy.html">Privacy</a><a href="accessibility.html">Accessibility</a></nav>
 </div></footer>
 </body>
