@@ -1503,7 +1503,7 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
               onClick={handleSave}
               data-fidelity="btn-primary"
               disabled={saving || gone || closing}
-              className="px-4 py-1.5 text-sm rounded-sm font-medium bg-(--accent) text-white hover:brightness-95 disabled:opacity-50"
+              className="px-4 py-1.5 text-sm rounded-sm font-medium bg-(--accent-strong) text-(--accent-fg) hover:brightness-95 disabled:opacity-50"
             >
               {saving && !closing ? (isCreate ? t('panel.creating') : t('panel.saving')) : (isCreate ? t('panel.create') : t('panel.save'))}
             </button>

@@ -128,7 +128,7 @@ function WriterStatus({ saving, pauseWait, queued, lastWriter, lastWriteAt, acti
     const hasCliLock = activeLocks.some(l => typeof l.locker === 'string' && l.locker.startsWith('cli'));
     if (hasCliLock) {
       return (
-        <span className="flex items-center gap-1.5 text-(--accent) font-semibold animate-pulse">
+        <span className="flex items-center gap-1.5 text-(--accent-strong) font-semibold animate-pulse">
           <Icon name="bot" size={13} stroke={2} />
           <span>{t('status.writing', { name: agentName(team, 'code', { capital: true }) })}</span>
         </span>
@@ -1440,7 +1440,7 @@ export default function Board({
           role="status"
           className="shrink-0 box-border min-h-10 px-4 py-2.5 text-[12px] leading-[1.4] text-(--ink) border-b flex items-center gap-2.5 bg-[color-mix(in_srgb,var(--accent)_12%,var(--surface))] border-[color-mix(in_srgb,var(--accent)_40%,transparent)]"
         >
-          <Icon name="refresh-cw" size={15} stroke={2} className="shrink-0 text-(--accent)" data-fidelity="pending-update-icon" />
+          <Icon name="refresh-cw" size={15} stroke={2} className="shrink-0 text-(--accent-strong)" data-fidelity="pending-update-icon" />
           <span className="flex-1 min-w-0">
             {/* Only names a writer that the server knows: 'me' is the user's other
                 device, 'code' an agent. */}

@@ -8,15 +8,18 @@
 //       them
 //   U4  a row locked while writing is paused: the message is in ink where the edit button
 //       usually is, and the row does not respond to hover
+//   U5  text in the accent colour, and text on it, reaches 4.5:1, light and dark: the pill that
+//       says how many cards are shown, also on hover, and the save button. In the source, only the
+//       logo has --accent as its colour, and no button has it behind its text
 //
 // WAHSS_E2E_WIDTH=390 runs the test at phone width with a touch screen.
 // WAHSS_SCREENSHOTS=<folder> saves screenshots, light and dark.
 
 /* global document, getComputedStyle, Image */
-import { mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { startRig, loadChromium, eq, truthy, finish, sleep, until, boxOf } from './rig.ts';
+import { REPO, startRig, loadChromium, eq, truthy, finish, sleep, until, boxOf } from './rig.ts';
 import sv from '../../src/i18n/sv.json' with { type: 'json' };
 
 const WIDTH = Number(process.env.WAHSS_E2E_WIDTH || 1400);
@@ -58,7 +61,7 @@ try {
 
   // U1. The lowest contrast among visible grey text and placeholders: the colour mixed with the
   // opacity of the element and its parents, against the background.
-  const lowest = (rootSelector: string) => page.locator(rootSelector).evaluate(el => {
+  const lowest = (rootSelector: string, kind: 'grey' | 'accent' = 'grey') => page.locator(rootSelector).evaluate((el, kind) => {
     const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     const rgba = (color: string) => { c.clearRect(0, 0, 1, 1); c.fillStyle = color; c.fillRect(0, 0, 1, 1); const [r, g, b, a] = c.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };
     const over = (f: number[], b: number[], o = 1) => [0, 1, 2].map(i => f[i] * f[3] * o + b[i] * (1 - f[3] * o)).concat(1);
@@ -72,19 +75,22 @@ try {
     };
     const grey = getComputedStyle(document.documentElement).getPropertyValue('--ink-muted').trim();
     const greyRgb = rgba(grey).join();
+    const accents = ['--accent', '--accent-strong'].map(n => rgba(getComputedStyle(document.documentElement).getPropertyValue(n).trim()).join());
+    const isAccent = (color: string) => accents.includes(rgba(color).join());
+    const isWanted = (e: Element, color: string) => kind === 'grey' ? rgba(color).join() === greyRgb : isAccent(color) || isAccent(getComputedStyle(e).backgroundColor);
     const out: [number, string][] = [];
     for (const e of el.querySelectorAll('*')) {
       if (!(e as HTMLElement).checkVisibility?.({ opacityProperty: true })) continue;
       const s = getComputedStyle(e);
       const own = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
-      if (own && rgba(s.color).join() === greyRgb) out.push([ratio(e, s.color), e.textContent.trim().slice(0, 30)]);
-      if (e.matches('input[placeholder], textarea[placeholder]')) {
+      if (own && !e.closest(':disabled') && isWanted(e, s.color)) out.push([ratio(e, s.color), e.textContent.trim().slice(0, 30)]);
+      if (kind === 'grey' && e.matches('input[placeholder], textarea[placeholder]')) {
         const p = getComputedStyle(e, '::placeholder');
         out.push([ratio(e, p.color, Number(p.opacity)), `placeholder: ${e.getAttribute('placeholder')}`]);
       }
     }
     return out.sort((a, b) => a[0] - b[0]).map(([k, t]) => [Math.round(k * 100) / 100, t]);
-  });
+  }, kind);
   const contrast = async (where: string, rootSelector: string, minimum: number) => {
     for (const t of ['light', 'dark'] as const) {
       await theme(t);
@@ -95,6 +101,31 @@ try {
     await theme('light');
   };
   await contrast('the board', '#root', 4);
+  const src = resolve(REPO, 'src');
+  const weak = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(f => /\.(tsx|css)$/.test(f)).flatMap(f =>
+    readFileSync(join(src, f), 'utf8').split('\n').filter(l => /(?<![-\w])color: '?var\(--accent\)|(?<!hover:)text-\(--accent\)|bg-\(--accent\)[^/].*text-/.test(l)).map(l => `${f}: ${l.trim()}`)).sort();
+  eq(weak, ["App.tsx: style={{ color: 'var(--accent)' }}", 'index.css: .ph-header svg { flex-shrink: 0; margin-left: 10px; color: var(--accent); }'], 'U5: only the logo has --accent as its colour');
+  const accent = async (where: string, rootSelector: string, text: string) => {
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await sleep(250);
+      const l = await lowest(rootSelector, 'accent');
+      truthy(l.some(([, x]) => String(x).includes(text)), `U5 ${where} ${t}: setup, "${text}" was found (${JSON.stringify(l)})`);
+      eq(l.filter(([k]) => (k as number) < 4.5), [], `U5 ${where} ${t}: accent text reaches 4.5:1 (lowest ${l[0]})`);
+    }
+    await theme('light');
+  };
+  if (!PHONE) {
+    await page.getByPlaceholder(sv.toolbar.searchPlaceholder).fill('album');
+    const pill = page.locator('[data-fidelity="filter-pill"]');
+    await pill.waitFor();
+    await accent('the pill', '#root', '2 av 3');
+    await pill.hover();
+    await accent('the pill on hover', '#root', '2 av 3');
+    await screenshot('filtered');
+    await page.getByPlaceholder(sv.toolbar.searchPlaceholder).fill('');
+    await pill.waitFor({ state: 'detached' });
+  }
   await screenshot('board');
 
   const links = await page.evaluate(() => [...document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')].map(l => ({ rel: l.getAttribute('rel'), type: l.getAttribute('type'), sizes: l.getAttribute('sizes'), href: l.getAttribute('href') })));
@@ -128,6 +159,7 @@ try {
   await panel.waitFor();
   await sleep(500);
   await contrast('the panel', '[data-fidelity="panel"]', 4);
+  await accent('the panel', '[data-fidelity="panel"]', sv.panel.save);
   const L = panel.locator('[data-testid="panel-checklist"]'), C = panel.locator('[data-testid="panel-comments"]');
   await screenshot('card-top');
   await L.scrollIntoViewIfNeeded();

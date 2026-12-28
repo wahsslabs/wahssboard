@@ -2,7 +2,7 @@
 //
 //   node tools/browser-e2e/collapse-right.ts        (after `npm run build`)
 //
-//   H1  every column but Backlog and Doing has the button. Those after Doing go last in the row
+//   H1  every column but Doing has the button. Those after Doing go last in the row
 //       and share a strip, also an own column, the others go first, and the strips count cards and not headings
 //   H2  the choice is on disk, survives a reload and reaches another tab
 //   H3  a card dropped on the strip gets its date in Done, the oldest card goes to the archive,
@@ -44,7 +44,7 @@ const PLAN = [
   '# Alpha\n',
   column('Discovery', card('Idea one')),
   column('Backlog', card('Backlog one'), card('Backlog two'), heading('Small things'), card('Backlog three')),
-  column('Doing', card('Doing one'), card('Doing two'), card('Doing three'), heading('Release'), card('Release one'), card('Release two')),
+  column('Doing', card('Doing one'), card('Doing two'), card('Doing three'), card('Put aside'), heading('Release'), card('Release one'), card('Release two')),
   column('Ready to ship', card('Ship one')),
   column('Review', card('Review one'), heading('Checked'), card('Review two')),
   column('Done', ...[1, 2, 3, 4, 5, 6].map(n => card(`Done ${n}`))),
@@ -146,7 +146,7 @@ try {
     // H1
     await rowIs(['Discovery', 'Waiting', 'Backlog', 'Doing', 'Ready to ship', 'Review', 'Done'], 'H1: all open');
     eq(await page.locator('[aria-label^="Fäll ihop "]').evaluateAll(l => l.map(b => b.getAttribute('aria-label')!.slice(10))),
-      ['Discovery', 'Waiting', 'Ready to ship', 'Review', 'Done'], `H1: the columns that have the button (${what})`);
+      ['Discovery', 'Waiting', 'Backlog', 'Ready to ship', 'Review', 'Done'], `H1: the columns that have the button (${what})`);
     await shots('0-none');
     await collapseButton('Done').click();
     await rowIs(['Discovery', 'Waiting', 'Backlog', 'Doing', 'Ready to ship', 'Review', '[Done]'], 'H1: Done goes last');
@@ -167,6 +167,19 @@ try {
     await collapseButton('Ready to ship').click();
     await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', '[Ready to ship Review Done]'], 'H1: Waiting goes first, and an own column after Doing to the right');
     await shots('3-both-sides');
+
+    await collapseButton('Backlog').click();
+    await rowIs(['[Waiting Backlog]', 'Discovery', 'Doing', '[Ready to ship Review Done]'], 'H1: Backlog goes to the left');
+    await shots('3-backlog');
+    truthy(await until(() => uiState().collapsedCols?.[PROJECT]?.length === 5, 5000), `H1: the choice is on disk (${what})`);
+    await page.reload();
+    await rowIs(['[Waiting Backlog]', 'Discovery', 'Doing', '[Ready to ship Review Done]'], 'H1: and stays there after a reload');
+    const before = cardsIn('Backlog').length;
+    await drag('Put aside', 'Backlog', async () => {});
+    truthy(await until(() => cardsIn('Backlog').includes('Put aside'), 10000), `H1: a card dropped on the strip is in Backlog on disk (${what})`);
+    eq(cardsIn('Backlog').length, before + 1, `H1: and the other cards are still there (${what})`);
+    await strip('Backlog').click();
+    await rowIs(['[Waiting]', 'Discovery', 'Backlog', 'Doing', '[Ready to ship Review Done]'], 'H1: Backlog is opened again');
 
     // H2
     truthy(await until(() => uiState().collapsedCols?.[PROJECT]?.length === 4, 5000), `H2: the choice is on disk (${what})`);
@@ -505,7 +518,7 @@ try {
 
     const empty = await start({
       planText: EMPTY_PLAN,
-      uiState: { hiddenCols: { [PROJECT]: ['done', 'review', 'doing', 'no-such'] }, collapsedCols: { [PROJECT]: ['done', 'doing', 'backlog', 'no-such', 7, null] } },
+      uiState: { hiddenCols: { [PROJECT]: ['done', 'review', 'doing', 'no-such'] }, collapsedCols: { [PROJECT]: ['done', 'doing', 'no-such', 7, null] } },
     });
     for (const id of ['review', 'done']) {
       const answer = await fetch(`${empty.url}/api/columns/${PROJECT}/${id}`, { method: 'DELETE' });

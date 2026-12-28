@@ -1484,7 +1484,7 @@ pendingSaves.__resetForTest();
     columnRow(columns, { collapsedIds: new Set(collapsed), optionalIds, listId }).map(i => `${i.kind}:${i.columns.map(c => c.id).join('+')}`);
   const open = (...ids: string[]) => ids.map(id => `column:${id}`);
 
-  eq(all.filter(c => canCollapse(c, optionalIds)).map(c => c.id), ['discovery', 'waiting', 'later', 'own', 'review', 'done'], 'canCollapse: every column but Backlog and Doing');
+  eq(all.filter(c => canCollapse(c, optionalIds)).map(c => c.id), ['discovery', 'waiting', 'later', 'backlog', 'own', 'review', 'done'], 'canCollapse: every column but Doing');
   eq(all.filter(c => columnActions(c, optionalIds).remove).map(c => c.id), ['discovery', 'waiting', 'later', 'own'], 'columnActions: Review and Done can be collapsed but never deleted');
   eq([...rightIds(all)], ['own', 'review', 'done'], 'rightIds: the columns after Doing');
   const placed = [col('first', true), col('backlog'), col('next', true), col('doing'), col('test', true), col('review'), col('prod', true), col('done')];
@@ -1495,7 +1495,8 @@ pendingSaves.__resetForTest();
   eq(row(['done']), [...open('discovery', 'waiting', 'later', 'backlog', 'doing', 'own', 'review'), 'spine:done'], 'columnRow: Done goes last');
   eq(row(['review']), [...open('discovery', 'waiting', 'later', 'backlog', 'doing', 'own', 'done'), 'spine:review'], 'columnRow: Review goes last, after the open Done');
   eq(row(['done', 'own', 'review', 'waiting']), ['spine:waiting', ...open('discovery', 'later', 'backlog', 'doing'), 'rail:own+review+done'], 'columnRow: a strip on each side, in the order of the board');
-  eq(row(['doing', 'backlog', 'no-such']), open(...all.map(c => c.id)), 'columnRow: Backlog, Doing and an unknown id stay open');
+  eq(row(['doing', 'no-such']), open(...all.map(c => c.id)), 'columnRow: Doing and an unknown id stay open');
+  eq(row(['backlog', 'later']), ['rail:later+backlog', ...open('discovery', 'waiting', 'doing', 'own', 'review', 'done')], 'columnRow: Backlog goes to the left');
   eq(row(['own', 'done'], { columns: [col('own', true), col('done')] }), ['spine:own', 'spine:done'], 'columnRow: with nothing open the two sides are still two strips');
   for (const collapsed of [[], ['done', 'waiting'], ['review', 'done', 'own']]) {
     eq(row(collapsed, { listId: 'backlog' }), ['rail:discovery+waiting+later', 'list:backlog', 'rail:doing+own+review+done'], `columnRow: the list view does not follow what is collapsed (${collapsed.join(' ')})`);

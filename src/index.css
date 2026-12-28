@@ -92,6 +92,8 @@ button:disabled {
   --border: #E4E4E7;
   --border-strong: #D4D4D8;
   --accent: #6366F1;
+  /* Text in the accent colour, and what is behind text on a filled button. */
+  --accent-strong: #4F46E5;
   --accent-fg: #FFFFFF;
 
   /* Type badges. */
@@ -132,6 +134,7 @@ button:disabled {
     --shadow-panel: 0 24px 48px rgba(0, 0, 0, 0.6);
     --border-strong: #45454C;
     --accent: #818CF8;
+    --accent-strong: #818CF8;
     --accent-fg: #0A0A0C;
 
     --type-story-bg: rgba(129, 140, 248, 0.16);
@@ -338,7 +341,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
   font-variant-numeric: tabular-nums;
   padding: 3px 8px;
   border-radius: 999px;
-  color: var(--accent);
+  color: var(--accent-strong);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
   transition: background 120ms;
@@ -353,7 +356,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
     color: var(--ink);
     background: color-mix(in srgb, var(--ink) 12%, transparent);
   }
-  .filter-pill:hover { background: color-mix(in srgb, var(--accent) 20%, var(--surface)); }
+  .filter-pill:hover { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
 }
 
 /* ── Settings in the header (SettingsMenu.tsx) ── The menu uses .toolbar-menu but is
@@ -400,7 +403,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
 .settings-hint { padding: 0 12px 8px; margin-top: -2px; font-size: 10px; line-height: 1.4; color: var(--ink-muted); }
 /* The foot of the Done column. */
 .column-foot { flex-shrink: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px 10px; border-top: 1px solid var(--border); font-size: 11px; line-height: 1.4; color: var(--ink-muted); }
-.column-foot-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); white-space: nowrap; }
+.column-foot-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent-strong); white-space: nowrap; }
 @media (hover: hover) { .column-foot-link:hover { text-decoration: underline; } }
 .settings-scope { padding: 7px 12px; font-size: 12px; font-weight: 600; background: var(--surface-2); overflow-wrap: anywhere; }
 [role="group"] + [role="group"] > .settings-scope { margin-top: 8px; }
@@ -431,7 +434,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
 /* A column that is not in PLAN.md: a plus instead of the box. */
 .toolbar-menu-row.add-col { width: 100%; border: 0; background: none; font: inherit; font-size: 13px; text-align: left; }
 .toolbar-menu-row.add-col .add-col-plus,
-.toolbar-menu-row.add-col .toolbar-menu-count { color: var(--accent); }
+.toolbar-menu-row.add-col .toolbar-menu-count { color: var(--accent-strong); }
 .toolbar-menu-foot {
   padding: 6px 12px;
   font-size: 10px;
@@ -501,7 +504,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
 }
 .tab-plus.open .tab-plus-main,
 .tab-plus.expanded .tab-plus-main { color: var(--ink); }
-.tab-plus.open .tab-plus-main > svg { color: var(--accent); }
+.tab-plus.open .tab-plus-main > svg { color: var(--accent-strong); }
 /* The label opens through max-width: one control that grows, not a tab that appears. */
 .tab-plus-label {
   display: inline-flex;
@@ -662,7 +665,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
   opacity: 0.6;
   transition: opacity 120ms, background 120ms, color 120ms;
 }
-.pm-pin.on { opacity: 1; color: var(--accent); }
+.pm-pin.on { opacity: 1; color: var(--accent-strong); }
 .pm-pin.on svg { fill: color-mix(in srgb, var(--accent) 28%, transparent); }
 .pm-foot {
   display: flex;
@@ -675,7 +678,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
   line-height: 1.4;
   color: var(--ink);
 }
-.pm-foot-pin { color: var(--accent); }
+.pm-foot-pin { color: var(--accent-strong); }
 /* A single project: how to add another. */
 .pm-add { flex: none; padding: 10px 14px 12px; border-top: 1px solid var(--border); font-size: 12px; line-height: 1.5; color: var(--ink); }
 .pm-add strong { display: block; font-weight: 600; }
@@ -725,7 +728,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
   .tab-plus-main:hover { color: var(--ink); }
   .project-switch.beside-title:hover,
   .tabs-more:hover { background: var(--surface-2); }
-  .tab-plus-pin:hover { background: var(--surface); color: var(--accent); }
+  .tab-plus-pin:hover { background: var(--surface); color: var(--accent-strong); }
   .pm-row:hover { background: var(--surface-2); }
   .pm-pin:hover { opacity: 1; }
 }
@@ -811,7 +814,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
   margin-left: 8px;
   padding: 1px 6px;
   border-radius: 4px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
   font-size: 10px;
   font-weight: 600;
@@ -1019,7 +1022,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
 .html-render ul, .html-render ol { padding-left: 1.5em; margin: 0.7em 0; }
 .html-render hr { border: none; border-top: 1px solid var(--ink-muted); margin: 1em 0; }
 .html-render code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 0.05em 0.35em; }
-.html-render a { color: var(--accent); text-decoration: underline; }
+.html-render a { color: var(--accent-strong); text-decoration: underline; }
 
 /* Turns off iOS Safari's menu on a long press. Set on the root, since iOS does not
    always follow selectors for descendants. Fields are excepted, because they need

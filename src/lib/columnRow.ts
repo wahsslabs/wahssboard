@@ -21,9 +21,9 @@ export function scrollToShow(column: { left: number; right: number }, row: { lef
 
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
-// `optionalIds` are the togglableColumns of the server.
+// Every column but Doing. `optionalIds` are the togglableColumns of the server.
 export function canCollapse(column: ColumnRef, optionalIds: Set<string>): boolean {
-  return isReviewOrDone(column.id) || columnActions(column, optionalIds).remove;
+  return column.id === 'backlog' || isReviewOrDone(column.id) || columnActions(column, optionalIds).remove;
 }
 
 // The hidden columns, without those that cannot be hidden. The stored list is not checked by

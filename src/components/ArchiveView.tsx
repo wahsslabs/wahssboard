@@ -202,7 +202,7 @@ export default function ArchiveView({ projectName, onClose }: { projectName: str
                           type="button"
                           data-fidelity="archive-more"
                           onClick={(e) => { e.stopPropagation(); setOpenCard({ ...c, month: m.heading }); }}
-                          className="mt-1.5 text-xs font-medium text-(--accent) hover:underline"
+                          className="mt-1.5 text-xs font-medium text-(--accent-strong) hover:underline"
                         >
                           {t('archive.showFull')}
                         </button>

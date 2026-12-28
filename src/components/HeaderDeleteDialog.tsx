@@ -40,7 +40,7 @@ export default function HeaderDeleteDialog({ title, count, above, onConfirm, onC
           ref={confirmRef}
           type="button"
           onClick={onConfirm}
-          className="px-4 py-1.5 text-sm rounded-sm font-medium bg-(--accent) text-white hover:brightness-95"
+          className="px-4 py-1.5 text-sm rounded-sm font-medium bg-(--accent-strong) text-(--accent-fg) hover:brightness-95"
         >
           {t('headerDelete.confirm')}
         </button>

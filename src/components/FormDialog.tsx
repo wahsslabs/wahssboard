@@ -115,7 +115,7 @@ export default function FormDialog({ kind, heading, confirm, deleting = false, t
             ref={confirmRef}
             type="submit"
             aria-disabled={saving || undefined}
-            className="px-4 py-1.5 text-sm rounded-sm font-medium bg-(--accent) text-white hover:brightness-95 aria-disabled:opacity-60"
+            className="px-4 py-1.5 text-sm rounded-sm font-medium bg-(--accent-strong) text-(--accent-fg) hover:brightness-95 aria-disabled:opacity-60"
           >
             {confirm}
           </button>
