@@ -47,7 +47,7 @@ try {
   await page.screenshot({ path: resolve(out, 'board.png') });
 
   // High enough for the checklist and the comments.
-  await page.setViewportSize({ width: 1264, height: 1190 });
+  await page.setViewportSize({ width: 1264, height: 1230 });
   await page.getByText('Remember the last recipe').first().click();
   const panel = page.locator('[data-fidelity="panel"]');
   await panel.waitFor();
