@@ -530,7 +530,7 @@ function freePort() {
 const dir = mkdtempSync(resolve(tmpdir(), 'wahss-cardraw-'));
 const projDir = resolve(dir, 'R');
 const planPath = resolve(projDir, 'PLAN.md');
-const archivePath = resolve(projDir, 'ARCHIVE.md');
+const archivePath = resolve(projDir, 'PLAN-ARCHIVE.md');
 let server: ReturnType<typeof spawn> | null = null;
 try {
   mkdirSync(projDir, { recursive: true });
@@ -652,7 +652,7 @@ try {
     const reg = await call('POST', '/api/projects', { dir: folder }, { 'X-Wahss-Client': 'cli' });
     const r = await call('POST', `/api/cards/${encodeURIComponent(reg.data?.project)}/x1/archive`, {}, { 'X-Wahss-Client': 'cli' });
     eq([reg.status, r.status], [201, 200], `HTTP archiving last ${name}: 200`);
-    const archive = existsSync(resolve(folder, 'ARCHIVE.md')) ? readFileSync(resolve(folder, 'ARCHIVE.md'), 'utf8').split('\n') : [];
+    const archive = existsSync(resolve(folder, 'PLAN-ARCHIVE.md')) ? readFileSync(resolve(folder, 'PLAN-ARCHIVE.md'), 'utf8').split('\n') : [];
     const fromCard = archive.slice(archive.findIndex(l => l.startsWith('### Old')));
     eq(missing(['- **Id:** x1', ...own], fromCard), [], `HTTP archiving last ${name}: Id and every line of its own are in the archive below the card, in order`);
     const left = readFileSync(resolve(folder, 'PLAN.md'), 'utf8').split('\n');
@@ -666,12 +666,12 @@ try {
     const folder = resolve(dir, 'M');
     mkdirSync(folder, { recursive: true });
     const OLD_TEXT = ['## 2020-11', '', '### Old one', 'row 1', '', '---', '', 'row 2', '- **Id:** old-1'];
-    writeFileSync(resolve(folder, 'ARCHIVE.md'), ['# Archive without a rule', '', ...OLD_TEXT, ''].join('\n'), 'utf8');
+    writeFileSync(resolve(folder, 'PLAN-ARCHIVE.md'), ['# Archive without a rule', '', ...OLD_TEXT, ''].join('\n'), 'utf8');
     writeFileSync(resolve(folder, 'PLAN.md'), ['# M', '', '## Backlog', '', '### Stays', 'text', '- **Id:** old-1-left', '', '### New one', 'new text', '- **Id:** new-1', '', '## Done', ''].join('\n'), 'utf8');
     const reg = await call('POST', '/api/projects', { dir: folder }, { 'X-Wahss-Client': 'cli' });
     const r = await call('POST', `/api/cards/${encodeURIComponent(reg.data?.project)}/new-1/archive`, {}, { 'X-Wahss-Client': 'cli' });
     eq(r.status, 200, 'HTTP new month: 200');
-    const archive = readFileSync(resolve(folder, 'ARCHIVE.md'), 'utf8');
+    const archive = readFileSync(resolve(folder, 'PLAN-ARCHIVE.md'), 'utf8');
     truthy(archive.includes(OLD_TEXT.join('\n')), 'HTTP new month: the old card is still in one piece, line by line');
     const lines = archive.split('\n');
     const newAt = lines.findIndex(l => /^## \d{4}-\d{2}$/.test(l) && l !== '## 2020-11');
@@ -723,12 +723,12 @@ try {
     mkdirSync(folder, { recursive: true });
     const ARCHIVE = '# Archive\n\n---\n\n## 2020-11\n\n### Old one\ntext\n- **Id:** old-1\n';
     const onDisk = ARCHIVE.replace(/\n/g, '\r\n');
-    writeFileSync(resolve(folder, 'ARCHIVE.md'), onDisk, 'utf8');
+    writeFileSync(resolve(folder, 'PLAN-ARCHIVE.md'), onDisk, 'utf8');
     writeFileSync(resolve(folder, 'PLAN.md'), '# CR\n\n## Backlog\n\n## Done\n', 'utf8');
     const reg = await call('POST', '/api/projects', { dir: folder }, { 'X-Wahss-Client': 'cli' });
     const answer = await fetch(`${url}/api/archive/${encodeURIComponent(reg.data?.project)}`);
     eq([answer.status, await answer.text()], [200, ARCHIVE], 'HTTP the archive of a CRLF file: the response has LF');
-    eq(readFileSync(resolve(folder, 'ARCHIVE.md'), 'utf8'), onDisk, 'HTTP the archive of a CRLF file: reading does not touch the file');
+    eq(readFileSync(resolve(folder, 'PLAN-ARCHIVE.md'), 'utf8'), onDisk, 'HTTP the archive of a CRLF file: reading does not touch the file');
   }
 
   // (5) `wahss init` on a folder that already has a PLAN.md: the server counts what the board

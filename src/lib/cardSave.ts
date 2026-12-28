@@ -197,8 +197,11 @@ export function createCardSaver(io: SaveIo) {
       .then(({ card, mtime, notices }) => {
         // The board before settle: the overlay must not be released before the board has
         // the card.
-        io.setBoard(prev => withLandedCard(prev, cardId, card, retried ? null : mtime));
-        if (retried) reread();
+        // A reading that answered late may have put back an older board during the save. Its
+        // columns must not get the new mtime either.
+        const older = (b: SaveBoard | null) => b !== null && b.mtime < current.mtime;
+        io.setBoard(prev => withLandedCard(prev, cardId, card, retried || older(prev) ? null : mtime));
+        if (retried || older(io.board())) reread();
         io.finished?.({ cardId, card, mtime, notices });
         dropLanded(cardKey(io.project, cardId), sent, card);
         pendingSaves.settle(token, true, card);

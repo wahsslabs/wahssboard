@@ -1,4 +1,4 @@
-// The type check (`npm run typecheck`). This program has tools/, not strict. The others build on
+// The type check (`npm run typecheck`). This program has tools/ and site/, not strict. The others build on
 // it: tsconfig.strict.json (server/ and bin/), tsconfig.src.json (src/) and tsconfig.tests.json
 // (the tests in server/). allowJs and checkJs are for bin/wahss-mcp.mjs.
 {
@@ -24,6 +24,6 @@
     // A type imported as a value stops Node. This requires `import type`.
     "verbatimModuleSyntax": true
   },
-  "include": ["tools", ".claude/hooks"],
+  "include": ["tools", "site/*.ts", ".claude/hooks"],
   "exclude": ["server/**/*-test.ts"]
 }

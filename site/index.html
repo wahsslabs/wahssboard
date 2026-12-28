@@ -1,0 +1,84 @@
+<!-- title: Wahssboard, a board for the plan in your repo -->
+<!-- description: Wahssboard shows PLAN.md as a kanban board. You drag cards in the browser, and your coding agent works with the same cards. -->
+<main id="content">
+<div class="w hero">
+<h1>Your plan is a file.<br>Here is the board.</h1>
+<div>
+<p class="lead">One plan in your repo, for you and your coding agent.</p>
+<p class="read">Wahssboard shows <code>PLAN.md</code> as a kanban board. You drag cards in the browser, and your agent works with the same cards.</p>
+<div class="cta"><a class="link-btn strong" href="#install">Install</a><a class="link-btn" href="{{repo}}">View on GitHub</a></div>
+<p class="soft small">MIT licensed. Runs on your computer. No account.</p>
+</div>
+</div>
+
+<section class="w">
+<div class="expl"><h2>The file is the board</h2><p class="read">Every <code>##</code> is a column and every <code>###</code> with something under it is a card. The marked lines and the marked card are the same bug.</p></div>
+<div class="exhibit">
+{{file}}
+{{board}}
+</div>
+</section>
+
+<section class="w sec">
+<div class="expl"><h2>Watch an agent work on a card</h2><p class="read">{{filmText}}</p></div>
+{{film}}
+<ol class="steps">
+<li><span class="number">{{atFile}}</span><p>The plan file, and the board with the same cards.</p></li>
+<li><span class="number">{{atAgent}}</span><p>The agent takes a bug. Its lines move to Doing in the file.</p></li>
+<li><span class="number">{{atReport}}</span><p>The agent comments on what it did and moves the card to Review.</p></li>
+<li><span class="number">{{atRead}}</span><p>You read the comment and drag the card to Done. The agent can move it there too.</p></li>
+<li><span class="number">{{atInstall}}</span><p>How to install it.</p></li>
+</ol>
+</section>
+
+<section class="w sec">
+<h2 class="over-list">What you get</h2>
+<ol>
+<li class="point"><span class="number">01</span><div><h3>Your agent uses the same cards</h3><p class="read">It moves them, ticks their checklists and comments, with a command in the terminal or with MCP tools. A command names the card by its id, or by its whole title in lower case with hyphens.</p></div>
+<pre class="proof">$ wahss move export-to-csv doing</pre></li>
+<li class="point"><span class="number">02</span><div><h3>Wahssboard sends nothing</h3><p class="read">The server listens only on your own computer, and the program has no telemetry. What your agent sends to its model is up to the agent.</p></div>
+<pre class="proof">http://127.0.0.1:5004/</pre></li>
+<li class="point"><span class="number">03</span><div><h3>Edit it anywhere</h3><p class="read">Use the board, an editor or git. The board reloads by itself when the file changes.</p></div>
+<pre class="proof">$ git pull</pre></li>
+<li class="point"><span class="number">04</span><div><h3>Small diffs</h3><p class="read">A change touches only its own lines, so the plan can go in the same commit as the code.</p></div>
+<pre class="proof"><span class="soft">- - **Value:** medium</span>
++ - **Value:** high</pre></li>
+<li class="point"><span class="number">05</span><div><h3>Talk on the card</h3><p class="read">You and the agent write comments and tick checklists on the card. They stay in the file with it.</p></div>
+<pre class="proof">&gt; - **2026-12-25 09:12 human:** Keep the grind setting too, not only the time.</pre></li>
+<li class="point"><span class="number">06</span><div><h3>A documented format</h3><p class="read">Columns, cards and fields are plain Markdown. <a href="{{repo}}/blob/main/docs/format.md">Read the format</a>.</p></div>
+<pre class="proof">### Export to CSV
+- **Type:** story
+- **Size:** M</pre></li>
+</ol>
+</section>
+
+<section class="w sec" id="install">
+<div class="two">
+<div><h2>Install</h2><p class="read">You need Node 24.12 or newer, on macOS or Linux. Then open <code>http://127.0.0.1:5004/</code>.</p></div>
+<pre class="pane term dark">$ npm install -g wahssboard
+$ wahss start
+
+<span class="soft"># in another terminal, in your project</span>
+$ wahss init</pre>
+</div>
+</section>
+
+<section class="w sec">
+<div class="two even">
+<div class="stack">
+<div><h2>What it does not do</h2>
+<ul class="rows">
+<li>More than one user. It is for one person on one computer.</li>
+<li>Sign-in. Every program on the computer can read and change the board.</li>
+<li>Syncing between computers, other than git.</li>
+<li>Windows without WSL. WSL has not been tested.</li>
+</ul></div>
+<div><h2 class="item">Provided as is</h2><p class="read">We made it for our own use and share it in case it is useful to others. There is no warranty, no support and no promised response time. It writes to files in your projects, so keep them in git.</p></div>
+</div>
+<div class="stack">
+<div><h2>Who made this</h2><p class="read">Made at <a href="{{companyUrl}}">{{companyName}}</a>, to plan our own projects together with a coding agent.</p></div>
+{{sponsor}}
+</div>
+</div>
+</section>
+</main>

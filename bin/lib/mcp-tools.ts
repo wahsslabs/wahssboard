@@ -7,11 +7,11 @@
 
 import * as z from 'zod/v4';
 import {
-  VALID_TYPES, VALID_SIZES, normalizeColumnId,
+  VALID_ASSIGNED, VALID_TYPES, VALID_SIZES, normalizeColumnId,
 } from '../../server/board-rules.ts';
 import { acceptedFieldValues } from '../../server/fields.ts';
 import { relatedCards } from '../../server/board-hints.ts';
-import { findProjectByName, matchCardRef } from './client-rules.ts';
+import { agentFromEnv, findProjectByName, matchCardRef } from './client-rules.ts';
 import { newCall, getJson, getText, notWahssboard, postApply, isoTime } from './mcp-http.ts';
 import { searchCards, queryWords } from './search.ts';
 import type { SearchSource, SearchHit } from './search.ts';
@@ -46,13 +46,22 @@ const plannedText = 'The first day the card can be started, YYYY-MM-DD.';
 
 const clearable = (values: string[]) => z.union([z.enum(values), z.literal('')]);
 
-// These take the Swedish words too. The schema is checked before the server sees the call, so
-// it must accept everything that the server does.
+// Takes the Swedish words too. The schema is checked before the server sees the call, so it must
+// accept everything that the server does.
 const VALUE_INPUTS = acceptedFieldValues('Value');
-const ASSIGNED_INPUTS = acceptedFieldValues('Assigned');
+// Not a list: each project has its own people and agents, and the server checks the value.
+const assignedText = `Who takes the next step: ${VALID_ASSIGNED.join(', ')}, or an id or a name in team from wahssboard_list_projects.`;
+
+// A tool that writes refuses a parameter it does not have. zod drops it by default, and the card
+// would be created without the text that was sent as `markdown`. A tool that reads lets it pass.
+const writeInput = <S extends z.ZodRawShape>(shape: S) => z.strictObject(shape, {
+  error: issue => (issue.code === 'unrecognized_keys'
+    ? `this tool does not have ${issue.keys?.join(', ')}. Nothing was saved. It takes: ${Object.keys(shape).join(', ')}`
+    : undefined),
+});
 
 export const TOOL_INPUTS = {
-  create: z.object({
+  create: writeInput({
     project: projectArg,
     title: z.string().min(1).describe('The title of the card. Plain text, without tags.'),
     body: z.string().optional().describe(`The text of the card. ${bodyText} ${itemsText}`),
@@ -63,10 +72,10 @@ export const TOOL_INPUTS = {
     type: z.enum(VALID_TYPES).optional(),
     value: z.enum(VALUE_INPUTS).optional(),
     size: z.enum(VALID_SIZES).optional(),
-    assigned: z.enum(ASSIGNED_INPUTS).optional(),
+    assigned: z.string().min(1).optional().describe(assignedText),
     planned: z.string().optional().describe(plannedText),
   }),
-  edit: z.object({
+  edit: writeInput({
     project: projectArg,
     id: idArg,
     title: z.string().min(1).optional(),
@@ -78,10 +87,10 @@ export const TOOL_INPUTS = {
     type: clearable(VALID_TYPES).optional().describe('"" clears the field.'),
     value: clearable(VALUE_INPUTS).optional().describe('"" clears the field.'),
     size: clearable(VALID_SIZES).optional().describe('"" clears the field.'),
-    assigned: clearable(ASSIGNED_INPUTS).optional().describe('"" clears the field.'),
+    assigned: z.string().optional().describe(`${assignedText} "" clears the field.`),
     planned: z.string().optional().describe(`${plannedText} "" clears the field.`),
   }),
-  move: z.object({
+  move: writeInput({
     project: projectArg,
     id: idArg,
     column: columnArg,
@@ -90,14 +99,14 @@ export const TOOL_INPUTS = {
     section: sectionArg.optional(),
     withCards: z.boolean().optional().describe('For a section heading: true takes the cards under it along.'),
   }),
-  comment: z.object({
+  comment: writeInput({
     project: projectArg,
     id: idArg,
     comment: z.string().min(1).optional().describe(`The text of the comment. ${bodyText}`),
     commentKey: z.string().min(1).optional().describe('To edit a comment: its key from wahssboard_show_card. comment is then the new text.'),
     deleteComment: z.string().min(1).optional().describe('To delete a comment: its key from wahssboard_show_card. Not together with the other two.'),
   }),
-  checklist: z.object({
+  checklist: writeInput({
     project: projectArg,
     id: idArg,
     item: z.string().min(1).optional().describe('The text of a new item, which goes last. With itemKey: the new text of that item. One line, without "- [ ]".'),
@@ -105,20 +114,20 @@ export const TOOL_INPUTS = {
     itemDone: z.boolean().optional().describe('With itemKey: true ticks the item, false takes the tick away.'),
     deleteItem: z.string().min(1).optional().describe('To delete an item: its key. Not together with the other three.'),
   }),
-  archive: z.object({ project: projectArg, id: idArg }),
-  createHeader: z.object({
+  archive: writeInput({ project: projectArg, id: idArg }),
+  createHeader: writeInput({
     project: projectArg,
     title: z.string().min(1).describe('The title of the heading. Plain text, without tags.'),
     column: columnArg,
     position: positionArg.optional(),
     index: indexArg.optional(),
   }),
-  deleteHeader: z.object({ project: projectArg, id: idArg }),
+  deleteHeader: writeInput({ project: projectArg, id: idArg }),
   show: z.object({ project: projectArg, id: z.string().min(1).describe('The id of the card. The beginning of the id, or of the title in lower case with hyphens, is enough if it fits one card.') }),
   list: z.object({ project: projectArg, column: columnArg.optional() }),
   search: z.object({
     query: z.string().min(1).describe('Words to search for. The card must contain all of them, in its title, text, checklist or comments. Parts of words count. Upper and lower case and accents do not matter.'),
-    archive: z.boolean().optional().describe('true includes archived cards (ARCHIVE.md). Left out: only the board.'),
+    archive: z.boolean().optional().describe('true includes archived cards (PLAN-ARCHIVE.md). Left out: only the board.'),
   }),
 };
 
@@ -426,19 +435,19 @@ export type BoardCard = ApiCard & { columnId: string; };
 const allCards = (board: BoardData): BoardCard[] => (board.columns || []).flatMap(c => (c.cards || []).map(k => ({ ...k, columnId: c.id })));
 
 // The exact id first, then the rule in client-rules.ts.
-export function lookupCard<C extends { id: string, title: string }>(cards: C[], raw: string, { write }: { write: boolean; }): { card: C; viaSlug: boolean; matches?: undefined; } | { card?: undefined; viaSlug?: undefined; matches: string[]; } {
+export function lookupCard<C extends { id: string, title: string }>(cards: C[], raw: string, { write }: { write: boolean; }): { card: C; viaSlug: boolean; matches?: undefined; } | { card?: undefined; viaSlug?: undefined; matches: C[]; } {
   const exact = cards.find(k => k.id === raw);
   if (exact) return { card: exact, viaSlug: false };
-  const { id, matches } = matchCardRef(cards, raw, { write });
+  const { id, matches, near } = matchCardRef(cards, raw, { write });
   const card = id ? cards.find(k => k.id === id) : undefined;
   if (card) return { card, viaSlug: true };
-  return { matches };
+  return { matches: matches.length ? matches : near };
 }
 
-function notFoundDetail(raw: string, matches: string[], write: boolean) {
-  const candidates = matches.length ? ` Possible cards: ${matches.join(', ')}.` : '';
+function notFoundDetail(raw: string, matches: { id: string; title: string; }[], write: boolean) {
+  const candidates = matches.length ? ` Possible cards: ${matches.slice(0, 10).map(c => `${c.id} ("${c.title}")`).join(', ')}${matches.length > 10 ? ', …' : ''}.` : '';
   return write
-    ? `there is no card with the id "${raw}". To change a card, use its whole id, from wahssboard_list_cards.${candidates}`
+    ? `there is no card with the id "${raw}". To change a card, use its whole id, or its whole title in lower case with hyphens. The ids are in wahssboard_list_cards.${candidates}`
     : `"${raw}" does not fit exactly one card.${candidates} The ids are in wahssboard_list_cards.`;
 }
 
@@ -536,18 +545,18 @@ export function registerTools(server: McpServer, { baseUrl, budgetMs, clientName
       loggedHosts.add(name);
       log(`client "${name ?? '(no clientInfo)'}" writes as X-Wahss-Client: ${header}`);
     }
-    return newCall({ baseUrl, clientHeader: header, budgetMs });
+    return newCall({ baseUrl, clientHeader: header, agent: agentFromEnv(process.env), budgetMs });
   };
 
   server.registerTool('wahssboard_list_projects', {
     title: 'List projects',
-    description: 'Lists the projects, how many cards each column has and how many are due, and allowedHtmlTags: the inline HTML tags the text of a card may contain.',
+    description: 'Lists the projects, how many cards each column has and how many are due, team: the people and agents that the project has named, and allowedHtmlTags: the inline HTML tags the text of a card may contain.',
     annotations: READ,
   }, async (ctx) => {
     const call = startCall(ctx);
     const r = await getProjects(call);
     if (!r.ok) return readFailure(baseUrl, r);
-    const projects = (r.data.projects || []).map(p => compact({ name: p.name, exists: p.exists, counts: p.counts, due: p.due }));
+    const projects = (r.data.projects || []).map(p => compact({ name: p.name, exists: p.exists, counts: p.counts, due: p.due, team: p.team?.length ? p.team : null }));
     const structured = { projects, allowedHtmlTags: r.data.allowedHtmlTags };
     return respond(`${projects.length} ${projects.length === 1 ? 'project' : 'projects'}.`, structured);
   });
@@ -633,7 +642,7 @@ export function registerTools(server: McpServer, { baseUrl, budgetMs, clientName
       let archiveMd: string | null = null;
       if (args.archive) {
         const a = await getText(call, `/api/archive/${encodeURIComponent(p.name)}`);
-        // 404: the project has no ARCHIVE.md.
+        // 404: the project has no archive.
         if (a.ok) archiveMd = a.data;
         else if (a.status !== 404) skipped.push({ project: `${p.name} (the archive)`, reason: reasonFor(a) });
       }
@@ -796,7 +805,8 @@ export function registerTools(server: McpServer, { baseUrl, budgetMs, clientName
     title: 'Move card',
     description: 'Moves a card to a column, and if you want under a section heading or to a place. '
       + 'id can also be a section heading: without withCards it moves alone and the cards under it stay '
-      + '(they end up under the heading above); withCards: true takes them along, like dragging a heading on the board.',
+      + '(they end up under the heading above); withCards: true takes them along, like dragging a heading on the board. '
+      + 'A heading that has cards may not take over others, with or without withCards: the move is refused, and the error says what to do instead.',
     inputSchema: TOOL_INPUTS.move,
     annotations: WRITE(false),
   }, (args, ctx) => write(ctx, args, {
@@ -807,6 +817,7 @@ export function registerTools(server: McpServer, { baseUrl, budgetMs, clientName
   server.registerTool('wahssboard_create_header', {
     title: 'Create section heading',
     description: 'Creates a section heading in a column. Without position and index it goes last. '
+      + 'With one of them it takes over the cards below it, down to the next heading, and notices says which. '
       + 'Put cards under it with section in wahssboard_create_card or wahssboard_move_card.',
     inputSchema: TOOL_INPUTS.createHeader,
     annotations: WRITE(false),
@@ -835,7 +846,7 @@ export function registerTools(server: McpServer, { baseUrl, budgetMs, clientName
 
   server.registerTool('wahssboard_archive_card', {
     title: 'Archive card',
-    description: 'Moves a card to ARCHIVE.md. Only when the user asks for it.',
+    description: 'Moves a card to PLAN-ARCHIVE.md. Only when the user asks for it.',
     inputSchema: TOOL_INPUTS.archive,
     annotations: WRITE(true),
   }, (args, ctx) => write(ctx, args, {

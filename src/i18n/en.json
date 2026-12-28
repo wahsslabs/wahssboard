@@ -82,7 +82,7 @@
     "createHeader": "Could not create the section header",
     "updateHeader": "Could not update the section header",
     "deleteHeader": "Could not delete the section header",
-    "archiveMissing": "ARCHIVE.md not found",
+    "archiveMissing": "There is no archive",
     "archiveRead": "Could not read the archive",
     "serverStatus": "The server responded with {status}"
   },
@@ -103,6 +103,9 @@
     "appearance": "Appearance",
     "theme": "Theme",
     "language": "Language",
+    "boardName": "Board name",
+    "boardNameNone": "Only the icon",
+    "boardNameHint": "The name shows when the board is open on a computer.",
     "extraColumns": "Extra columns",
     "columnHasCards": {
       "one": "The column has {count} card",
@@ -134,7 +137,7 @@
     "filterTitle": "Filter by value, type and assignee",
     "filter": "Filter",
     "archive": "Archive",
-    "archiveTitle": "Show ARCHIVE.md"
+    "archiveTitle": "Show the archive"
   },
   "filter": {
     "searchHead": "Search",
@@ -162,6 +165,27 @@
     "human": "Human",
     "unassigned": "Unassigned",
     "none": "Unassigned"
+  },
+  "team": {
+    "heading": "Names in {project}",
+    "yourName": "Your name",
+    "agentName": "Agent’s name",
+    "hint": "Saved in PLAN.md, where everyone who can read the file sees them. An empty field gives the usual name.",
+    "more": "More people and agents",
+    "newPersonButton": "New person…",
+    "newAgentButton": "New agent…",
+    "newPerson": "New person",
+    "newAgent": "New agent",
+    "add": "Add",
+    "id": "Id on the cards",
+    "removeHeading": "Remove {name}?",
+    "removeBody": "The line in PLAN.md is removed. Cards in Done and older comments keep the id {id}.",
+    "remove": "Remove",
+    "removeNameHeading": "Remove the name {name}?",
+    "removeNameBody": "It is called {name} again.",
+    "removeName": "Remove name",
+    "removeNameNamed": "Remove the name {name}",
+    "notSaved": "The name in {project} wasn't saved. {message}"
   },
   "card": {
     "priorityTitle": "Value: {value}",
@@ -276,6 +300,10 @@
       "one": "Top – adopts {count} loose card",
       "other": "Top – adopts {count} loose cards"
     },
+    "topNaming": {
+      "one": "Top – {count} loose card gets a header",
+      "other": "Top – {count} loose cards get a header"
+    },
     "before": "Before “{title}”",
     "after": "After “{title}”",
     "under": "Under “{title}”",
@@ -287,10 +315,34 @@
       "one": "Only the header is deleted. The card under it stays in the column.",
       "other": "Only the header is deleted. The {count} cards under it stay in the column."
     },
+    "toHeader": {
+      "one": "It ends up under “{header}”.",
+      "other": "They end up under “{header}”."
+    },
+    "toTop": {
+      "one": "It stays at the top without a header.",
+      "other": "They stay at the top without a header."
+    },
     "confirm": "Delete header"
+  },
+  "looseCards": {
+    "heading": {
+      "one": "Give the loose card a header",
+      "other": "Give the loose cards a header"
+    },
+    "body": {
+      "one": "There is {count} card without a header at the top of {column}. It would end up under “{title}”. Give it a header of its own to keep them apart.",
+      "other": "There are {count} cards without a header at the top of {column}. They would end up under “{title}”. Give them a header of their own to keep them apart."
+    },
+    "defaultName": "Other cards",
+    "move": "Move",
+    "nameEmpty": "Write a name.",
+    "gone": "The header or the column has changed, so nothing was moved. Cancel and try again."
   },
   "panel": {
     "newCard": "New card",
+    "enlarge": "Enlarge the panel",
+    "shrink": "Shrink the panel",
     "sizeTitle": "Size estimate – set by {name}",
     "draft": "You have unsaved changes from {time}.",
     "restore": "Restore",
@@ -401,6 +453,8 @@
     "none": "No projects",
     "open": "Open {name}",
     "missing": "PLAN.md is missing",
+    "pinnedGroup": "Pinned",
+    "othersGroup": "Others",
     "pin": "Pin {name} as a tab",
     "unpin": "Unpin {name} from the tab bar",
     "unpinHint": "Double-click to unpin the tab",
@@ -480,6 +534,7 @@
     "file-unreadable": "{path} cannot be read ({reason}). Give yourself permission to read it, and try again",
     "file-not-utf8": "{path} is not UTF-8 text, so Wahssboard does not read or write it. Save it as UTF-8, and try again",
     "file-read-only": "{path} cannot be changed ({reason}). The file or its folder is read-only. Make it writable, and try again",
+    "two-archives": "there are two archives in {folder}: ARCHIVE.md, the name in earlier versions, and PLAN-ARCHIVE.md. Wahssboard cannot tell which one to use, so it uses neither. Make sure that every card in ARCHIVE.md is in PLAN-ARCHIVE.md too, and then remove ARCHIVE.md",
     "plan-heading-unreadable": "PLAN.md line {line} (column {column}): the card heading cannot be read: {heading}. Expected \"### Title\" or \"#### Title\". The usual reason is an invisible line break in the heading, U+2028, U+2029 or a lone CR. Remove it",
     "plan-column-twice": "PLAN.md line {first} and line {second}: two headings for the column {name} ({firstHeading} and {secondHeading}). A column can only have one heading. Move the cards under one of them and remove the other",
     "plan-column-same-id": "PLAN.md line {first} and line {second}: two column headings give the same column id \"{id}\" ({firstHeading} and {secondHeading}). A column can only have one heading. Rename one of them, or move the cards under one heading and remove the other",
@@ -514,7 +569,7 @@
     "markdown-not-readable": "the text opens or closes an HTML comment so that other lines of the card would be hidden or shown. Nothing was saved. Close the comment in the text",
     "card-to-heading": "without text and fields this card would become a section heading. Nothing was saved. Give it a text or a field first, or delete the card",
     "field-twice": "{field} is on {count} lines in this card. The last one is read but the first one would be changed. Nothing was saved. Remove the extra line in PLAN.md, or clear the field",
-    "id-would-change": "the card {id} has no Id line in PLAN.md, and this change would give it the id {next}. Nothing was saved. Repair the IDs with wahss repair --write and try again",
+    "id-would-change": "\"{title}\" has no id of its own in PLAN.md, so this change cannot be saved yet. Nothing was saved. Repair the ids with Preview repair on the board, or with wahss repair --write, and try again",
     "heading-not-archivable": "a section heading cannot be archived",
     "comment-unknown": "there is no comment with that key on the card. It has been edited or deleted. Nothing was saved. Read the card again",
     "comment-unknown-mark": "the comment has a mark that this version of Wahssboard does not know, and editing it would lose the mark. Nothing was saved. Update Wahssboard, or delete the comment",
@@ -532,6 +587,24 @@
     "layout-card-missing": "the card \"{title}\" ({id}) is not in the layout, and would have been deleted. Nothing was saved. Read the board again and try again",
     "layout-card-twice": "the card \"{title}\" ({id}) is in the layout {count} times. Nothing was saved. Read the board again and try again",
     "layout-column-unknown": "there is no column \"{column}\" in the file. Columns: {columns}. Nothing was saved",
+    "team-name-empty": "write a name",
+    "team-name-long": "a name can have at most {max} characters. Nothing was saved",
+    "team-name-signs": "a name starts with a letter or a digit, and can then also have spaces and . , ' & ( ) + / _ -. Nothing was saved",
+    "team-reserved": "\"{word}\" has a meaning of its own and cannot be used. Nothing was saved",
+    "team-id-needed": "no id can be made from this name. Nothing was saved. Write one yourself, for example kim",
+    "team-id-signs": "an id has the letters a to z in lower case, digits, dots, hyphens and underscores. It starts with a letter and has at most 32 characters. Nothing was saved",
+    "team-id-taken": "{who} already has the id \"{id}\". Nothing was saved. Write another id",
+    "team-taken": "\"{word}\" already means {who}. Nothing was saved. Choose something else",
+    "team-id-on-cards": "cards that already have \"{id}\" as their assignee, in Done or elsewhere: {count}. Nothing was saved. To give them to the new one, write {id} as the id. For somebody else, write another id, and change the name too if this comes back",
+    "team-cards-would-move": "the name would change who has these cards: {cards}. Nothing was saved",
+    "team-unknown": "{who} is no longer in the list. Nothing was saved",
+    "team-id-lines": "the id \"{id}\" is on several lines in PLAN.md: {lines}. Nothing was saved. Remove all but one of them first",
+    "team-name-same": "{who} already has that name",
+    "team-no-name": "{who} has no name to remove",
+    "team-has-cards": "{who} has cards outside Done ({count}): {cards}. Nothing was saved. Give them to somebody else first",
+    "team-name-on-cards": "these cards have the name {who} written by hand and would lose their assignee: {cards}. Nothing was saved. Give them to somebody else and back again, or run wahss edit CARD-ID --assigned {id}",
+    "team-text-below": "the text below the line in PLAN.md belongs to it (line {line}). Nothing was saved. Move or delete that text first",
+    "team-header-open": "the text before the first column in PLAN.md has an HTML comment or a code block that is never closed, so the name would not be read. Nothing was saved. Close it first",
     "done-keep-invalid": "doneKeep must be one of {choices} (got {value})",
     "restart-not-service": "the server does not run as a service that the board can restart. Restart it where you started it",
     "restart-fresh": "the server already runs the code on disk",

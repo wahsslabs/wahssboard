@@ -16,11 +16,14 @@ import {
   VALID_TYPES, VALID_PRIORITIES, VALID_SIZES, VALID_ASSIGNED,
 } from '../server/board-rules.ts';
 import { columnDef } from '../server/columns.ts';
-import { LEGACY_SERVER_FIELDS, POSITION_LAST, PAUSE_HOLDER_RE, FLAG_ALIASES } from '../server/write-fields.ts';
+import { LEGACY_SERVER_FIELDS, WRITE_FIELDS, POSITION_LAST, PAUSE_HOLDER_RE, FLAG_ALIASES } from '../server/write-fields.ts';
 import { relatedCards } from '../server/board-hints.ts';
+import { hasControl } from '../server/visible-output.ts';
+import { unusedInput } from './lib/command-flags.ts';
+import type { Parsed } from './lib/command-flags.ts';
 import { archiveCards, searchCards, queryWords, SEARCH_MAX_HITS } from './lib/search.ts';
 import type { SearchSource } from './lib/search.ts';
-import { commentClient, DEFAULT_BASE_URL, neverSent, isUnknownCard, findProjectByName, matchCardRef, locateCwd, projectsInRepo, parseGitLink, findOpsFiles, SERVICE_LABELS, launchdRestart, serviceAdvice } from './lib/client-rules.ts';
+import { agentFromEnv, commentClient, DEFAULT_BASE_URL, neverSent, isUnknownCard, findProjectByName, matchCardRef, wholeTitleSlug, locateCwd, projectsInRepo, parseGitLink, findOpsFiles, SERVICE_LABELS, launchdRestart, serviceAdvice } from './lib/client-rules.ts';
 
 import type { GitLink } from './lib/client-rules.ts';
 import type { Card } from '../server/parser.ts';
@@ -192,6 +195,7 @@ function usage(exitCode = 1): never {
   wahss mcp                         # MCP server over stdio, started by an MCP client
   wahss add "Title" [--column COLUMN] [--type ${TYPE_DOMAIN}] [--value ${VALUE_DOMAIN}] [--size ${SIZE_DOMAIN}] [--planned YYYY-MM-DD] [--assigned ${ASSIGNED_DOMAIN}] [--body "..." | --body-file PATH|-] [--position first|last|N] [--section "Heading"]
                     # without --column: bugs and tasks go to the top of Backlog, everything else to the end of it
+                    # --assigned also takes the people and agents of the project: wahss team lists them
                     # afterwards it lists related open cards on stderr. --no-related turns that off
   wahss related "Title" [--body "..."]
                     # open cards that resemble the title, one per line: id<TAB>column<TAB>title.
@@ -203,6 +207,7 @@ function usage(exitCode = 1): never {
                     #   before the first section heading, or last if there is none
                     # a section heading moves alone, and its cards stay. --with-cards takes them along
   wahss edit CARD-ID [--title "..."] [--body "..."] [--prepend-body "..."] [--append-body "..."] [--markdown "..." --markdown-key KEY] [--type ...] [--value ...] [--size ...] [--planned ...] [--assigned ...] [--column ...] [--position ...] [--section "Heading"] [--with-cards]
+                    # --assigned takes an id or a name. wahss team lists them
                     # --prepend-body and --append-body add to the text. --body replaces all of it
                     # --body-file, --prepend-body-file, --append-body-file PATH|-: the text from a file or
                     #   stdin, so that the shell does not change it
@@ -222,7 +227,7 @@ function usage(exitCode = 1): never {
                     # --done KEY / --undone KEY: tick an item, or take the tick away. wahss show prints the
                     #   keys. A key stays the same when the item is ticked
                     # --edit KEY "new text" / --delete KEY: change or remove one item
-  wahss archive CARD-ID             # move the card to ARCHIVE.md
+  wahss archive CARD-ID             # move the card to PLAN-ARCHIVE.md
   wahss delete CARD-ID              # remove the card for good, without a copy
   wahss apply FILE.json|- [--check]
                     # many changes in one write: all of them or none
@@ -237,7 +242,7 @@ function usage(exitCode = 1): never {
   wahss list [--column COLUMN] [--json] [--archive] [--due]
                     # --column with a name that is neither a built-in column nor in the file: exit 1 (with --due: a message on stderr, exit 0)
                     # --due: cards whose Planned date is today or earlier, in every column but Done
-                    # --archive: the titles in ARCHIVE.md
+                    # --archive: the titles in PLAN-ARCHIVE.md
                     # section headings are marked with ---
   wahss search "words" [--all-projects] [--archive] [--json]
                     # cards that contain all the words, in the title, the text or a comment. Parts of
@@ -249,12 +254,14 @@ function usage(exitCode = 1): never {
                     # cards that were archived or deleted, newest first: when and by whom
   wahss projects                    # the projects, with the number of cards in each column and how many are due
   wahss header add "Title" --column COLUMN [--position first|last|N]
-                    # a section heading. Rename, move and delete it with edit --title, move and delete
+                    # a section heading. Rename, move and delete it with edit --title, move and delete.
+                    # The cards below it, down to the next heading, end up under it, and the answer says so.
+                    # Without --position it goes last
   wahss init [--name NAME]          # register the current folder as a project; creates PLAN.md if it is missing
                     # The name defaults to the folder name. An existing PLAN.md is never changed.
                     # --project NAME: only create the missing PLAN.md of a project that is already registered
   wahss doc-title "Name – Plan" [--archive]
-                    # change the first line of PLAN.md, the # heading, or of ARCHIVE.md with --archive
+                    # change the first line of PLAN.md, the # heading, or of PLAN-ARCHIVE.md with --archive
   wahss pause [--ttl SECONDS]       # write nothing to the project while it commits; for a commit hook
                     # every registered project whose PLAN.md is in the repository is paused, one line each
                     # --ttl should cover the longest run of the hook (600 if you leave it out, at most 1800)
@@ -264,6 +271,10 @@ function usage(exitCode = 1): never {
                     # find cards and section headings whose id is missing, empty, incomplete or used
                     #   twice, and Swedish field names from older versions. Nothing is saved without --write
                     # it also reports what you have to correct yourself
+  wahss prune-archive [--write] [--json]
+                    # show the months in PLAN-ARCHIVE.md before the present one and the three before it.
+                    #   --write removes them, and only when the file is committed as it is, so that they
+                    #   can be found in git. It does not commit. Other ## sections stay
   wahss column add NAME [--before COLUMN]
                     # adds the heading "## NAME" to PLAN.md. A built-in name (Discovery, Waiting, Later, …)
                     # that the file lacks goes to its standard place; a name of your own goes last, or
@@ -273,6 +284,14 @@ function usage(exitCode = 1): never {
   wahss column delete COLUMN
                     # a column of your own, or Discovery, Waiting or Later – and only when it has no
                     # cards and no text under its heading
+  wahss team [--json]               # who can take a card in this project: id, person or agent, name, and
+                    # the number of cards outside Done. --assigned takes the id or the name
+  wahss team add person|agent "Name" [--id ID]
+                    # adds a line to PLAN.md, where everybody who can read the file sees the name.
+                    # The id is made from the name and never changes. --id chooses another
+  wahss team rename WHO "New name"  # WHO is the id or the name. human, code, chat and design can be named too
+  wahss team delete WHO             # refused while somebody has cards outside Done. For human, code, chat
+                    # and design it only removes the name
   wahss begin CARD-ID [--reason "..."] [--ttl SECONDS]
                     # lock a card for several changes in a row, 30 seconds if you leave out --ttl.
                     # The lock is not renewed. Always run wahss end
@@ -285,11 +304,13 @@ The server is ${BASE_URL}. WAHSS_URL changes it.
 
 Places:
   --position first|last|N   1 is the top, and section headings count. A section moved with --with-cards
-                            never lands inside another section: it goes to the closest place above
+                            never lands inside another section: it goes to the closest place above. A
+                            heading that has cards may not take over others: the move is refused
   --section "Heading"       last under that heading. Not together with --position
 
 Values:
   An option must have a value: --size with nothing after it is an error. --size "" clears the field.
+  An option that the command does not have is an error too, and so is a word too many. Nothing is saved.
   A title, a comment or a step that starts with a hyphen goes after --:
                               wahss add --column backlog -- "--verbose does nothing"
   An option's value that starts with a hyphen goes after =:
@@ -323,10 +344,25 @@ const BOOLEAN_FLAGS = new Set([
 // sawEndOfFlags is for the message about a missing title: it was forgotten, or read as an
 // option. Kept outside opts, so that it can never end up in a request.
 let sawEndOfFlags = false;
+// What unusedInput needs for its advice. Of an option given twice with different values only the last
+// one would be used. --project may be there twice, since a shell alias can set one that is then
+// changed.
+let parsed: Parsed = { repeated: [], afterValueless: {}, afterSwitch: {} };
 
 function parseArgs(argv: string[]): Opts {
   const opts: Opts = { _: [] };
   sawEndOfFlags = false;
+  parsed = { repeated: [], afterValueless: {}, afterSwitch: {} };
+  // The option just before that has no value: one that needs it, or one that takes none.
+  let valueless: string | null = null;
+  let bareSwitch: string | null = null;
+  const values = new Map<string, string | true>();
+  const set = (name: string, value: string | true) => {
+    const flag = canonicalFlag(name);
+    if (flag !== 'project' && values.has(flag) && values.get(flag) !== value) parsed.repeated.push(flag);
+    values.set(flag, value);
+    opts[name] = value;
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--') {
@@ -336,19 +372,25 @@ function parseArgs(argv: string[]): Opts {
     }
     if (a.startsWith('--')) {
       const eq = a.indexOf('=');
+      if (valueless !== null) parsed.afterValueless[canonicalFlag(eq >= 0 ? a.slice(2, eq) : a.slice(2))] = { option: valueless, raw: a };
+      valueless = bareSwitch = null;
       if (eq >= 0) {
-        opts[a.slice(2, eq)] = a.slice(eq + 1);
+        set(a.slice(2, eq), a.slice(eq + 1));
       } else {
         const name = a.slice(2);
         const next = argv[i + 1];
         if (BOOLEAN_FLAGS.has(name) || next === undefined || next.startsWith('--')) {
-          opts[name] = true;
+          set(name, true);
+          if (BOOLEAN_FLAGS.has(name)) bareSwitch = a;
+          else valueless = canonicalFlag(name);
         } else {
-          opts[name] = next;
+          set(name, next);
           i++;
         }
       }
     } else {
+      if (bareSwitch !== null) parsed.afterSwitch[opts._.length] = bareSwitch;
+      bareSwitch = null;
       opts._.push(a);
     }
   }
@@ -455,8 +497,10 @@ function requireSection(opts: Opts) {
   return opts.section;
 }
 
-// The archive is Markdown and not JSON. Without an ARCHIVE.md the answer is an empty string.
-async function apiText(method: string, path: string): Promise<string> {
+// The archive is Markdown and not JSON. Without one the text is empty. `file` is its name; a server
+// that does not say it knows only the old one.
+async function getArchive(project: string): Promise<{ text: string; file: string; }> {
+  const [method, path] = ['GET', `/api/archive/${encodeURIComponent(project)}`];
   let res;
   try {
     res = await fetch(`${BASE_URL}${path}`, { method, headers: { 'X-Wahss-Client': 'cli' }, redirect: 'error' });
@@ -467,11 +511,21 @@ async function apiText(method: string, path: string): Promise<string> {
       1,
     );
   }
-  if (res.status === 404) return '';
-  if (!res.ok) die(refused(res.status, undefined, res.statusText));
+  const file = res.headers.get('x-wahss-archive') ?? 'ARCHIVE.md';
+  if (res.status === 404) return { text: '', file };
+  if (!res.ok) die(refused(res.status, (await res.json().catch(() => null))?.error, res.statusText));
   if (/html/.test(res.headers.get('content-type') ?? '')) die(otherProgram(), 1);
-  return res.text();
+  return { text: await res.text(), file };
 }
+
+// Where a card can be that was removed from the archive (`wahss prune-archive`). git finds only
+// what is in the file, letter for letter. `text` is null when it is not: several words that can be
+// in any order, or a title in lower case with hyphens.
+const inGitAdvice = (text: string | null) => (text === null
+  ? 'An older card can be in git. Search the archive for its id, or for words in quotation marks exactly as they are in the card, and wahss shows the git command that finds it.'
+  : `An older card can be in git. This finds exactly this text, and upper and lower case matter. In the folder of the project: git log --oneline -S '${text.replaceAll("'", `'\\''`)}' -- PLAN-ARCHIVE.md ARCHIVE.md`);
+// An id has a colon or is a UUID, or the beginning of one.
+const isSlug = (raw: string) => raw.includes('-') && raw === wholeTitleSlug(raw) && !/^[0-9a-f]{8}-[0-9a-f-]*$/.test(raw);
 
 // The name of an option has no spaces and does not start with a hyphen. Such a key is a title
 // that was read as an option. The form is checked and not a list of options, which would stop
@@ -481,6 +535,10 @@ function rejectMisparsedPositionals(opts: Opts) {
   for (const k of Object.keys(opts)) {
     if (k === '_') continue;
     if (k === '' || k.startsWith('-') || /\s/.test(k)) {
+      const before = parsed.afterValueless[k];
+      if (before) die(`"--${k}" was read as an option and not as the value of --${before.option}. Write --${before.option}="${before.raw}". Nothing was saved.`);
+      const cmd = opts._[0];
+      if (cmd === 'comment' || cmd === 'checklist') die(`"--${k}" was read as an option. A text that starts with a hyphen goes after --: wahss ${cmd} CARD-ID -- "--${k}". Nothing was saved.`);
       die(
         `"--${k}" is not an option. It looks like a title that starts with a hyphen.\n`
         + `  Put such a title after --:\n`
@@ -503,11 +561,14 @@ function requireTitle(title: string | undefined, command: string): string {
   die(`wahss ${command} needs a title.\n${advice}`);
 }
 
+// NFC: a terminal can send `å` and `ä` as two characters.
+const canonicalFlag = (name: string) => FLAG_ALIASES[name.normalize('NFC').toLowerCase()] || name;
+
 function normaliseFlags(opts: Opts): Opts {
   const out: Opts = { _: opts._ };
   for (const [k, v] of Object.entries(opts)) {
     if (k === '_') continue;
-    const canonical = FLAG_ALIASES[k.toLowerCase()] || k;
+    const canonical = canonicalFlag(k);
     out[canonical] = v;
   }
   return out;
@@ -539,19 +600,19 @@ async function waitForLockRelease(projectName: string, conflictLockId: string): 
 }
 
 // What the server did besides the change. A card that Done had no room for moves to
-// ARCHIVE.md, and without a word about it the card looks lost. On stderr, since scripts read
+// the archive, and without a word about it the card looks lost. On stderr, since scripts read
 // stdout.
 function reportArchived(data: any) {
   // First, since the notices below say what has happened, and here nothing has.
   if (data?.check === true) process.stderr.write('wahss: this was a check, nothing was saved\n');
   const would = data?.check === true && Array.isArray(data?.wouldArchive) ? data.wouldArchive : [];
   for (const c of would) {
-    process.stderr.write(`wahss: a real run would archive "${c.title}" to ARCHIVE.md, because Done is full (id ${c.id})\n`);
+    process.stderr.write(`wahss: a real run would archive "${c.title}", because Done is full (id ${c.id})\n`);
   }
   const archived = Array.isArray(data?.archived) ? data.archived : [];
   for (const c of archived) {
     process.stderr.write(
-      `wahss: archived "${c.title}" to ARCHIVE.md, because Done was full (id ${c.id})\n`,
+      `wahss: archived "${c.title}", because Done was full (id ${c.id})\n`,
     );
   }
   // Every notice is printed, also kinds that `wahss` does not know.
@@ -671,6 +732,8 @@ async function api(method: string, path: string, body?: Record<string, any>, { a
   let lastErr = null;
   // Without this header the server would record the change as made by the user on the board.
   const headers: Record<string, string> = { 'Content-Type': 'application/json', 'X-Wahss-Client': client };
+  const agent = agentFromEnv(process.env);
+  if (agent) headers['X-Wahss-Agent'] = agent;
   if (!runtimeFlags.noLock) {
     const active = readActiveLock();
     if (active?.lockId) headers['X-Wahss-Lock-Id'] = active.lockId;
@@ -847,7 +910,7 @@ async function api(method: string, path: string, body?: Record<string, any>, { a
     }
     die(refused(res.status, data?.error, res.statusText));
   }
-  die(`the file kept changing, and nothing was saved after ${RETRY_LIMIT} attempts: ${lastErr}`);
+  die(`the change was not saved after ${RETRY_LIMIT} attempts: ${lastErr}`);
 }
 
 // The fields that the server says it takes, for each kind of call. null: it does not say, so
@@ -983,6 +1046,7 @@ async function cmdSearch(opts: Opts) {
       return { status: null, body: e.code || e.message };
     }
   };
+  const errorIn = (body: string): string | undefined => { try { return JSON.parse(body).error; } catch { return undefined; } };
   const sources: SearchSource[] = [];
   for (const p of projects) {
     if (p.exists === false) { skipped.push({ project: p.name, reason: 'PLAN.md is missing' }); continue; }
@@ -995,7 +1059,7 @@ async function cmdSearch(opts: Opts) {
       const a = await load(`/api/archive/${encodeURIComponent(p.name)}`);
       if (a.status === 200) archiveMd = a.body;
       // 404: the project has no archive.
-      else if (a.status !== 404) skipped.push({ project: `${p.name} (the archive)`, reason: a.status === null ? a.body : `${a.status}` });
+      else if (a.status !== 404) skipped.push({ project: `${p.name} (the archive)`, reason: a.status === null ? a.body : errorIn(a.body) ?? `${a.status}` });
     }
     sources.push({ project: p.name, columns, archiveMd });
   }
@@ -1003,6 +1067,7 @@ async function cmdSearch(opts: Opts) {
   for (const h of skipped) process.stderr.write(`wahss: ${h.project} could not be read (${h.reason}), so it was not searched\n`);
   if (r.truncated) process.stderr.write(`wahss: ${r.total} matches, showing the first ${SEARCH_MAX_HITS}. Search for something more specific\n`);
   if (r.total === 0 && sources.length > 0) process.stderr.write(`wahss: no cards match "${query}"${archive ? '' : '. Add --archive to search the archive too'}\n`);
+  if (r.total === 0 && archive && sources.length > 0) process.stderr.write(`wahss: ${inGitAdvice(opts._.length === 2 ? query : null)}\n`);
   if (opts.json) {
     process.stdout.write(JSON.stringify({ query, total: r.total, truncated: r.truncated, hits: r.hits, skipped }, null, 2) + '\n');
     return;
@@ -1072,29 +1137,32 @@ function applyWithCards(opts: Opts, body: Record<string, any>) {
 async function resolveCardFallback(project: Project, raw: string, { write }: { write: boolean; }, originalError: string): Promise<string> {
   const board: { columns?: { cards?: { id: string; title: string; }[]; }[]; } | null = await api('GET', `/api/board/${encodeURIComponent(project.name)}`);
   const cards = (board?.columns || []).flatMap(c => c.cards || []);
-  const { id: onlyId, matches: hits } = matchCardRef(cards, raw, { write });
+  const { id: onlyId, matches: hits, near } = matchCardRef(cards, raw, { write });
   if (onlyId !== null) {
     process.stderr.write(`wahss: using card ${onlyId} for '${raw}'\n`);
     return onlyId;
   }
   if (hits.length > 1) {
-    const shown = hits.slice(0, 10).map(id => `  ${id}`).join('\n');
-    die(`'${raw}' fits ${hits.length} cards. Use the whole id:\n${shown}${hits.length > 10 ? '\n  …' : ''}`);
+    die(`'${raw}' fits ${hits.length} cards. Use the whole id:\n${cardLines(hits)}`);
   }
   if (!write) {
     // The same rule for the title as on the board. A card from an older version has no id.
-    const archived = archiveCards(await apiText('GET', `/api/archive/${encodeURIComponent(project.name)}`))
+    const { text, file } = await getArchive(project.name);
+    const archived = archiveCards(text)
       .filter(c => matchCardRef([{ id: c.id ?? '', title: c.title }], raw, { write }).id !== null);
-    const where = `Read ${archived.length === 1 ? 'it' : 'them'} in ${project.path ? join(dirname(project.path), 'ARCHIVE.md') : 'ARCHIVE.md'}, or under Archive on the board.`;
+    const where = `Read ${archived.length === 1 ? 'it' : 'them'} in ${project.path ? join(dirname(project.path), file) : file}, or under Archive on the board.`;
     if (archived.length === 1) die(`'${raw}' is in the archive, with the title "${archived[0].title}". ${where}`);
     if (archived.length > 1) {
       die(`'${raw}' fits ${archived.length} cards in the archive. ${where}\n`
         + archived.slice(0, 10).map(c => `  ${c.title}`).join('\n') + (archived.length > 10 ? '\n  …' : ''));
     }
   }
-  const hint = write ? ' To change a card, use its whole id or its whole title in lower case with hyphens.' : '';
-  die(hint ? `${sentence(originalError)}${hint}` : originalError);
+  if (!write) die(`${sentence(originalError)} ${inGitAdvice(isSlug(raw) ? null : raw)}`);
+  die(`${sentence(originalError)} To change a card, use its whole id or its whole title in lower case with hyphens.${near.length ? ` Do you mean:\n${cardLines(near)}` : ''}`);
 }
+
+const cardLines = (cards: { id: string; title: string; }[]) => cards.slice(0, 10).map(c => `  ${c.id}\t${c.title}`).join('\n') + (cards.length > 10 ? '\n  …' : '');
+
 async function callWithCardId(project: Project, rawId: string, { write }: { write: boolean; }, call: (id: string, allowUnknown: boolean) => Promise<any>): Promise<{ data: any; id: string; }> {
   const first = await call(rawId, true);
   if (!first || !first.__unknownCard) return { data: first, id: rawId };
@@ -1164,7 +1232,8 @@ async function cmdEdit(opts: Opts) {
   }
   const section = requireSection(opts);
   if (section !== undefined) body.section = section;
-  if (Object.keys(body).length === 0) {
+  // --with-cards only says how a heading moves.
+  if (Object.keys(body).every(k => k === 'withCards')) {
     die('nothing to change. Use at least one of --title, --body, --prepend-body, --append-body, --markdown, --type, --value, --size, --assigned, --planned, --column, --position, --section');
   }
   assertServerAccepts('cards.patch', body);
@@ -1182,9 +1251,8 @@ async function cmdEdit(opts: Opts) {
 
 // The server sets the author and the time.
 async function cmdComment(opts: Opts) {
-  const [, cardId, text, ...rest] = opts._;
+  const [, cardId, text] = opts._;
   if (!cardId) die('wahss comment needs a card id: wahss comment CARD-ID "text"');
-  if (rest.length) die('wahss comment takes ONE text – put quotes around it, or use --file.');
   const edit = requireStringFlag(opts, 'edit');
   const remove = requireStringFlag(opts, 'delete');
   const file = readBodyFiles(opts, ['file']).comment;
@@ -1202,9 +1270,8 @@ async function cmdComment(opts: Opts) {
 }
 
 async function cmdChecklist(opts: Opts) {
-  const [, cardId, text, ...rest] = opts._;
+  const [, cardId, text] = opts._;
   if (!cardId) die('wahss checklist needs a card id: wahss checklist CARD-ID "step"');
-  if (rest.length) die('wahss checklist takes ONE text, so put quotes around it.');
   const given = (['done', 'undone', 'edit', 'delete'] as const).filter(flag => requireStringFlag(opts, flag) !== undefined);
   if (given.length > 1) die(`use only one of ${given.map(flag => `--${flag}`).join(' and ')}.`);
   const [flag] = given;
@@ -1236,15 +1303,14 @@ async function cmdDelete(opts: Opts) {
 // Many changes in one write, all or none. The list is sent as it was written: the server owns
 // every name and value in it, also what `position` means.
 //
-// An unknown option stops the command: `wahss apply FILE --dry-run` would otherwise write. What
-// is allowed is listed, since misspellings cannot be. It is checked before the file, as
-// `--dry-run FILE` takes the file name for its value. The other commands still let unknown
-// options through: stopping there would break scripts that work today.
+// An unknown option stops the command, as in every command that writes (lib/command-flags.ts).
+// Apply has a list of its own, since it takes neither --json nor the other options that the others
+// let through. It is checked before the file, as `--dry-run FILE` takes the file name for its value.
 const APPLY_FLAGS = ['check', 'project'];
-// Does it look like somebody wants a check? Then the error points to --check.
+// Does it look like somebody wants to see what would happen first?
 function looksLikeCheck(word: string) {
   const t = word.replace(/^-+/, '').toLowerCase().replace(/[-_]/g, '');
-  return t.startsWith('dry') || ['torr', 'torrkörning', 'torrkorning', 'n', 'check', 'checks', 'kontroll'].includes(t);
+  return t.startsWith('dry') || ['torr', 'torrkörning', 'torrkorning', 'n', 'check', 'checks', 'kontroll', 'preview'].includes(t);
 }
 function assertApplyArgs(opts: Opts) {
   const unknown = Object.keys(opts).find(k => k !== '_' && !APPLY_FLAGS.includes(k));
@@ -1252,7 +1318,8 @@ function assertApplyArgs(opts: Opts) {
   if (unknown === undefined && extra.length === 0) return;
   const what = unknown !== undefined ? `unknown option --${unknown}` : `unexpected argument '${extra[0]}'`;
   const word = unknown !== undefined ? unknown : extra[0];
-  const tip = looksLikeCheck(word) ? ' To check without saving: wahss apply FILE --check.' : '';
+  let tip = looksLikeCheck(word) ? ' To check without saving: wahss apply FILE --check.' : '';
+  if (unknown === undefined && parsed.afterSwitch[2]) tip = ` ${parsed.afterSwitch[2]} takes no value.`;
   die(
     `wahss apply: ${what}. It takes one file (or -), ${APPLY_FLAGS.map(f => `--${f}`).join(', ')} `
     + `and the lock options.${tip} Nothing was saved.`,
@@ -1284,6 +1351,15 @@ async function cmdApply(opts: Opts) {
     die(`${file === '-' ? 'stdin' : file} is not valid JSON: ${e.message}`);
   }
   const ops = Array.isArray(payload) ? payload : payload?.ops;
+  // Only the operations are sent. A `check` that was dropped would write what somebody wanted to
+  // test, and a `project` would write in another one. Any other name is the author's own note.
+  const dropped = Object.keys(Array.isArray(payload) ? [] : payload ?? {}).filter(f => f !== 'ops' && payload[f] && !(f === 'check' && check)
+    && (WRITE_FIELDS.apply.includes(f) || f === 'project' || /^dry[-_]?run$/i.test(f)));
+  if (dropped.length) {
+    die(`wahss apply reads only "ops" from the file, not ${dropped.map(f => `"${f}"`).join(', ')}. Nothing was saved.`
+      + (dropped.some(looksLikeCheck) ? ' To check without saving: wahss apply FILE --check.' : '')
+      + (dropped.includes('project') ? ' Choose the project with --project.' : ''));
+  }
   if (!Array.isArray(ops) || ops.length === 0) {
     die('the file must contain { "ops": [...] } or a JSON list, with at least one operation');
   }
@@ -1326,7 +1402,7 @@ async function cmdArchive(opts: Opts) {
 async function cmdList(opts: Opts) {
   const project = await resolveProject(opts.project);
   if (opts.archive) {
-    const md = await apiText('GET', `/api/archive/${encodeURIComponent(project.name)}`);
+    const { text: md } = await getArchive(project.name);
     if (opts.json) {
       process.stdout.write(JSON.stringify({ raw: md, headings: parseArchiveHeadings(md) }, null, 2) + '\n');
       return;
@@ -1450,8 +1526,7 @@ async function cmdShow(opts: Opts) {
   const text = typeof card.markdown === 'string'
     ? `(Markdown. Add to this text with --prepend-body/--append-body, or replace it with --markdown-file PATH --markdown-key ${card.markdownKey}, not with --body)\n${card.markdown}`
     : (card.description || '(no text)');
-  process.stdout.write(
-    `ID:        ${card.id}\n` +
+  const shown = `ID:        ${card.id}\n` +
     `Title:     ${card.title}\n` +
     `Column:    ${card.column}\n` +
     `Type:      ${formatField(card.type)}\t\tSize: ${formatField(card.size)}\t\tValue: ${formatField(card.priority)}\n` +
@@ -1461,8 +1536,12 @@ async function cmdShow(opts: Opts) {
     `Lock:      ${formatLock(card.lock)}\n` +
     `Warnings:  ${card.warnings && card.warnings.length ? card.warnings.join('; ') : '(none)'}\n` +
     `Text key:  ${formatField(card.markdownKey)}   (for --markdown-key, to replace the whole text)\n` +
-    `\n${text}\n${formatChecklist(card.checklist)}${formatComments(card.comments)}`
-  );
+    `\n${text}\n${formatChecklist(card.checklist)}${formatComments(card.comments)}`;
+  process.stdout.write(shown);
+  // Copied from here and saved, the text would be another one.
+  if (hasControl(shown)) {
+    process.stderr.write('wahss: this card has control characters, shown as \\u and four digits. To change its text and keep them, read it with --json\n');
+  }
 }
 
 // Archived and deleted cards, so that one that is gone from the board can be explained.
@@ -1596,8 +1675,13 @@ async function registerCwd(name: string | undefined) {
   if (notes.sectionHeadings > 0) {
     process.stderr.write(`wahss: ${notes.sectionHeadings} ### heading(s) have no text under them and are shown as section headings, not as cards.\n`);
   }
+  // Counted as wahss repair does. Only the person decides whether the file is changed.
+  const idIssues = data.repair?.idIssues ?? 0;
+  if (idIssues > 0) {
+    process.stderr.write(`wahss: ${idIssues} card(s) and heading(s) have no valid id in PLAN.md, so some changes to them can be refused. Add the ids with: wahss repair --write\n`);
+  }
   if (notes.doneCards > 0) {
-    process.stderr.write(`wahss: Done has ${notes.doneCards} cards and keeps ${notes.doneKeep}. The rest move to ARCHIVE.md the next time a card is created, changed or moved. To keep more, choose another number in the settings on the board first.\n`);
+    process.stderr.write(`wahss: Done has ${notes.doneCards} cards and keeps ${notes.doneKeep}. The rest move to PLAN-ARCHIVE.md the next time a card is created, changed or moved. To keep more, choose another number in the settings on the board first.\n`);
   }
 }
 
@@ -1810,6 +1894,43 @@ async function cmdRepair(opts: Opts) {
     : (written ? `\nNo ids to repair in ${data.path}.${written}\n` : `\nNo ids to repair in ${data.path}. Nothing was saved.\n`));
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+async function cmdPruneArchive(opts: Opts) {
+  if (opts._[1] !== undefined) die(`wahss prune-archive takes no argument. Choose a project with --project "${opts._[1]}"`);
+  const write = requireNoValueFlag(opts, 'write');
+  const project = await resolveProject(opts.project);
+  assertServerAccepts('prune', {});
+  const path = `/api/prune/${encodeURIComponent(project.name)}`;
+  const data = write ? await api('POST', path, {}) : await api('GET', path);
+  if (opts.json) { process.stdout.write(JSON.stringify(data, null, 2) + '\n'); return; }
+
+  const out = (line: string) => process.stdout.write(`${line}\n`);
+  const cards = (list: { cards: number; }[]) => plural(list.reduce((sum, m) => sum + m.cards, 0), 'card');
+  // Newest first.
+  const { removed, kept, other, file } = data;
+  const months = kept.length > 1 ? `${kept.at(-1).month} to ${kept[0].month} stay` : kept.length ? `${kept[0].month} stays` : `no month from ${data.first} on`;
+  out(`${file}: ${months}${kept.length ? `, ${cards(kept)}` : ''}.`);
+  for (const m of removed) out(`${m.month}  ${plural(m.cards, 'card').padStart(10)}  ${Math.ceil(m.bytes / 1000)} kB`);
+  const list = (why: string, one: string, several: string) => {
+    const found = other.filter((o: any) => o.why === why);
+    if (!found.length) return;
+    out(`${found.length === 1 ? `1 section ${one}` : `${found.length} sections ${several}`}: `
+      + found.map((o: any) => `${o.heading === null ? 'the text before the first heading' : JSON.stringify(o.heading)}, line ${o.line} (${plural(o.cards, 'card')})`).join('; '));
+  };
+  list('not-a-month', 'is not a month and stays', 'are not months and stay');
+  list('unclear', 'has a # or ## line in its text, or a block that is never closed, and stays', 'have a # or ## line in their text, or a block that is never closed, and stay');
+  if (!removed.length) { out('There is nothing to remove. Nothing was saved.'); return; }
+  const what = `${plural(removed.length, 'month')}, ${cards(removed)}`;
+  if (!write) {
+    out(`Would remove ${what}. Nothing was saved.${data.refused ? '' : ' To remove them: wahss prune-archive --write'}`);
+    if (data.refused) process.stderr.write(`wahss: --write would be refused: ${sentence(data.refused)}\n`);
+    return;
+  }
+  out(`Removed ${what}. They are in the commit ${data.commit.slice(0, 12)}. To save the change in git:`);
+  out(`git commit -m "Prune the archive before ${data.first}" -- ${file}`);
+}
+
 async function cmdColumn(opts: Opts) {
   const sub = opts._[1];
   const project = await resolveProject(opts.project);
@@ -1848,6 +1969,64 @@ async function cmdColumn(opts: Opts) {
     process.stdout.write(`deleted\t${normalizeColumnId(columnId)}\n`);
   } else {
     die('wahss column: add | rename | delete');
+  }
+}
+
+// Persons first. The built-in ones are always there.
+async function cmdTeam(opts: Opts) {
+  const sub = opts._[1];
+  const project = await resolveProject(opts.project);
+  // Also before reading: an older server has no list.
+  assertServerAccepts('team.create', {});
+  const base = `/api/team/${encodeURIComponent(project.name)}`;
+  type Row = { id: string; kind: string; name: string | null; };
+  type Changed = { member: Row; gained?: { open: number; done: number; }; };
+  const sayGained = ({ member, gained }: Changed) => {
+    if (!gained || gained.open + gained.done === 0) return;
+    process.stderr.write(`wahss: cards that already had the name or the id and now belong to ${member.id} (${member.name}): ${gained.open} outside Done, ${gained.done} in Done\n`);
+  };
+  if (sub === undefined) {
+    const board: { team?: Row[]; columns: { id: string; cards: { assigned?: string | null; }[]; }[]; } = await api('GET', `/api/board/${encodeURIComponent(project.name)}`);
+    const cards = board.columns.filter(c => c.id !== 'done').flatMap(c => c.cards);
+    const team = (board.team ?? []).map(m => ({ id: m.id, kind: m.kind, name: m.name, cards: cards.filter(k => k.assigned === m.id).length }))
+      .sort((a, b) => Number(b.kind === 'person') - Number(a.kind === 'person'));
+    // What the server writes as the author of a comment from here.
+    const client = commentClient(process.stdin.isTTY, process.stdout.isTTY, process.env);
+    const agent = agentFromEnv(process.env);
+    const listed = team.some(m => m.id === agent && m.kind === 'agent');
+    const signsAs = client === 'terminal' ? client : agent && listed ? agent : 'code';
+    // Not when `code` has a name: with one agent that is enough.
+    const hint = agent && signsAs === 'code' && !team.some(m => m.id === agent || (m.id === 'code' && m.name));
+    if (opts.json) { process.stdout.write(JSON.stringify({ project: project.name, team, signsAs }, null, 2) + '\n'); return; }
+    for (const m of team) process.stdout.write(`${m.id}\t${m.kind}\t${m.name ?? '-'}\t${plural(m.cards, 'card')}\n`);
+    process.stderr.write(`wahss: comments from here are signed ${signsAs}${hint ? `. To sign as ${agent}: wahss team add agent NAME --id ${agent}` : ''}\n`);
+  } else if (sub === 'add') {
+    const [kind, name] = opts._.slice(2);
+    if ((kind !== 'person' && kind !== 'agent') || !name) die('wahss team add person|agent "Name" [--id ID], for example: wahss team add agent Codex');
+    const id = requireStringFlag(opts, 'id');
+    if (id === '') die('--id needs a value. Leave it out to make the id from the name.');
+    const body = { kind, name, ...(id === undefined ? {} : { id }) };
+    assertServerAccepts('team.create', body);
+    const changed: Changed = await api('POST', base, body);
+    const { member } = changed;
+    process.stdout.write(`added\t${member.id}\t${member.kind}\t${member.name}\n`);
+    sayGained(changed);
+  } else if (sub === 'rename') {
+    const [who, name] = opts._.slice(2);
+    if (!who || !name) die('wahss team rename WHO "New name", for example: wahss team rename human "Robin"');
+    const body = { name };
+    assertServerAccepts('team.rename', body);
+    const changed: Changed = await api('PATCH', `${base}/${encodeURIComponent(who)}`, body);
+    const { member } = changed;
+    process.stdout.write(`renamed\t${member.id}\t→ ${member.name}\n`);
+    sayGained(changed);
+  } else if (sub === 'delete') {
+    const who = opts._[2];
+    if (!who) die('wahss team delete WHO, for example: wahss team delete codex');
+    const { member }: { member: Row & { builtIn: boolean; }; } = await api('DELETE', `${base}/${encodeURIComponent(who)}`);
+    process.stdout.write(`deleted\t${member.builtIn ? `the name of ${member.id}` : member.id}\n`);
+  } else {
+    die('wahss team: add | rename | delete');
   }
 }
 
@@ -1945,6 +2124,9 @@ async function main() {
   if (opts.check !== undefined && cmd !== 'apply') {
     die(`only wahss apply has --check, not wahss ${cmd}. Nothing was saved.`);
   }
+  const unused = cmd === 'apply' ? null : unusedInput(opts._, opts, parsed, looksLikeCheck);
+  if (unused?.warn) process.stderr.write(`wahss: ${unused.error}\n`);
+  else if (unused) die(`${unused.error} Nothing was saved.`);
   switch (cmd) {
     case 'add':      return cmdAdd(opts);
     case 'related':  return cmdRelated(opts);
@@ -1966,7 +2148,9 @@ async function main() {
     case 'pause':    return cmdPause(opts);
     case 'resume':   return cmdResume(opts);
     case 'repair':   return cmdRepair(opts);
+    case 'prune-archive': return cmdPruneArchive(opts);
     case 'column':   return cmdColumn(opts);
+    case 'team':     return cmdTeam(opts);
     case 'begin':    return cmdBegin(opts);
     case 'end':      return cmdEnd(opts);
     default:         die(`unknown command: ${cmd}\nSee the commands with: wahss --help`);

@@ -7,6 +7,11 @@ import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { parsePlan, newCardRaw, isColumnHeadingLine } from './parser.ts';
 import { setTitleInRaw } from './card-raw.ts';
+import { createHeaderCore } from './create-card.ts';
+import { looseMove, looseOps, looseErrorText } from '../src/lib/looseCards.ts';
+import { headingAbove } from '../src/lib/sectionMoveLayout.ts';
+import { placeAmongAll } from '../src/lib/boardFilter.ts';
+import { patchCardCore, takenNotice } from './patch-core.ts';
 import {
   computeSectionMove, computeSectionMoveDestinations, defaultSectionSlot, sectionSlots, snapToSectionSlot,
 } from './section-move.ts';
@@ -1627,7 +1632,7 @@ eq(DONE_ARCHIVE_LIMIT, 10, 'DONE_ARCHIVE_LIMIT = 10');
     'explicit-last: nothing is archived when Done with the new card is within the limit');
 }
 
-// parseArchiveHeadings: list --archive mirrors ARCHIVE.md
+// parseArchiveHeadings: list --archive mirrors PLAN-ARCHIVE.md
 const archiveMd = `# Wahssboard – Archive
 
 Last updated: 2026-06-28
@@ -1850,6 +1855,66 @@ eq([[404, { error: 'x', code: 'card-unknown' }], [404, { error: 'okänt card-id:
   'unknown card: an answer with a code and one from an older server');
 eq([[404, { error: 'x', code: 'project-unknown' }], [404, {}], [404, null], [400, { code: 'card-unknown' }]].map(([s, d]) => isUnknownCard(s as number, d)), [false, false, false, false],
   'unknown card: CONTROL other answers are not');
+
+// matchCardRef: which card a title points out. A write takes the whole title
+// and no beginning of it: when the card with that title is gone, the same text would hit the next.
+import { matchCardRef, wholeTitleSlug } from '../bin/lib/client-rules.ts';
+import { slugifyTitle as cutSlug } from './parser.ts';
+{
+  const START = 'The export keeps the order of the columns';
+  const cards = [
+    { id: 'in-list', title: `${START} in the list` },
+    { id: 'on-board', title: `${START} on the board` },
+    { id: 'other', title: 'A long title that no other card shares any part of' },
+    { id: 'twin-1', title: 'Twin' }, { id: 'twin-2', title: 'Twin' },
+    { id: 'long-twin-1', title: 'Two cards that have the very same long title in the file' },
+    { id: 'long-twin-2', title: 'Two cards that have the very same long title in the file' },
+    { id: 'exactly-40', title: 'Exactly forty characters in this title.x' },
+    { id: 'over-40', title: 'Exactly forty characters in this title.x and more' },
+  ];
+  const found = (raw: string, write: boolean) => { const r = matchCardRef(cards, raw, { write }); return [r.id, r.matches.length]; };
+  const cut = 'the-export-keeps-the-order-of-the-column';
+  eq([cut.length, cutSlug(cards[0].title), cutSlug(cards[1].title)], [40, cut, cut], 'card by title: CONTROL two titles have the same first 40 characters');
+  for (const [raw, write, want, label] of [
+    ['a-long-title-that-no-other-card-shares-any-part-of', true, ['other', 1], 'write: the whole title, longer than 40 characters'],
+    ['a-long-title-that-no-other-card-shares-a', true, [null, 0], 'write: its first 40 characters, as in an old id'],
+    ['a-long-title-that-no-other-card-shares-an', true, [null, 0], 'write: 41 characters'],
+    ['a-long-title-that-no-other-card-shares', true, [null, 0], 'write: 38 characters'],
+    ['a-long-title-that-no-other-card-shares-any-part-of-it', true, [null, 0], 'write: more than the whole title'],
+    [`${cut}s-in-the-list`, true, ['in-list', 1], 'write: the whole title tells two with the same beginning apart, the first'],
+    [`${cut}s-on-the-board`, true, ['on-board', 1], 'write: and the second'],
+    [cut, true, [null, 0], 'write: the 40 characters that two cards share'],
+    ['twin', true, [null, 2], 'write: two cards with the same title give no card'],
+    ['two-cards-that-have-the-very-same-long-title-in-the-file', true, [null, 2], 'write: two with the same long title give no card'],
+    ['exactly-forty-characters-in-this-title-x', true, ['exactly-40', 1], 'write: a whole title wins over the beginning of another'],
+    ['exactly-forty-characters-in-this-title-x-and-more', true, ['over-40', 1], 'write: CONTROL the longer one is found by its whole title'],
+    ['on-boar', true, [null, 0], 'write: the beginning of an id gives no card'],
+    [`${cut}s-in-the-list`, false, ['in-list', 1], 'read: the whole title'],
+    ['a-long-title-that-no-other-card-shares-an', false, ['other', 1], 'read: any beginning, also over 40 characters'],
+    ['exactly-forty-characters-in-this-title-x', false, ['exactly-40', 1], 'read: a whole title wins over the beginning of another'],
+    ['the-export', false, [null, 2], 'read: a beginning that two cards share gives no card'],
+    ['on-boar', false, ['on-board', 1], 'read: the beginning of an id'],
+  ] as [string, boolean, [string | null, number], string][]) eq(found(raw, write), want, `card by title, ${label}`);
+  // The cards that a refused write lists: they begin so, or have the text as their old id.
+  const near = (raw: string, write = true) => matchCardRef([...cards, { id: '2026-08-01:old-title', title: 'New title' }], raw, { write }).near?.map(k => k.id);
+  for (const [raw, want] of [[cut, ['in-list', 'on-board']], ['on-boar', ['on-board']], ['old-title', ['2026-08-01:old-title']], ['old-titl', []], ['twin', []], ['nothing-like-it', []]] as [string, string[]][]) {
+    eq(near(raw), want, `card by title, write: the cards close to ${raw}`);
+  }
+  eq(near(cut, false), [], 'card by title, read: nothing is only close');
+  // The card with the title disappears or gets another one. The same text never finds the next.
+  const [gone, next] = cards.slice(-2);
+  const text = wholeTitleSlug(gone.title);
+  eq(matchCardRef([gone, next], text, { write: true }).id, gone.id, 'card by title: CONTROL the text finds the first card');
+  for (const [now, label] of [[[next], 'gone'], [[{ ...gone, title: 'Another title' }, next], 'renamed']] as [typeof cards, string][]) {
+    eq(matchCardRef(now, text, { write: true }).id, null, `card by title: the first card is ${label}, and a write with its title finds nothing`);
+  }
+  // The rule is written in two places, so that ids never change. The first 40 characters must
+  // be the same in both.
+  for (const title of ['Åäö é ñ in a title that goes on for more than forty characters', '--- A "quoted" -- title! ---', 'ﬁne ligature and ① a number in a circle, both long enough', '日本語', '', 'x'.repeat(39) + ' y z', `${START} in the list`]) {
+    eq(wholeTitleSlug(title).slice(0, 40), cutSlug(title), `card by title: the whole title begins as the id does (${title})`);
+  }
+  eq(wholeTitleSlug('Räksmörgås och kaffe till alla som kommer på mötet'), 'raksmorgas-och-kaffe-till-alla-som-kommer-pa-motet', 'card by title: the whole title is not cut');
+}
 
 // forceRefusedMessage: the advice depends on the holder. `cli-auto` is a lock for one request,
 // with no session to end.
@@ -2169,6 +2234,8 @@ import { WRITE_FIELDS, LEGACY_SERVER_FIELDS, REMOVED_ENDPOINTS, unknownWriteFiel
     'headers.create': ['column', 'title', 'position', 'mtime'],
     'columns.create': ['columnId', 'name', 'before', 'mtime'],
     'columns.rename': ['name', 'mtime'],
+    'team.create': ['kind', 'name', 'id', 'mtime'],
+    'team.rename': ['name', 'mtime'],
     'pause.create': ['ttlSeconds', 'holder'],
     'doc.title': ['title', 'file', 'mtime'],
     'plan.create': [],
@@ -2179,6 +2246,7 @@ import { WRITE_FIELDS, LEGACY_SERVER_FIELDS, REMOVED_ENDPOINTS, unknownWriteFiel
     'apply': ['ops', 'mtime', 'check'],
     // repair, a dry run without write:true.
     'repair': ['write', 'mtime'],
+    'prune': [],
     'lock.create': ['project', 'cardId', 'locker', 'reason', 'ttlSeconds'],
     'lock.refresh': ['ttlSeconds'],
     'ui-state.put': ['patch'],
@@ -3112,6 +3180,212 @@ import {
     eq(defaultSectionSlot(looseAndHeading, 2), 2,
       'default: the rule "before the first heading" (backlog) is already a slot that takes nothing along, unchanged');
   }
+}
+
+// ── No card changes heading unless it was asked for, or the answer says so ──
+// Random plans through the cores of PATCH, POST /api/headers and the batch. Who a card belongs to
+// is worked out here, not with `cardsTaken`, and the commands in the texts are carried out.
+{
+  type K = { id: string; title: string; isHeader: boolean; };
+  type Cols = { id: string; cards: K[]; }[];
+  const owners = (columns: Cols) => new Map(columns.flatMap(c => {
+    let above: string | null = null;
+    return c.cards.flatMap((k): [string, string | null][] => {
+      if (k.isHeader) { above = k.id; return []; }
+      return [[k.id, above]];
+    });
+  }));
+  let seed = 20261226;
+  const rnd = (n: number) => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) % n; };
+  const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const deps = { columnNotFoundMsg: () => ({ error: 'no column' }), sectionNotFoundMsg: () => 'no section' };
+  const wrong: string[] = [];
+  const seen = { refused: 0, refusedAlone: 0, aloneLoose: 0, aloneUnder: 0, aloneOther: 0, still: 0, moved: 0, took: 0, tookFromHeading: 0, noPlace: 0, created: 0, asked: 0 };
+  const COMMAND = /wahss header add "TITLE" --column (\S+) --position (first|\d+)/;
+  // Carries out the command in a text. `asked` is the number that people write, from 1.
+  const obey = (text: string, why: string) => {
+    const [, column, asked] = COMMAND.exec(why)!;
+    const core: any = createHeaderCore({ parsed: parsePlan(text), projectName: 'P', body: { title: 'TITLE', column, position: asked === 'first' ? 0 : Number(asked) - 1 }, columnNotFoundMsg: deps.columnNotFoundMsg });
+    if (!core.ok) throw new Error(core.error);
+    return { text: core.out, id: core.headerId };
+  };
+  // The command in a notice puts exactly `taken` under the new heading. All others stay.
+  const frees = (text: string, notice: string, taken: string[]) => {
+    const next = obey(text, notice);
+    const expected = new Map([...owners(parsePlan(text).columns as Cols), ...taken.map((id): [string, string] => [id, next.id])]);
+    return JSON.stringify([...owners(parsePlan(next.text).columns as Cols)].sort()) === JSON.stringify([...expected].sort());
+  };
+  const patch = (text: string, id: string, body: Record<string, unknown>): any => {
+    const parsed = parsePlan(text);
+    return patchCardCore({ parsed, cardId: id, foundCard: parsed.columns.flatMap(c => c.cards).find(k => k.id === id)!, body, projectName: 'P', deps });
+  };
+  for (let round = 0; round < 8000; round++) {
+    let n = 0;
+    const text = `# P\n${['backlog', 'doing', 'review'].map(c => `\n## ${c[0].toUpperCase()}${c.slice(1)}\n\n${Array.from({ length: rnd(7) }, () => {
+      const heading = rnd(100) < 35;
+      return `### ${heading ? 'H' : 'c'}${++n}\n${heading ? '' : '- **Type:** task\n'}- **Id:** ${uuid(n)}\n`;
+    }).join('\n')}`).join('')}\n`;
+    const before = parsePlan(text).columns as Cols;
+    const headings = before.flatMap(c => c.cards).filter(k => k.isHeader);
+    const heading = headings[rnd(headings.length)];
+    // Every third one is a heading that moves up in its own column without its cards: a forgotten flag.
+    const forgot = headings.length > 0 && rnd(3) === 0;
+    const home = before.find(c => c.cards.includes(heading));
+    const source = home?.id;
+    const column = forgot ? source! : ['backlog', 'doing', 'review'][rnd(3)];
+    const position = forgot ? rnd(home!.cards.indexOf(heading) + 1) : rnd(4) === 0 ? undefined : rnd(9);
+    const place = position === undefined ? {} : { position };
+    const note = `round ${round}`;
+    const count = (notices: string[], pattern: RegExp) => notices.reduce((sum, s) => sum + Number(pattern.exec(s)?.[1] ?? 0), 0);
+    const NOW_UNDER = /^(\d+) cards? that .* now under "/;
+    // The heading that the cards were under before, by its title.
+    const cameFrom = (notice: string, id: string | null | undefined) => notice.includes(id ? ` under "${headings.find(k => k.id === id)!.title}" ` : ' had no heading ');
+    const LEFT = /^(\d+) cards? (?:was|were) under the heading and did NOT move/;
+
+    if (headings.length === 0 || (!forgot && rnd(4) === 0)) {
+      const made: any = createHeaderCore({ parsed: parsePlan(text), projectName: 'P', body: { title: 'NEW', column, ...place }, columnNotFoundMsg: deps.columnNotFoundMsg });
+      if (!made.ok) { wrong.push(`${note}: ${made.error}`); continue; }
+      const after = parsePlan(made.out).columns;
+      const was = owners(before);
+      const changed = [...owners(after)].filter(([id, o]) => was.get(id) !== o).length;
+      const notices = takenNotice(after, made.taken);
+      if (count(notices, NOW_UNDER) !== changed) wrong.push(`${note}: a new heading took ${changed}, the notice says ${notices}`);
+      if (position === undefined && changed) wrong.push(`${note}: a new heading without a place took cards`);
+      if (changed) {
+        if (!cameFrom(notices[0], was.get([...owners(after)].find(([, o]) => o === made.headerId)![0]))) wrong.push(`${note}: not where they were: ${notices[0]}`);
+        if (!frees(made.out, notices[0], [...owners(after)].filter(([, o]) => o === made.headerId).map(([id]) => id))) wrong.push(`${note}: the command does not move exactly the cards that were taken: ${notices[0]}`);
+      }
+      seen.created++;
+      continue;
+    }
+
+    // The board asks before exactly the moves that the server refuses.
+    for (const dest of computeSectionMoveDestinations(before.map(c => ({ ...c, name: c.id, writable: true })), heading.id)) {
+      const asks = looseMove(before.map(c => ({ ...c, name: c.id, writable: true })), heading.id, dest);
+      const sent = patch(text, heading.id, { column: dest.columnId, position: dest.index, withCards: true });
+      if ((asks === null) !== sent.ok) wrong.push(`${note}: the board asks ${JSON.stringify(asks)}, the server says ${sent.ok || sent.error}`);
+      if (asks) seen.asked++;
+      if (!sent.ok && !sent.error.startsWith(asks?.count === 1 ? 'the card at' : `the ${asks?.count} cards at`)) wrong.push(`${note}: ${asks?.count} on the board, ${sent.error}`);
+    }
+    const withCards = !forgot && rnd(2) === 0;
+    const was = owners(before);
+    const own = [...was].filter(([, o]) => o === heading.id).length;
+    // Where it is already: never refused, and nothing changes.
+    for (const flag of [false, true]) {
+      const same = patch(text, heading.id, { column: source, position: home!.cards.indexOf(heading), withCards: flag });
+      if (!same.ok || same.out !== text || same.taken || same.notices.length) wrong.push(`${note}: a move to the same place: ${same.error ?? same.notices}`);
+      seen.still++;
+    }
+    const r = patch(text, heading.id, { column, ...place, ...(withCards ? { withCards } : {}) });
+    if (!r.ok && !withCards) {
+      // The heading alone. The cards that it would have taken are the ones below its new place.
+      seen.refusedAlone++;
+      const cards = before.find(c => c.id === column)!.cards;
+      const rest = cards.filter(k => k !== heading).slice(position);
+      const next0 = rest.findIndex(k => k.isHeader);
+      const between = (next0 < 0 ? rest : rest.slice(0, next0)).filter(k => was.get(k.id) !== heading.id);
+      const from = was.get(between[0]?.id) ?? null;
+      if (own === 0 || position === undefined || between.length === 0) wrong.push(`${note}: refused for nothing: ${r.error}`);
+      if (column !== source) seen.aloneOther++;
+      const what = `"${heading.title}" has cards of its own, and would take over ${between.length === 1 ? '1 card' : `${between.length} cards`} that ${from === null ? 'had no heading' : `${between.length === 1 ? 'was' : 'were'} under "${headings.find(k => k.id === from)!.title}"`}. Nothing was saved. `;
+      if (r.status !== 400 || !r.error.startsWith(what)) wrong.push(`${note}: ${r.status} ${r.error}, expected ${what}`);
+      // The advice as it stands: the same move with the cards, after a heading for the loose ones.
+      seen[from === null ? 'aloneLoose' : 'aloneUnder']++;
+      // Not the flag, when the section would stay where it is.
+      const stays = from !== null && patch(text, heading.id, { column, position, withCards: true }).out === text;
+      if (r.error.includes('--with-cards') === stays) wrong.push(`${note}: the section ${stays ? 'would stay' : 'would move'}: ${r.error}`);
+      if (stays) continue;
+      if (COMMAND.test(r.error) !== (from === null) || !r.error.includes('--with-cards (withCards)')) { wrong.push(`${note}: the wrong advice: ${r.error}`); continue; }
+      const next = from === null ? obey(text, r.error) : { text, id: null };
+      const again = patch(next.text, heading.id, { column, position, withCards: true });
+      const kept = again.ok ? owners(parsePlan(again.out).columns) : new Map();
+      const at = again.ok ? parsePlan(again.out).columns.find(c => c.id === column)!.cards.findIndex(k => k.id === heading.id) : -1;
+      if (at < 0 || at > position! || [...was].some(([id, o]) => kept.get(id) !== (o === null && cards.some(k => k.id === id) ? next.id : o))) wrong.push(`${note}: the advice does not work: ${again.error}`);
+      continue;
+    }
+    if (!r.ok) {
+      seen.refused++;
+      // Only a section with cards is refused, only at the top, and only where there are loose cards.
+      const loose = before.find(c => c.id === column)!.cards.filter(k => !k.isHeader && was.get(k.id) === null).length;
+      if (own === 0 || loose === 0 || position === undefined || position >= loose) wrong.push(`${note}: refused for nothing: ${r.error}`);
+      if (r.status !== 400 || !r.error.includes(`"${heading.title}"`)) wrong.push(`${note}: ${r.status} ${r.error}`);
+      // The first advice: a heading for them, and the same move again, now to the top.
+      const next = obey(text, r.error);
+      const again = patch(next.text, heading.id, { column, position: 0, withCards });
+      const kept = again.ok ? owners(parsePlan(again.out).columns) : new Map();
+      if ([...was].some(([id, o]) => o === null && before.find(c => c.id === column)!.cards.some(k => k.id === id) ? kept.get(id) !== next.id : kept.get(id) !== o)) wrong.push(`${note}: the first advice does not work`);
+      // The second: below them.
+      const below = Number(/with --position (\d+) \(index \1\)$/.exec(r.error)?.[1]);
+      const under = patch(text, heading.id, { column, position: below - 1, withCards });
+      if (!under.ok || JSON.stringify([...owners(parsePlan(under.out).columns)].sort()) !== JSON.stringify([...was].sort())) wrong.push(`${note}: the second advice does not work`);
+      continue;
+    }
+    seen.moved++;
+    const after = parsePlan(r.out).columns;
+    const now = owners(after);
+    const took = [...now].filter(([id, o]) => o === heading.id && was.get(id) !== o).length;
+    const left = [...was].filter(([id, o]) => o === heading.id && now.get(id) !== o).length;
+    const others = [...now].filter(([id, o]) => was.get(id) !== o).length - took - left;
+    const notices = [...r.notices, ...takenNotice(after, r.taken)];
+    if (withCards && left) wrong.push(`${note}: a section changed its cards`);
+    if (took && own) wrong.push(`${note}: a heading with ${own} cards took ${took}`);
+    if (others) wrong.push(`${note}: ${others} other cards changed heading`);
+    if (count(notices, NOW_UNDER) !== took || count(notices, LEFT) !== left) wrong.push(`${note}: took ${took}, left ${left}, the answer says ${JSON.stringify(notices)}`);
+    if (position === undefined) {
+      if (column !== source) seen.noPlace++;
+      if (took) wrong.push(`${note}: a heading without a place took ${took}`);
+    }
+    if (took) {
+      seen.took++;
+      const notice = notices.find(s => NOW_UNDER.test(s))!;
+      if (!cameFrom(notice, was.get([...now].find(([id, o]) => o === heading.id && was.get(id) !== o)![0]))) wrong.push(`${note}: not where they were: ${notice}`);
+      if (/were? under|was under/.test(notice)) seen.tookFromHeading++;
+      if (!frees(r.out, notice, [...now].filter(([id, o]) => o === heading.id && was.get(id) !== o).map(([id]) => id))) wrong.push(`${note}: the command does not move exactly the cards that were taken: ${notice}`);
+    }
+    // What moved is what the history and the protection in Done are told about.
+    const expected = withCards && own > 0 && (column !== source || position !== undefined) ? own + 1 : 1;
+    if (r.movedIds.length !== expected || r.movedIds[0] !== heading.id) wrong.push(`${note}: movedIds ${r.movedIds.length}, expected ${expected}`);
+  }
+  // Down among the cards of the next section: with its cards the section would stay where it is.
+  const section = (k: number, cards: number) => `### S${k}\n- **Id:** ${uuid(k * 10)}\n\n${Array.from({ length: cards }, (_, i) => `### c${k}${i}\n- **Type:** task\n- **Id:** ${uuid(k * 10 + i + 1)}\n\n`).join('')}`;
+  const down = patch(`# P\n\n## Backlog\n\n${section(1, 1)}${section(2, 3)}`, uuid(10), { position: 3 });
+  eq([down.status, down.error], [400, '"S1" has cards of its own, and would take over 2 cards that were under "S2". Nothing was saved. To put another card under "S1", move that card, not the heading'], 'headings: no advice about --with-cards when it would change nothing');
+  eq(wrong.slice(0, 5), [], 'headings: no card changes heading without a word about it');
+  truthy(Object.values(seen).every(k => k > 50), `headings: CONTROL every kind of move was tried (${JSON.stringify(seen)})`);
+}
+
+// ── The board: a heading for loose cards (src/lib/looseCards.ts) ──
+{
+  const H = (id: string) => ({ id, isHeader: true, title: id });
+  const c = (id: string) => ({ id, isHeader: false, title: id });
+  const col = (id: string, ...cards: ReturnType<typeof c>[]) => ({ id, name: id.toUpperCase(), writable: true, cards });
+  const first = { columnId: 'b', insertBeforeId: '__first__' };
+  const start = [col('a', c('a1'), H('X'), c('x1')), col('b', c('b1'), c('b2'), H('Y'))];
+  const move = looseMove(start, 'X', first)!;
+  eq(move, { headerId: 'X', title: 'X', fromColumnId: 'a', columnId: 'b', columnName: 'B', count: 2 }, 'loose: a section over two loose cards');
+  eq([looseMove(start, 'X', { columnId: 'b', insertBeforeId: 'Y' }), looseMove(start, 'Y', { columnId: 'a', insertBeforeId: '__first__' }), looseMove(start, 'gone', first), looseMove(start, 'X', { columnId: 'gone' })],
+    [null, null, null, null], 'loose: nothing to ask below them, for a heading without cards, or when something is gone');
+  const heading = { op: 'header', title: 'Rest', column: 'b', position: 'first' };
+  const section = { op: 'move', id: 'X', column: 'b', position: 'first', withCards: true };
+  eq(looseOps(start, move, 'Rest'), [heading, section], 'loose: the heading first, then the section above it');
+  // The file as somebody else left it.
+  eq(looseOps([start[0], col('b', c('new'), c('b1'), H('Y'))], move, 'Rest'), [heading, section], 'loose: other loose cards get the heading too');
+  eq(looseOps([start[0], col('b', H('Y'), c('b1'))], move, 'Rest'), [section], 'loose: no heading when there are no loose cards left');
+  eq(looseOps([start[0], col('b')], move, 'Rest'), [section], 'loose: nor in an empty column');
+  eq(looseOps([col('b', H('X'), c('x1'), H('Y'))], { ...move, fromColumnId: 'b' }, 'Rest'), [section], 'loose: the section itself is not counted');
+  eq([looseOps([col('a'), col('b', H('X'), c('x1'))], move, 'Rest'), looseOps([start[0]], move, 'Rest'), looseOps([col('a', c('X')), start[1]], move, 'Rest'), looseOps([start[0], { ...start[1], writable: false }], move, 'Rest')],
+    [null, null, null, null], 'loose: nothing is written when the heading or the column is not where it was');
+  const texts = [looseErrorText({ status: 400, body: { error: 'op 0 (header): x', code: 'title-html', params: { tags: '<b>' } } }, false), looseErrorText({ status: 423, body: { pause: {} } }, false),
+    looseErrorText({ status: 423, body: { error: 'locked', code: 'cards-locked', params: { cards: 'X' } } }, false), looseErrorText({ status: 409, body: { diskMtime: 1 } }, false), looseErrorText({}, false), looseErrorText({ status: 409 }, true), looseErrorText({ status: 500, body: { error: 'disk' } }, false)];
+  eq(new Set(texts).size, texts.length, `loose: every error has a text of its own (${JSON.stringify(texts)})`);
+  truthy(texts.every(s => !/op \d/.test(s)) && texts[0].includes('<b>') && texts[2].includes('X'), 'loose: without the number of the operation, and with what the server found');
+
+  eq([headingAbove(start, 'X'), headingAbove([col('a', H('X'), c('x1'), H('Y'))], 'Y'), headingAbove(start, 'gone')], [null, 'X', null], 'the heading above one that is deleted');
+
+  const all = ['h', 'one', 'two', 'g', 'three'].map(c);
+  const shown = [all[0], all[2], all[4]];
+  eq([0, 1, 2, 3].map(p => placeAmongAll(shown, all, p)), [0, 1, 3, 5], 'a place with a filter is right after the card that is seen above it');
+  eq([0, 1, 5].map(p => placeAmongAll(all, all, p)), [0, 1, 5], 'and the same place without one');
 }
 
 // ── code-freshness.ts: is the running server older than the code on disk? ──

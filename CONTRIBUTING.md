@@ -41,6 +41,10 @@ node bin/wahss projects
 
 The tests need no projects of your own. They start servers on free ports and write to temporary folders. They also read any plans you have registered in `~/.wahss/config.json`, and never write to them.
 
+## Translations
+
+The board is translated in `src/i18n/`. Corrections are welcome, also of a single word. `src/i18n/README.md` says how to correct a text or add a language, and there are word lists for German, French and Spanish. Open an issue before you start on a new one: every later text has to be translated too, so somebody must want to look after it.
+
 ## Changes to how files are read or written
 
 Wahssboard writes to files that people care about, so this part has the strictest rules:

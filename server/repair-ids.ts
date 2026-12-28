@@ -36,6 +36,7 @@ import {
 
 import { translateFieldLine } from './fields.ts';
 import { fenceMask } from './checklist-line.ts';
+import { teamProblems } from './team.ts';
 
 import type { Card, Plan } from './parser.ts';
 import type { Code } from './messages.ts';
@@ -91,7 +92,10 @@ export function countIdIssues(parsed: Plan) {
 function structureReport(text: string, parsed: Plan) {
   const report = [];
   for (const { col, card } of flatCards(parsed)) {
-    const warnings = keptWarnings(card);
+    // A card in Done keeps the id of somebody who is no longer in the list (team-ops.ts). That is
+    // history and nothing to repair.
+    const old = col === 'done' ? card.warnings[card.warningCodes.findIndex(w => w.code === 'warn-assigned')] : undefined;
+    const warnings = keptWarnings(card).filter(w => w !== old);
     if (warnings.length) report.push({ kind: 'card-warnings', id: card.id, title: card.title, column: col, warnings });
   }
   // Column headings where a reader of Markdown sees none: in an HTML comment or a code
@@ -99,7 +103,9 @@ function structureReport(text: string, parsed: Plan) {
   // rarely what its author meant. A comment or code block that is never closed goes on
   // to the end of the file.
   //
-  // Text above the first column is free, so its headings are not reported.
+  // Text above the first column is free, so its headings are not reported. The lines about people
+  // and agents there are read (team.ts), and one that is almost right is.
+  for (const { line, lineNo, warning } of teamProblems(parsed.header)) report.push({ kind: 'team-line', line, lineNo, warnings: [warning] });
   const lines = normalizeLineEndings(text).split('\n');
   const { mask } = commentMask(lines);
   const fenced = fenceMask(lines);

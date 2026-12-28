@@ -7,7 +7,7 @@ import { t, rich } from '../lib/i18n.ts';
 import { plainText, safeHtml } from '../lib/safeHtml.ts';
 import { linksToText } from '../../server/html-sanitize.ts';
 
-// Reads ARCHIVE.md for the view. server/parser.ts cannot be used: it looks for columns, and
+// Reads the archive for the view. server/parser.ts cannot be used: it looks for columns, and
 // in the archive a `##` line is a month. The file may have been written by anybody, see
 // lib/safeHtml.ts.
 type ArchiveCard = { title: string; body: string };

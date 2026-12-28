@@ -140,5 +140,7 @@ server/html-sanitize.js
 server/messages.js
 server/parser.js
 server/section-move.js
+server/team.js
+server/visible-output.js
 skills/board/SKILL.md
 third-party-licenses.txt

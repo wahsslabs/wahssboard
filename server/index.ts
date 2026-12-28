@@ -1,14 +1,17 @@
-// First: loads .env before any other module reads the environment.
+import './visible-output.ts';
+// Before the other modules: loads .env, which they read.
 import { REGISTRY_PATH, REPO_ROOT, STATE_DIR, DIST_DIR, LAST_UI_WRITES_PATH, LAST_SERVER_WRITES_PATH } from './paths.ts';
 import express from 'express';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { loadConfig, findProject, expandPath, registerProject, RegistryError } from './project-registry.ts';
 import { parsePlan, serializePlan, normalizeLineEndings, columnDef, PlanParseError } from './parser.ts';
 import { addColumn, renameColumn, deleteColumn, firstTextLine } from './column-ops.ts';
+import { addMember, deleteMember, renameMember } from './team-ops.ts';
+import type { TeamOpDone, TeamOpFail } from './team-ops.ts';
 import { ALLOWED_HTML_TAGS } from './html-sanitize.ts';
-import { patchCardCore } from './patch-core.ts';
+import { patchCardCore, takenNotice } from './patch-core.ts';
 import { bypassesLock, cardToHeading, commentStamp } from './card-changes.ts';
 import { applyOps, applyCheckResponse } from './apply.ts';
 import { acquireLock, releaseLock, refreshLock, getLock, listLocksForProject, notePendingWriter, moveLocks, startSweeper, isActivelyRefreshed, forceRefusedMessage, ACTIVE_REFRESH_WINDOW_MS, ACTIVE_WINDOW_IS_OVERRIDDEN } from './lock.ts';
@@ -17,13 +20,15 @@ import { appendEvent, purgeCard, translateCardIds, writerFromReq, diffColumnMove
 import { loadUiState, getUiState, applyUiPatch, renameColumnInUiState, removeColumnFromUiState } from './ui-state.ts';
 import { createCardCore, createHeaderCore } from './create-card.ts';
 import { repairPlanText, countIdIssues } from './repair-ids.ts';
-import { stringTypeError, WRITE_FIELDS, unknownWriteFields, assertMtimeMode, PAUSE_HOLDER_RE } from './write-fields.ts';
+import { stringTypeError, WRITE_FIELDS, misplacedWriteFields, unknownWriteFields, assertMtimeMode, PAUSE_HOLDER_RE } from './write-fields.ts';
 import { codeFreshness } from './code-freshness.ts';
 import { requestRestart, restartCommand, serverStatus } from './restart.ts';
 import { createPlanFile } from './bootstrap-plan.ts';
-import { ProjectFileError, assertProjectFileWritable, projectFileExists, readProjectFile, statProjectFile, writeProjectFile } from './project-file.ts';
+import type { ReadVersion } from './project-file.ts';
+import { ProjectFileError, assertProjectFileWritable, projectFileExists, readProjectFile, readProjectVersion, replaceProjectFile, statProjectFile } from './project-file.ts';
 import { findCard, refuseSharedId, refuseSharedMove, withoutShared } from './card-lookup.ts';
-import { appendCardToArchive } from './archive-file.ts';
+import { appendCardToArchive, archivePath, writeArchive } from './archive-file.ts';
+import { committed, pruneArchive, wouldLoseItsName } from './archive-prune.ts';
 import { isJsonContentType } from './csrf.ts';
 import { isAllowedHost } from './host-guard.ts';
 import { createWriteQueue } from './write-queue.ts';
@@ -37,7 +42,7 @@ import type { Lock } from './lock.ts';
 import type { ReqLike } from './card-history.ts';
 import type { QueueEntry } from './write-queue.ts';
 import type { CreateDeps } from './create-card.ts';
-import type { ApplyDeps, ApplyFail } from './apply.ts';
+import type { ApplyDeps, ApplyFail, ApplyWritten } from './apply.ts';
 import { errorBody, message } from './messages.ts';
 
 // The helpers below take `ReqLike` (only the headers) where that is enough: an entry in the
@@ -167,7 +172,7 @@ function persistLastUiMtime() {
 // "was it the board?", this one "did it go through the server at all?". A hook can use it to
 // find changes that were made directly in the file.
 //
-// Only for PLAN.md: ARCHIVE.md is written so seldom that a change from git would look like a
+// Only for PLAN.md: the archive is written so seldom that a change from git would look like a
 // write past the server for a long time.
 const lastServerMtime: Map<string, number> = new Map();
 
@@ -335,11 +340,22 @@ function columnNotFoundMsg(projName: string, requestedCol: string, parsed: Plan)
 // Refuses fields that the endpoint does not know. Express ignores them, and a new CLI against
 // an old server would then get "it worked" for something that was not done (write-fields.ts).
 //
-// Only for the CLI, which always runs the newest code. The board is exempt on purpose: a tab
-// can have an older bundle, and a field that was removed would break it.
+// All unknown fields only for the CLI, which always runs the newest code. The board is exempt on
+// purpose: a tab can have an older bundle, and a field that was removed would break it. A field
+// that belongs to another endpoint is refused for everybody (misplacedWriteFields).
 //
 // Returns true when the answer has been sent, and the caller must return.
 function rejectUnknownFields(req: Request, res: Response, endpoint: string) {
+  const misplaced = misplacedWriteFields(endpoint, req.body);
+  if (misplaced.length) {
+    const text = ['body', 'markdown', 'appendBody', 'prependBody'].some(f => misplaced.includes(f)) && WRITE_FIELDS[endpoint].includes('description');
+    res.status(400).json({
+      error: `${endpoint} does not use ${misplaced.join(', ')}. Nothing was saved.${text ? ' Send the text as description.' : ''} It takes: ${WRITE_FIELDS[endpoint].join(', ') || 'no fields'}`,
+      unknownFields: misplaced,
+      endpoint,
+    });
+    return true;
+  }
   if (!isCliClient(req)) return false;
   const unknown = unknownWriteFields(endpoint, req.body);
   if (unknown.length === 0) return false;
@@ -411,7 +427,7 @@ async function withAutoLock(req: Request, res: Response, projectName: string, ca
 const router = express.Router();
 
 // ──────────────────────────────────────────────────────────────────────
-// Pauses. The commit hook of a project pauses the writes to its PLAN.md and ARCHIVE.md while it
+// Pauses. The commit hook of a project pauses the writes to its PLAN.md and archive while it
 // runs, so that nothing is written in the middle of a commit.
 //
 // In memory and with a TTL, like the locks: a hook that is interrupted never releases its
@@ -501,17 +517,24 @@ function logQueue(event: string, fields: Record<string, unknown>) {
 }
 
 // Executes a queued change with the same dependencies as the route. The made-up request only
-// has the client's header, so that the writer is right. A lock id, force or mtime is refused
-// when the change is queued (`enqueueApply`).
-function executeQueued(entry: QueueEntry) {
+// has the headers that say who the client is, so that the writer is right. A lock id, force or
+// mtime is refused when the change is queued (`enqueueApply`).
+function executeQueued(entry: QueueEntry, attempt = 1): ApplyFail | ApplyWritten {
   const proj = findProject(entry.project);
   if (!proj) return { ok: false, status: 404, ...message('project-unknown') };
   const path = expandPath(proj.path);
-  const req = { method: 'POST', headers: entry.client === undefined ? {} : { 'x-wahss-client': entry.client } };
+  const headers = {
+    ...(entry.client === undefined ? {} : { 'x-wahss-client': entry.client }),
+    ...(entry.agent === undefined ? {} : { 'x-wahss-agent': entry.agent }),
+  };
+  const req = { method: 'POST', headers };
   try {
     if (!projectFileExists(path)) return { ok: false, status: 404, ...message('plan-missing') };
     return applyOps({ path, projectName: proj.name, ops: entry.ops, req, deps: applyDeps, now: new Date(entry.enqueuedAt) });
   } catch (e) {
+    // Somebody saved the file meanwhile, and nothing was saved here. Nobody waits for the answer
+    // who could send the change again.
+    if (e instanceof ProjectFileError && e.coded.code === 'file-changed' && attempt < 3) return executeQueued(entry, attempt + 1);
     // The file is checked before anything is written, so we know that nothing was saved.
     if (e instanceof ProjectFileError) return { ok: false, status: e.status, ...e.coded };
     throw e;
@@ -621,7 +644,7 @@ function enqueueApply(req: Request, res: Response, proj: Project, p: Pause) {
   }
   // (4) Queue it. A full queue or a failed save gives 423, as without a queue.
   const q = writeQueue.enqueue({
-    project: proj.name, client: req.headers['x-wahss-client'], ops: body.ops, pauseExpiresAt: p.expiresAt,
+    project: proj.name, client: req.headers['x-wahss-client'], agent: req.headers['x-wahss-agent'], ops: body.ops, pauseExpiresAt: p.expiresAt,
   });
   if (!q.ok) {
     return res.status(423).json(pauseBody(proj, p, q.full
@@ -718,9 +741,17 @@ router.delete('/api/pause/:project', (req, res) => {
 // ──────────────────────────────────────────────────────────────────────
 // Locks on single cards (lock.ts), taken by the board and by `wahss begin`.
 
+// A time that is not a number would be dropped, and the lock would last 30 seconds without a word.
+function rejectTtl(ttl: unknown, res: Response) {
+  if (ttl === undefined || (typeof ttl === 'number' && ttl > 0)) return false;
+  res.status(400).json({ error: `ttlSeconds must be a number above 0 (got ${JSON.stringify(ttl)})` });
+  return true;
+}
+
 router.post('/api/lock', (req, res) => {
   if (rejectUnknownFields(req, res, 'lock.create')) return;
   const body = req.body || {};
+  if (rejectTtl(body.ttlSeconds, res)) return;
   const project = String(body.project || '');
   const cardId = String(body.cardId || '');
   if (!project || !cardId) {
@@ -743,7 +774,7 @@ router.post('/api/lock', (req, res) => {
     cardId,
     locker: body.locker ? String(body.locker) : 'cli',
     reason: body.reason ? String(body.reason) : '',
-    ttlSeconds: typeof body.ttlSeconds === 'number' ? body.ttlSeconds : undefined,
+    ttlSeconds: body.ttlSeconds,
   });
   if (!result.ok) {
     return res.status(423).json({
@@ -765,8 +796,8 @@ router.put('/api/lock/:lockId/refresh', (req, res) => {
   if (rejectUnknownFields(req, res, 'lock.refresh')) return;
   const lockId = req.params.lockId;
   const body = req.body || {};
-  const ttlSeconds = typeof body.ttlSeconds === 'number' ? body.ttlSeconds : undefined;
-  const result = refreshLock({ lockId, ttlSeconds });
+  if (rejectTtl(body.ttlSeconds, res)) return;
+  const result = refreshLock({ lockId, ttlSeconds: body.ttlSeconds });
   if (!result.ok) {
     return res.status(404).json({ error: 'no-such-lock' });
   }
@@ -807,6 +838,9 @@ router.get('/api/projects', (_req, res) => {
       exists: ok,
       counts,
       due,
+      // The people and agents that stand in the file. The built-in ones without a name are the same
+      // everywhere. null as for `due`.
+      team: parsed ? parsed.team.filter(m => m.name !== null).map(({ id, kind, name }) => ({ id, kind, name })) : null,
       path,
       // The mtime of the latest write through the server, or `null` if it has never written the
       // file, which means "unknown" and not "changed by somebody else".
@@ -836,25 +870,30 @@ router.post('/api/projects', (req, res) => {
   // server would be stuck.
   if (r.created) finishWrite(r.path, r.project, req);
   console.log(`Project added: ${r.project} (${r.path}${r.created ? ', PLAN.md created' : ''})`);
-  res.status(201).json({ project: r.project, path: r.path, created: r.created, ...(r.created ? {} : { notes: unshownNotes(r.path) }) });
+  res.status(201).json({ project: r.project, path: r.path, created: r.created, ...(r.created ? {} : planNotes(r.path)) });
 });
 
 // What in an existing PLAN.md the board does not show as cards: text directly under a column
 // heading, and a `###` without text, which is a section heading. `wahss init` says how many, so
-// that nobody thinks that something disappeared. A hint and never an error, since the project
-// has been added.
-function unshownNotes(planPath: string): { columnsWithText: number; sectionHeadings: number; doneCards?: number; doneKeep?: number; } | undefined {
+// that nobody thinks that something disappeared. `repair` is the same count as in GET
+// /api/board: some changes to those cards are refused until they have an id. Hints and never an
+// error, since the project has been added.
+function planNotes(planPath: string): { notes?: { columnsWithText: number; sectionHeadings: number; doneCards?: number; doneKeep?: number; }; repair?: { idIssues: number; }; } {
   try {
-    const { columns } = parsePlan(readProjectFile(planPath));
+    const parsed = parsePlan(readProjectFile(planPath));
+    const { columns } = parsed;
     const doneCards = columns.find(c => c.id === 'done')?.cards.filter(c => !c.isHeader).length ?? 0;
     return {
-      columnsWithText: columns.filter(c => firstTextLine(c.preamble) !== null).length,
-      sectionHeadings: columns.flatMap(c => c.cards).filter(c => c.isHeader).length,
-      // The next change moves the rest to the archive (autoArchiveOverflow).
-      ...(doneCards > doneKeep() ? { doneCards, doneKeep: doneKeep() } : {}),
+      notes: {
+        columnsWithText: columns.filter(c => firstTextLine(c.preamble) !== null).length,
+        sectionHeadings: columns.flatMap(c => c.cards).filter(c => c.isHeader).length,
+        // The next change moves the rest to the archive (autoArchiveOverflow).
+        ...(doneCards > doneKeep() ? { doneCards, doneKeep: doneKeep() } : {}),
+      },
+      repair: { idIssues: countIdIssues(parsed) },
     };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -918,9 +957,9 @@ router.get('/api/board/:project', (req, res) => {
     repair: { idIssues: countIdIssues(parsed) },
     // How many changes are queued, and which failed.
     queue: writeQueue.summary(proj.name),
-    // Names for the agents, from `agents` in the project list, passed on as they are: the
-    // client reads them and has the defaults (src/lib/agents.ts).
-    agents: loadConfig().agents ?? null,
+    // Who can take a card in this project (team.ts). The board has the usual names of the
+    // built-in ones (src/lib/team.ts).
+    team: parsed.team,
     columns
   });
 });
@@ -952,14 +991,16 @@ router.put('/api/board/:project', (req, res) => {
 
   // Compares mtime with the disk. Not mtimeGate, which exempts the CLI: this writes the WHOLE
   // layout, and nobody is exempt.
-  const stat = statProjectFile(path);
+  const was = planVersion(res, path);
+  if (!was) return;
+  const { stat } = was;
   const mtimeError = mtimeTypeError(mtime);
   if (mtimeError) return res.status(400).json({ error: mtimeError });
   if (mtime && Math.abs(stat.mtimeMs - mtime) > 1) {
     return res.status(409).json({ ...message('file-changed'), diskMtime: stat.mtimeMs });
   }
 
-  const original = readProjectFile(path);
+  const original = was.text;
   const parsed = parsePlan(original);
 
   // Every card exactly once and no unknown columns (board-rules.ts). AFTER the comparison of
@@ -974,7 +1015,7 @@ router.put('/api/board/:project', (req, res) => {
   const out = serializePlan(parsed, layout);
   const becameHeading = cardToHeading(parsed.columns, layout, parsePlan(out));
   if (becameHeading) return res.status(becameHeading.status).json(errorBody(becameHeading));
-  writeProjectFile(path, out);
+  replaceProjectFile(path, out, was);
 
   // Which cards changed column. The request has the whole layout and not a move. Before the
   // archiving, so that a move is logged also when the card is archived at once.
@@ -1070,6 +1111,14 @@ function togglableColumnsList() {
   return [...TOGGLABLE_COLUMNS].map(columnDef);
 }
 
+// The plan as it is now, for whoever will write it: the version goes along to `replaceProjectFile`.
+// null when it is missing, and then the answer has been sent.
+function planVersion(res: Response, path: string): ReadVersion | null {
+  const was = readProjectVersion(path);
+  if (!was) res.status(404).json({ ...message('plan-missing'), path });
+  return was;
+}
+
 // What the endpoints for columns, headings and titles do first: project, path, 404, mtime, and
 // the parsed plan. On an error the answer is sent HERE and null is returned.
 //
@@ -1084,20 +1133,21 @@ function withPlan(req: Request<{ project: string; }>, res: Response, opts: { mti
   const path = expandPath(proj.path);
   if (!projectFileExists(path)) { res.status(404).json({ ...message('plan-missing'), path }); return null; }
 
-  const stat = statProjectFile(path);
+  const was = planVersion(res, path);
+  if (!was) return null;
   const mode = opts.mtimeMode || 'cli-exempt';
   assertMtimeMode(mode);
   if (mode === 'cli-exempt') {
     const body = req.body || {};
-    if (!mtimeGate(req, res, stat, body)) return null;
+    if (!mtimeGate(req, res, was.stat, body)) return null;
   }
 
   // `original` is the SERIALIZED text and not that of the file: the callers work on its lines
   // beside `parsed`, so the two must match also for a file with CRLF, and field lines with
   // Swedish names are written in English as in every other write.
-  const parsed = parsePlan(readProjectFile(path));
+  const parsed = parsePlan(was.text);
   const original = serializePlan(parsed, []);
-  return { proj, path, original, parsed, stat };
+  return { proj, path, original, parsed, was };
 }
 
 // After a write: notes the mtime, reads the file again and returns both.
@@ -1147,10 +1197,11 @@ router.patch('/api/cards/:project/:cardId', async (req, res) => {
   const body = req.body || {};
   if (typeof body.column === 'string') body.column = normalizeColumnId(body.column);
 
-  const stat = statProjectFile(path);
-  if (!mtimeGate(req, res, stat, body)) return;
+  const was = planVersion(res, path);
+  if (!was) return;
+  if (!mtimeGate(req, res, was.stat, body)) return;
 
-  const original = readProjectFile(path);
+  const original = was.text;
   const parsed = parsePlan(original);
 
   const { cardId, foundCard } = findCard(parsed, req.params.cardId);
@@ -1159,31 +1210,31 @@ router.patch('/api/cards/:project/:cardId', async (req, res) => {
   if (shared) return res.status(409).json(shared);
 
   // Except for a new comment, a new item or a ticked one, and nothing else (bypassesLock in
-  // card-changes.ts). From here to the write everything is synchronous, so nothing can be
-  // written in between.
-  if (bypassesLock(body)) return doPatch(proj, foundCard);
+  // card-changes.ts). From here to the write everything is synchronous, so no other request can
+  // write in between.
+  if (bypassesLock(body)) return doPatch(proj, foundCard, was);
   {
     const lock = checkCardLocked(req, proj.name, cardId);
     if (lock) return respondLocked(req, res, proj.name, cardId, lock);
   }
 
-  return withAutoLock(req, res, proj.name, cardId, () => doPatch(proj, foundCard));
+  return withAutoLock(req, res, proj.name, cardId, () => doPatch(proj, foundCard, was));
 
   // Passed in, since a hoisted function does not know that they have been checked.
-  function doPatch(proj: Project, foundCard: Card) {
+  function doPatch(proj: Project, foundCard: Card, was: ReadVersion) {
   const core = patchCardCore({
     parsed, cardId, foundCard, body, projectName: proj.name,
     deps: { columnNotFoundMsg, sectionNotFoundMsg },
-    stamp: commentStamp(writerFromReq(req), new Date()),
+    stamp: commentStamp(req, parsed.team, new Date()),
   });
   if (!core.ok) return res.status(core.status).json(errorBody(core));
-  const { out, protectedId, updatedColIdx, updatedCardIdx, fromColId, isMove, changedFields, notices } = core;
+  const { out, protectedId, movedIds, updatedColIdx, updatedCardIdx, fromColId, isMove, changedFields, notices } = core;
 
-  writeProjectFile(path, out);
-  // protectedId is the card that was just changed: it is never archived by its own change.
-  const { archived, notices: archiveNotices } = autoArchiveOverflow(path, proj.name, protectedId, writerFromReq(req));
-  notices.push(...archiveNotices);
+  replaceProjectFile(path, out, was);
+  // What was just changed or moved is never archived by its own change.
+  const { archived, notices: archiveNotices } = autoArchiveOverflow(path, proj.name, new Set(movedIds), writerFromReq(req));
   const { newStat, reparsed } = finishWrite(path, proj.name, req);
+  notices.push(...takenNotice(reparsed.columns, core.taken), ...archiveNotices);
   let updatedCard = null;
   // By id first. When a card ABOVE this one has been archived, its place is another.
   if (protectedId) {
@@ -1198,9 +1249,12 @@ router.patch('/api/cards/:project/:cardId', async (req, res) => {
     const eventCardId = updatedCard ? updatedCard.id : cardId;
     const eventTitle = updatedCard ? updatedCard.title : foundCard.title;
     const writer = writerFromReq(req);
-    if (isMove) {
+    // The cards that came along with a heading are moved too.
+    const moved = new Set(isMove ? movedIds : []);
+    for (const c of reparsed.columns.flatMap(col => col.cards)) {
+      if (!moved.has(c.id)) continue;
       appendEvent({
-        project: proj.name, cardId: eventCardId, title: eventTitle,
+        project: proj.name, cardId: c.id, title: c.title,
         action: 'move', writer, from: fromColId, to: body.column,
       });
     }
@@ -1237,13 +1291,13 @@ router.post('/api/cards/:project', (req, res) => {
   const body = req.body || {};
   if (typeof body.column === 'string') body.column = normalizeColumnId(body.column);
 
-  const stat = statProjectFile(path);
-  if (!mtimeGate(req, res, stat, body)) return;
+  const was = planVersion(res, path);
+  if (!was) return;
+  if (!mtimeGate(req, res, was.stat, body)) return;
 
-  const original = readProjectFile(path);
-  const parsed = parsePlan(original);
+  const parsed = parsePlan(was.text);
   const result = createCardCore({
-    path, projectName: proj.name, parsed, body, req, deps: cardCoreDeps,
+    path, projectName: proj.name, parsed, body, req, deps: cardCoreDeps, was,
   });
   if (!result.ok) return res.status(result.status).json(errorBody(result));
   res.json({
@@ -1327,8 +1381,6 @@ router.post('/api/apply/:project', (req, res) => {
     return res.json(applyCheckResponse({ project: proj.name, ops: body.ops, result: tested }));
   }
 
-  // Read in the same tick as applyOps reads the file, so it is the same text.
-  const textBefore = readProjectFile(path);
   const result = applyOps({
     path, projectName: proj.name, ops: body.ops, req, deps: applyDeps,
   });
@@ -1341,7 +1393,7 @@ router.post('/api/apply/:project', (req, res) => {
     results: result.results,
     archived: result.archived,
     columns: columnsToJson(result.reparsed.columns),
-    ...emptiedField(textBefore, result.reparsed.columns),
+    ...emptiedField(result.before, result.reparsed.columns),
     ...(result.notices && result.notices.length ? { notices: result.notices } : {}),
   });
 });
@@ -1355,7 +1407,7 @@ router.post('/api/apply/:project', (req, res) => {
 // Writing needs the `mtime` from the preview, ALSO from the CLI: what is written must be what
 // was shown. The lock of every card that would change is checked (`lockIds`), and one locked
 // card stops all of it. Reading, checking and writing are synchronous, so no other request can
-// come in between.
+// come in between, and another program that saves the file gives 409.
 function repairRoute(req: Request<{ project: string; }>, res: Response) {
   const isPost = req.method === 'POST';
   if (isPost && rejectUnknownFields(req, res, 'repair')) return;
@@ -1369,7 +1421,9 @@ function repairRoute(req: Request<{ project: string; }>, res: Response) {
     return res.status(400).json({ error: `write must be true or false (got ${typeof body.write})` });
   }
   const write = body.write === true;
-  const stat = statProjectFile(path);
+  const was = planVersion(res, path);
+  if (!was) return;
+  const { stat } = was;
   if (write) {
     const problem = mtimeTypeError(body.mtime);
     if (problem) return res.status(400).json({ error: problem });
@@ -1381,7 +1435,7 @@ function repairRoute(req: Request<{ project: string; }>, res: Response) {
     }
   }
 
-  const r = repairPlanText(readProjectFile(path));
+  const r = repairPlanText(was.text);
   if (r.parseError) return res.status(422).json(message('repair-unreadable', { reason: r.parseError }));
   const report = { ok: r.ok, changes: r.changes, fieldLines: r.fieldLines, structure: r.structure, crlf: r.crlf, errors: r.errors };
   if (!write) return res.json({ project: proj.name, path, write: false, mtime: stat.mtimeMs, ...report });
@@ -1403,7 +1457,7 @@ function repairRoute(req: Request<{ project: string; }>, res: Response) {
     return res.json({ project: proj.name, path, write: true, mtime: stat.mtimeMs, ...report, history: { translated: 0 } });
   }
 
-  writeProjectFile(path, r.out);
+  replaceProjectFile(path, r.out, was);
   const mapping = new Map(r.changes.map(ch => ([ch.oldId, ch.newId] as [string, string])));
   // The owner's own lock follows the card to its new id.
   moveLocks({ project: proj.name, mapping });
@@ -1423,12 +1477,12 @@ router.post('/api/columns/:project', (req, res) => {
   if (rejectUnknownFields(req, res, 'columns.create')) return;
   const ctx = withPlan(req, res);
   if (!ctx) return;
-  const { proj, path, original, parsed } = ctx;
+  const { proj, path, original, parsed, was } = ctx;
 
   const r = addColumn(parsed, original, req.body || {});
   if (!r.ok) return res.status(r.status).json(errorBody(r));
 
-  writeProjectFile(path, r.out);
+  replaceProjectFile(path, r.out, was);
   const { newStat, reparsed } = finishWrite(path, proj.name, req);
   res.json({
     project: proj.name,
@@ -1446,12 +1500,12 @@ router.patch('/api/columns/:project/:columnId', (req, res) => {
   if (rejectUnknownFields(req, res, 'columns.rename')) return;
   const ctx = withPlan(req, res);
   if (!ctx) return;
-  const { proj, path, original, parsed } = ctx;
+  const { proj, path, original, parsed, was } = ctx;
 
   const r = renameColumn(parsed, original, req.params.columnId, (req.body || {}).name);
   if (!r.ok) return res.status(r.status).json(errorBody(r));
 
-  writeProjectFile(path, r.out);
+  replaceProjectFile(path, r.out, was);
   renameColumnInUiState(proj.name, r.previousId, r.column.id);
   const { newStat, reparsed } = finishWrite(path, proj.name, req);
   res.json({
@@ -1469,12 +1523,12 @@ router.delete('/api/columns/:project/:columnId', (req, res) => {
   // No check of mtime, since the board does not send one.
   const ctx = withPlan(req, res, { mtimeMode: 'none' });
   if (!ctx) return;
-  const { proj, path, original, parsed } = ctx;
+  const { proj, path, original, parsed, was } = ctx;
 
   const r = deleteColumn(parsed, original, req.params.columnId);
   if (!r.ok) return res.status(r.status).json(errorBody(r));
 
-  writeProjectFile(path, r.out);
+  replaceProjectFile(path, r.out, was);
   removeColumnFromUiState(proj.name, r.columnId);
   const { newStat, reparsed } = finishWrite(path, proj.name, req);
   res.json({
@@ -1484,6 +1538,40 @@ router.delete('/api/columns/:project/:columnId', (req, res) => {
     writer: 'me',
     columns: columnsToJson(reparsed.columns)
   });
+});
+
+// Adds, renames and deletes a person or an agent. The work and its checks are in team-ops.ts. The
+// id in the path can also be the name.
+function sendTeam(req: Request<{ project: string; }>, res: Response, ctx: NonNullable<ReturnType<typeof withPlan>>, r: TeamOpFail | TeamOpDone) {
+  if (!r.ok) return res.status(r.status).json({ ...errorBody(r), ...(r.cards ? { cards: r.cards } : {}) });
+  replaceProjectFile(ctx.path, r.out, ctx.was);
+  const { newStat, reparsed } = finishWrite(ctx.path, ctx.proj.name, req);
+  // The columns too, since a name on a card can now be read.
+  res.json({
+    project: ctx.proj.name,
+    path: ctx.path,
+    mtime: newStat.mtimeMs,
+    writer: 'me',
+    member: r.member,
+    gained: r.gained,
+    team: reparsed.team,
+    columns: columnsToJson(reparsed.columns)
+  });
+}
+router.post('/api/team/:project', (req, res) => {
+  if (rejectUnknownFields(req, res, 'team.create')) return;
+  const ctx = withPlan(req, res);
+  if (ctx) sendTeam(req, res, ctx, addMember(ctx.original, req.body || {}));
+});
+router.patch('/api/team/:project/:id', (req, res) => {
+  if (rejectUnknownFields(req, res, 'team.rename')) return;
+  const ctx = withPlan(req, res);
+  if (ctx) sendTeam(req, res, ctx, renameMember(ctx.original, req.params.id, (req.body || {}).name));
+});
+router.delete('/api/team/:project/:id', (req, res) => {
+  // No mtime, as for a column: whether somebody has cards is checked in the file as it is now.
+  const ctx = withPlan(req, res, { mtimeMode: 'none' });
+  if (ctx) sendTeam(req, res, ctx, deleteMember(ctx.original, req.params.id));
 });
 
 // Creates a missing PLAN.md for a project in the list (bootstrap-plan.ts). An existing file
@@ -1500,7 +1588,7 @@ router.post('/api/plan/:project', (req, res) => {
   res.status(201).json({ project: proj.name, path, created: true });
 });
 
-// The title of PLAN.md or ARCHIVE.md, for a project that has changed its name. Only the first
+// The title of PLAN.md or the archive, for a project that has changed its name. Only the first
 // line is replaced. If it is not a title nothing is written: a line is never added.
 router.post('/api/doc-title/:project', (req, res) => {
   if (rejectUnknownFields(req, res, 'doc.title')) return;
@@ -1515,19 +1603,20 @@ router.post('/api/doc-title/:project', (req, res) => {
   if (/[\r\n]/.test(title)) return res.status(400).json({ error: 'the title must be one line' });
   if (title.startsWith('#')) return res.status(400).json({ error: "write the title without '#'. The server adds it" });
 
-  // mtime is compared with the file that is CHANGED, which can be ARCHIVE.md, so withPlan does
+  // mtime is compared with the file that is CHANGED, which can be the archive, so withPlan does
   // not do it.
   const ctx = withPlan(req, res, { mtimeMode: 'none' });
   if (!ctx) return;
   const { proj, path: planPath, original: planText } = ctx;
-  const path = file === 'plan' ? planPath : resolve(dirname(planPath), 'ARCHIVE.md');
-  if (file === 'archive' && !projectFileExists(path)) return res.status(404).json({ error: 'ARCHIVE.md is missing', path });
-  if (!mtimeGate(req, res, statProjectFile(path), body)) return;
-  const text = file === 'plan' ? planText : normalizeLineEndings(readProjectFile(path));
+  const path = file === 'plan' ? planPath : archivePath(planPath);
+  const archive = file === 'archive' ? readProjectVersion(path) : null;
+  if (file === 'archive' && !archive) return res.status(404).json({ error: 'the project has no archive', path });
+  if (!mtimeGate(req, res, (archive ?? ctx.was).stat, body)) return;
+  const text = archive ? normalizeLineEndings(archive.text) : planText;
   const lineEnd = text.indexOf('\n');
   const firstLine = lineEnd === -1 ? text : text.slice(0, lineEnd);
   if (!/^# \S/.test(firstLine)) {
-    return res.status(400).json({ error: `the first line of ${file === 'plan' ? 'PLAN.md' : 'ARCHIVE.md'} is not a title (# …). Nothing was saved` });
+    return res.status(400).json({ error: `the first line of ${basename(path)} is not a title (# …). Nothing was saved` });
   }
   const heading = `# ${title}`;
   const out = heading + (lineEnd === -1 ? '' : text.slice(lineEnd));
@@ -1536,11 +1625,14 @@ router.post('/api/doc-title/:project', (req, res) => {
   }
   if (file === 'plan') {
     // A new title must never change how the rest of the file is read.
-    const before = JSON.stringify(ctx.parsed.columns.map(c => [c.id, c.cards.map(k => k.id)]));
-    const after = JSON.stringify(parsePlan(out).columns.map(c => [c.id, c.cards.map(k => k.id)]));
-    if (before !== after) return res.status(500).json({ error: 'the new title changed how the columns are read. Nothing was saved' });
+    const [before, after] = [text, out].map(t => {
+      const { columns, team } = parsePlan(t);
+      return JSON.stringify([columns.map(c => [c.id, c.cards.map(k => k.id)]), team]);
+    });
+    if (before !== after) return res.status(400).json({ error: 'the new title would change how the rest of the file is read. Nothing was saved' });
   }
-  writeProjectFile(path, out);
+  if (archive) writeArchive(path, out, archive);
+  else replaceProjectFile(path, out, ctx.was);
   if (file === 'plan') {
     const { newStat } = finishWrite(path, proj.name, req);
     return res.json({ project: proj.name, path, file, title: heading, changed: true, mtime: newStat.mtimeMs });
@@ -1554,14 +1646,15 @@ router.post('/api/headers/:project', (req, res) => {
   if (rejectUnknownFields(req, res, 'headers.create')) return;
   const ctx = withPlan(req, res);
   if (!ctx) return;
-  const { proj, path, parsed } = ctx;
+  const { proj, path, parsed, was } = ctx;
 
   const core = createHeaderCore({ parsed, projectName: proj.name, body: req.body || {}, columnNotFoundMsg });
   if (!core.ok) return res.status(core.status).json(errorBody(core));
   const { headerId, column: targetColumnId } = core;
-  writeProjectFile(path, core.out);
+  replaceProjectFile(path, core.out, was);
 
   const { newStat, reparsed } = finishWrite(path, proj.name, req);
+  const notices = takenNotice(reparsed.columns, core.taken);
   res.json({
     project: proj.name,
     path,
@@ -1569,11 +1662,12 @@ router.post('/api/headers/:project', (req, res) => {
     writer: 'me',
     // Two headings can have the same title, so the caller gets the id.
     created: { id: headerId, column: targetColumnId },
-    columns: columnsToJson(reparsed.columns)
+    columns: columnsToJson(reparsed.columns),
+    ...(notices.length ? { notices } : {}),
   });
 });
 
-// Moves a card from PLAN.md to ARCHIVE.md.
+// Moves a card from PLAN.md to the archive.
 router.post('/api/cards/:project/:cardId/archive', async (req, res) => {
   if (rejectUnknownFields(req, res, 'cards.archive')) return;
   const proj = findProject(req.params.project);
@@ -1583,10 +1677,11 @@ router.post('/api/cards/:project/:cardId/archive', async (req, res) => {
 
   const body = req.body || {};
 
-  const stat = statProjectFile(path);
-  if (!mtimeGate(req, res, stat, body)) return;
+  const was = planVersion(res, path);
+  if (!was) return;
+  if (!mtimeGate(req, res, was.stat, body)) return;
 
-  const original = readProjectFile(path);
+  const original = was.text;
   const parsed = parsePlan(original);
 
   const { cardId, foundCard } = findCard(parsed, req.params.cardId);
@@ -1608,12 +1703,13 @@ router.post('/api/cards/:project/:cardId/archive', async (req, res) => {
     }));
     const newPlan = serializePlan(parsed, noChangeStateMinusCard);
 
-    // ARCHIVE.md first: a crash in between gives a duplicate and not a loss.
+    // The archive first: a crash in between gives a duplicate and not a loss.
     assertProjectFileWritable(path);
-    const archivePath = resolve(dirname(path), 'ARCHIVE.md');
-    appendCardToArchive(archivePath, proj.name, foundCard.raw, sourceColumn);
+    appendCardToArchive(path, proj.name, foundCard.raw, sourceColumn);
 
-    writeProjectFile(path, newPlan);
+    // Another program may have saved the plan while the archive was written. Then 409, and the
+    // card is in both.
+    replaceProjectFile(path, newPlan, was);
 
     // Log it, and then remove the other lines of the card (card-history.ts).
     appendEvent({
@@ -1646,16 +1742,17 @@ router.delete('/api/cards/:project/:cardId', async (req, res) => {
   let parsed: Plan | undefined;
   let cardId: string | undefined;
   let foundCard: Card | null | undefined;
-  // The text of the last try, for emptiedField.
-  let textBefore = '';
+  // The file of the last try.
+  let was: ReadVersion | null = null;
   for (let attempt = 0; attempt < 3; attempt++) {
-    textBefore = readProjectFile(path);
-    parsed = parsePlan(textBefore);
+    was = planVersion(res, path);
+    if (!was) return;
+    parsed = parsePlan(was.text);
     ({ cardId, foundCard } = findCard(parsed, req.params.cardId));
     if (foundCard) break;
     if (attempt < 2) await sleep(40 * (attempt + 1));
   }
-  if (!foundCard || !parsed || cardId === undefined) return res.status(404).json(message('card-unknown', { id: req.params.cardId }));
+  if (!foundCard || !parsed || !was || cardId === undefined) return res.status(404).json(message('card-unknown', { id: req.params.cardId }));
   const shared = refuseSharedId(parsed, foundCard);
   if (shared) return res.status(409).json(shared);
   {
@@ -1669,7 +1766,7 @@ router.delete('/api/cards/:project/:cardId', async (req, res) => {
       cards: c.cards.filter(card => card.id !== cardId).map(card => ({ id: card.id }))
     }));
     const newPlan = serializePlan(parsed, noChangeStateMinusCard);
-    writeProjectFile(path, newPlan);
+    replaceProjectFile(path, newPlan, was);
 
     appendEvent({
       project: proj.name, cardId, title: foundCard.title,
@@ -1684,7 +1781,7 @@ router.delete('/api/cards/:project/:cardId', async (req, res) => {
       mtime: newStat.mtimeMs,
       writer: 'me',
       columns: columnsToJson(reparsed.columns),
-      ...emptiedField(textBefore, reparsed.columns),
+      ...emptiedField(was.text, reparsed.columns),
     });
   });
 });
@@ -1703,7 +1800,9 @@ const isDiskFull = (e: any) => ['ENOSPC', 'EDQUOT'].includes(e?.code);
 // be last. The cards that were archived go into the answer, so that nobody thinks that they are
 // lost.
 function autoArchiveOverflow(planPath: string, projectName: string, protectedCardId: string | Set<string> | null = null, writer: string = 'me') {
-  const raw = readProjectFile(planPath);
+  const was = readProjectVersion(planPath);
+  if (!was) return { plan: '', archived: [], notices: [] };
+  const raw = was.text;
   const parsed = parsePlan(raw);
   const done = parsed.columns.find(c => c.id === 'done');
   if (!done) return { plan: raw, archived: [], notices: [] };
@@ -1712,38 +1811,35 @@ function autoArchiveOverflow(planPath: string, projectName: string, protectedCar
   if (doneCards.length <= limit) return { plan: raw, archived: [], notices: [] };
 
   // The oldest are last, since new cards go first in Done (defaultInsertPos in board-rules.ts).
-  const archivePath = resolve(dirname(planPath), 'ARCHIVE.md');
   let workingParsed = parsed;
   const overflow = withoutShared(parsed, cardsToArchiveProtected(doneCards, protectedCardId, limit));
   let toArchiveIds = overflow.cards.map(c => c.id);
 
   const archived: { id: string; title: string; }[] = [];
   const notices = overflow.notices;
+  // The change that led here is already saved. If the cards cannot be moved they stay in Done, and
+  // the answer says why.
+  //
+  // The same for a full disk, and any other error from the system. Node's own codes are errors in
+  // this program.
+  const notMoved = (e: any) => {
+    const isOurs = e instanceof ProjectFileError;
+    if (!isOurs && (typeof e.code !== 'string' || e.code.startsWith('ERR_'))) throw e;
+    if (!isOurs) console.error(`the archive of ${planPath}:`, e);
+    const why = isOurs ? e.message : isDiskFull(e) ? 'there is no room left on the disk' : 'the log of the server says why';
+    notices.push(`the change was saved, but Done has more than ${limit} cards and they could not be moved to the archive. ${why}`);
+  };
   // Each card is put first in the archive, so the oldest goes in first.
   for (const cardId of toArchiveIds.toReversed()) {
     const card = workingParsed.columns
       .flatMap(c => c.cards)
       .find(c => c.id === cardId);
     if (card) {
-      try { appendCardToArchive(archivePath, projectName, card.raw); } catch (e) {
-        // The change that led here is already saved. If the archive cannot be written the cards
-        // stay in Done, and the answer says why.
-        // The same for a full disk, and any other error from the system. Node's own codes are
-        // errors in this program.
-        const isOurs = e instanceof ProjectFileError;
-        if (!isOurs && (typeof e.code !== 'string' || e.code.startsWith('ERR_'))) throw e;
-        if (!isOurs) console.error(`${archivePath}:`, e);
-        const why = isOurs ? e.message : isDiskFull(e) ? 'there is no room left on the disk' : 'the log of the server says why';
-        notices.push(`the change was saved, but Done has more than ${limit} cards and they could not be moved to the archive. ${why}`);
+      try { appendCardToArchive(planPath, projectName, card.raw); } catch (e) {
+        notMoved(e);
         break;
       }
       archived.unshift({ id: card.id, title: card.title });
-      // `auto: true` tells it from a card that somebody archived.
-      appendEvent({
-        project: projectName, cardId, title: card.title,
-        action: 'archive', writer, auto: true,
-      });
-      purgeCard(projectName, cardId);
     }
   }
 
@@ -1753,20 +1849,59 @@ function autoArchiveOverflow(planPath: string, projectName: string, protectedCar
     cards: c.cards.filter(card => !archived.some(a => a.id === card.id)).map(card => ({ id: card.id }))
   }));
   const newPlan = serializePlan(workingParsed, newState);
-  writeProjectFile(planPath, newPlan);
+  // Another program may have saved the plan while the archive was written. The cards are then in both.
+  try { replaceProjectFile(planPath, newPlan, was); } catch (e) {
+    notMoved(e);
+    return { plan: raw, archived: [], notices };
+  }
+  for (const card of archived.toReversed()) {
+    // `auto: true` tells it from a card that somebody archived.
+    appendEvent({
+      project: projectName, cardId: card.id, title: card.title,
+      action: 'archive', writer, auto: true,
+    });
+    purgeCard(projectName, card.id);
+  }
   return { plan: newPlan, archived, notices };
 }
 
 router.get('/api/archive/:project', (req, res) => {
   const proj = findProject(req.params.project);
   if (!proj) return res.status(404).json({ ...message('project-unknown') });
-  const planPath = expandPath(proj.path);
-  const archivePath = resolve(dirname(planPath), 'ARCHIVE.md');
-  if (!projectFileExists(archivePath)) return res.status(404).json({ error: 'there is no ARCHIVE.md' });
+  const path = archivePath(expandPath(proj.path));
+  if (!projectFileExists(path)) return res.status(404).json({ error: 'the project has no archive' });
+  // The answer is the file itself, so its name goes in a header.
+  res.set('X-Wahss-Archive', basename(path));
   // LF as in PLAN.md: the clients read line by line, and with a CR last on the line the board
   // did not see the cards.
-  res.type('text/markdown').send(normalizeLineEndings(readProjectFile(archivePath)));
+  res.type('text/markdown').send(normalizeLineEndings(readProjectFile(path)));
 });
+
+// What `wahss prune-archive` removes from the archive (archive-prune.ts). GET only shows it. POST
+// decides again from the file as it is then.
+function pruneRoute(req: Request<{ project: string; }>, res: Response) {
+  const write = req.method === 'POST';
+  if (write && rejectUnknownFields(req, res, 'prune')) return;
+  const proj = findProject(req.params.project);
+  if (!proj) return res.status(404).json({ ...message('project-unknown') });
+  const path = archivePath(expandPath(proj.path));
+  const was = readProjectVersion(path);
+  if (!was) return res.status(404).json({ error: 'the project has no archive' });
+
+  const { text, ...report } = pruneArchive(was.text, new Date());
+  const answer = { project: proj.name, path, file: basename(path), write, ...report };
+  if (report.removed.length === 0) return res.json({ ...answer, commit: null, refused: null });
+  const lost = wouldLoseItsName(path, text);
+  const inGit = lost ? { error: lost } : committed(path, was.bytes);
+  if ('error' in inGit) {
+    if (write) return res.status(409).json({ error: inGit.error });
+    return res.json({ ...answer, commit: null, refused: inGit.error });
+  }
+  if (write) writeArchive(path, text, was);
+  res.json({ ...answer, commit: inGit.commit, refused: null });
+}
+router.get('/api/prune/:project', pruneRoute);
+router.post('/api/prune/:project', pruneRoute);
 
 // The built board. Its assets have relative paths, so it also works behind a proxy that adds a path.
 if (existsSync(DIST_DIR)) {
@@ -1798,11 +1933,11 @@ if (existsSync(DIST_DIR)) {
 }
 
 app.use('/', router);
-// A PLAN.md or ARCHIVE.md that may not or cannot be read or written (project-file.ts), from any
+// A PLAN.md or an archive that may not or cannot be read or written (project-file.ts), from any
 // route.
 app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
   if (!(err instanceof ProjectFileError) || res.headersSent) return next(err);
-  res.status(err.status).json(errorBody(err.coded));
+  res.status(err.status).json({ ...errorBody(err.coded), ...(err.diskMtime !== undefined && { diskMtime: err.diskMtime }) });
 });
 // A project list that cannot be read (project-registry.ts), from any route.
 app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {

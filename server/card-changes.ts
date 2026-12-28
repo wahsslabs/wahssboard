@@ -9,9 +9,13 @@ import { bodyRows, encodeStructuralStart } from './parser.ts';
 import { addCommentInRaw, addItemInRaw, deleteCommentInRaw, deleteItemInRaw, editCommentInRaw, setItemInRaw, setMarkdownInRaw } from './card-raw.ts';
 import { editedMark } from './card-comments.ts';
 import { localMinuteString } from './board-rules.ts';
+import { writerFromReq } from './card-history.ts';
+import { signingAgent } from './team.ts';
 import { message } from './messages.ts';
 import { stringTypeError } from './write-fields.ts';
 import type { CoreFail } from './create-card.ts';
+import type { ReqLike } from './card-history.ts';
+import type { Member } from './team.ts';
 import type { Coded, Message } from './messages.ts';
 import type { Card, Column, ColumnOrder, Plan } from './parser.ts';
 
@@ -215,9 +219,12 @@ export function writeItem(raw: string, change: ItemChange): CoreFail | { ok: tru
 /** Who writes the comment and when. Set by the server, never by the client. */
 export interface CommentStamp { author: string; at: string; }
 
-/** `writer` is from `writerFromReq`. The board itself ('me') is the person. */
-export function commentStamp(writer: string, when: Date): CommentStamp {
-  return { author: writer === 'me' ? 'human' : writer, at: localMinuteString(when) };
+/** The board itself is the person. An agent that says who it is (`X-Wahss-Agent`) signs with its own
+    id, when the project has an agent with that id. A person at the board or in a terminal never does. */
+export function commentStamp(req: ReqLike | null | undefined, team: Member[], when: Date): CommentStamp {
+  const writer = writerFromReq(req);
+  const author = writer === 'me' ? 'human' : writer === 'terminal' ? writer : signingAgent(team, req?.headers['x-wahss-agent']) ?? writer;
+  return { author, at: localMinuteString(when) };
 }
 
 export type CommentChange =

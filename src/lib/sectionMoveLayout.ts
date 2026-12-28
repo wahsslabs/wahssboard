@@ -37,8 +37,7 @@ export function buildSectionMoveLayout(columns: MoveColumn[] | null | undefined,
     let slots = destinations.filter(d => d.columnId === col.id);
     // A column without other headings has no sections to choose between: the section goes
     // last, under the loose cards. If it is already last, only the top is left. That place
-    // takes loose cards under the heading and is never chosen with a single press
-    // (`menuStep`).
+    // concerns the loose cards and is never chosen with a single press (`menuStep`).
     const hasHeaders = cardsWithoutSection(col.cards, srcHeaderId).some(c => c.isHeader);
     if (!hasHeaders) {
       const last = slots.find(s => s.labelKind === 'last');
@@ -51,10 +50,10 @@ export function buildSectionMoveLayout(columns: MoveColumn[] | null | undefined,
 
 // What step 1 does with a group:
 //   'disabled' there is nowhere to move
-//   'direct'   one place, which takes no loose cards: one press moves
+//   'direct'   one place, with no loose cards below it: one press moves
 //   'choose'   step 2 shows the places
-// A place that takes loose cards (`adopts > 0`) always goes through step 2, where the row
-// says so.
+// The place above loose cards (`adopts > 0`) always goes through step 2, where the row says what
+// happens to them.
 export function menuStep(group: { slots: Array<SectionSlot | CardSlot> }): 'disabled' | 'direct' | 'choose' {
   if (group.slots.length === 0) return 'disabled';
   // A place for a card has no `adopts`.
@@ -62,14 +61,22 @@ export function menuStep(group: { slots: Array<SectionSlot | CardSlot> }): 'disa
   return 'choose';
 }
 
-// The top says so when it takes loose cards under the moved heading.
-export function sectionSlotLabel(slot: { labelKind: string; adopts?: number; insertBeforeTitle?: string | null }): string {
+// The top says what happens to the loose cards there. A heading without cards takes them, and a
+// section with cards asks for a heading for them first (lib/looseCards.ts).
+export function sectionSlotLabel(slot: { labelKind: string; adopts?: number; insertBeforeTitle?: string | null }, hasCards = false): string {
   switch (slot.labelKind) {
-    case 'first': return slot.adopts! > 0 ? tn('move.topTaking', slot.adopts!) : t('move.top');
+    case 'first': return slot.adopts! > 0 ? tn(hasCards ? 'move.topNaming' : 'move.topTaking', slot.adopts!) : t('move.top');
     case 'beforeFirst': return t('move.before', { title: slot.insertBeforeTitle || '' });
     case 'after': return t('move.after', { title: slot.insertBeforeTitle || '' });
     default: return t('move.bottom');
   }
+}
+
+// The heading that the cards under a heading end up under when it is deleted, or null: then they
+// are at the top without one.
+export function headingAbove(columns: MoveColumn[], headerId: string): string | null {
+  const cards = columns.find(c => c.cards.some(k => k.id === headerId))?.cards ?? [];
+  return cards.slice(0, cards.findIndex(k => k.id === headerId)).findLast(k => k.isHeader)?.title ?? null;
 }
 
 // ── Moving a card ── The same menu and groups as for a section, with other places:

@@ -108,7 +108,7 @@ try {
   const ac = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const ap = await ac.newPage();
   await ap.goto(`${rig.url}/`);
-  await ap.locator('[title="Visa ARCHIVE.md"]').click();
+  await ap.locator('[title="Visa arkivet"]').click();
   await ap.getByText('Archived post', { exact: true }).click();
   const modal = ap.locator('[data-fidelity="archive-dialog"]');
   await modal.waitFor();

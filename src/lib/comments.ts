@@ -1,8 +1,7 @@
 // The rules for comments, without React (CardComments.tsx draws them).
 import { t } from './i18n.ts';
 import { editableText } from './safeHtml.ts';
-import { agentName } from './agents.ts';
-import { ASSIGNED } from './assigned.ts';
+import { agentName, nameOf, type Team } from './team.ts';
 
 export type Comment = { key: string; at: string; author: string; text: string; edited?: { at: string; author: string } | null; pending?: boolean };
 
@@ -17,14 +16,14 @@ export function shortTime(at: string): string {
   return m ? `${m[1]} ${m[2]}` : (at || '');
 }
 
-// `human` is the reader ("You"), agents have their configured name, and an unknown id is
-// shown as it is, without an icon.
-export function authorOf(names: Record<string, string>, id: string): { icon: string | null; name: string } {
-  if (id === 'human') return { icon: 'user', name: t('comments.you') };
-  if (id === 'terminal') return { icon: 'terminal', name: agentName(names, id) };
-  const known = ASSIGNED.find(a => a.agent === id);
-  if (known || (names && names[id])) return { icon: known ? known.icon : null, name: agentName(names, id) };
-  return { icon: null, name: id };
+// `human` without a name is the reader ("You"), as long as the project has one person. An unknown
+// id is shown as it is, without an icon.
+export function authorOf(team: Team, id: string): { icon: string | null; name: string } {
+  const member = team.get(id);
+  if (member?.id === 'human' && !member.name && [...team.values()].filter(m => m.kind === 'person').length === 1) return { icon: member.icon, name: t('comments.you') };
+  if (member) return { icon: member.icon, name: nameOf(member) };
+  if (id === 'terminal') return { icon: 'terminal', name: agentName(team, id) };
+  return { icon: null, name: id === 'cowork' ? agentName(team, id) : id };
 }
 
 // The text as it is edited: line breaks as lines, and without other formatting also decoded

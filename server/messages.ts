@@ -8,6 +8,9 @@
 // A code never changes its name: an open tab can run an older bundle. The text may
 // change freely, and server/i18n-test.ts keeps en.json equal to this file. An error
 // that only the CLI, the MCP server or an API call can get has no code.
+//
+// The errors for people and agents (`team-…`) have a text of their own in `error`, with the options
+// of `wahss team`. Here is the text for the board, where the id is a field and not an option.
 
 import { VALID_SIZES } from './fields.ts';
 
@@ -22,6 +25,7 @@ const TEXTS = {
   'file-unreadable': '{path} cannot be read ({reason}). Give yourself permission to read it, and try again',
   'file-not-utf8': '{path} is not UTF-8 text, so Wahssboard does not read or write it. Save it as UTF-8, and try again',
   'file-read-only': '{path} cannot be changed ({reason}). The file or its folder is read-only. Make it writable, and try again',
+  'two-archives': 'there are two archives in {folder}: ARCHIVE.md, the name in earlier versions, and PLAN-ARCHIVE.md. Wahssboard cannot tell which one to use, so it uses neither. Make sure that every card in ARCHIVE.md is in PLAN-ARCHIVE.md too, and then remove ARCHIVE.md',
   'plan-heading-unreadable': 'PLAN.md line {line} (column {column}): the card heading cannot be read: {heading}. Expected "### Title" or "#### Title". The usual reason is an invisible line break in the heading, U+2028, U+2029 or a lone CR. Remove it',
   'plan-column-twice': 'PLAN.md line {first} and line {second}: two headings for the column {name} ({firstHeading} and {secondHeading}). A column can only have one heading. Move the cards under one of them and remove the other',
   'plan-column-same-id': 'PLAN.md line {first} and line {second}: two column headings give the same column id "{id}" ({firstHeading} and {secondHeading}). A column can only have one heading. Rename one of them, or move the cards under one heading and remove the other',
@@ -58,7 +62,7 @@ const TEXTS = {
   'markdown-not-readable': 'the text opens or closes an HTML comment so that other lines of the card would be hidden or shown. Nothing was saved. Close the comment in the text',
   'card-to-heading': 'without text and fields this card would become a section heading. Nothing was saved. Give it a text or a field first, or delete the card',
   'field-twice': '{field} is on {count} lines in this card. The last one is read but the first one would be changed. Nothing was saved. Remove the extra line in PLAN.md, or clear the field',
-  'id-would-change': 'the card {id} has no Id line in PLAN.md, and this change would give it the id {next}. Nothing was saved. Repair the IDs with wahss repair --write and try again',
+  'id-would-change': '"{title}" has no id of its own in PLAN.md, so this change cannot be saved yet. Nothing was saved. Repair the ids with Preview repair on the board, or with wahss repair --write, and try again',
   'heading-not-archivable': 'a section heading cannot be archived',
   'comment-unknown': 'there is no comment with that key on the card. It has been edited or deleted. Nothing was saved. Read the card again',
   'comment-unknown-mark': 'the comment has a mark that this version of Wahssboard does not know, and editing it would lose the mark. Nothing was saved. Update Wahssboard, or delete the comment',
@@ -77,6 +81,25 @@ const TEXTS = {
   'layout-card-missing': 'the card "{title}" ({id}) is not in the layout, and would have been deleted. Nothing was saved. Read the board again and try again',
   'layout-card-twice': 'the card "{title}" ({id}) is in the layout {count} times. Nothing was saved. Read the board again and try again',
   'layout-column-unknown': 'there is no column "{column}" in the file. Columns: {columns}. Nothing was saved',
+  // People and agents
+  'team-name-empty': 'write a name',
+  'team-name-long': 'a name can have at most {max} characters. Nothing was saved',
+  'team-name-signs': "a name starts with a letter or a digit, and can then also have spaces and . , ' & ( ) + / _ -. Nothing was saved",
+  'team-reserved': '"{word}" has a meaning of its own and cannot be used. Nothing was saved',
+  'team-id-needed': 'no id can be made from this name. Nothing was saved. Write one yourself, for example kim',
+  'team-id-signs': 'an id has the letters a to z in lower case, digits, dots, hyphens and underscores. It starts with a letter and has at most 32 characters. Nothing was saved',
+  'team-id-taken': '{who} already has the id "{id}". Nothing was saved. Write another id',
+  'team-taken': '"{word}" already means {who}. Nothing was saved. Choose something else',
+  'team-id-on-cards': 'cards that already have "{id}" as their assignee, in Done or elsewhere: {count}. Nothing was saved. To give them to the new one, write {id} as the id. For somebody else, write another id, and change the name too if this comes back',
+  'team-cards-would-move': 'the name would change who has these cards: {cards}. Nothing was saved',
+  'team-unknown': '{who} is no longer in the list. Nothing was saved',
+  'team-id-lines': 'the id "{id}" is on several lines in PLAN.md: {lines}. Nothing was saved. Remove all but one of them first',
+  'team-name-same': '{who} already has that name',
+  'team-no-name': '{who} has no name to remove',
+  'team-has-cards': '{who} has cards outside Done ({count}): {cards}. Nothing was saved. Give them to somebody else first',
+  'team-name-on-cards': 'these cards have the name {who} written by hand and would lose their assignee: {cards}. Nothing was saved. Give them to somebody else and back again, or run wahss edit CARD-ID --assigned {id}',
+  'team-text-below': 'the text below the line in PLAN.md belongs to it (line {line}). Nothing was saved. Move or delete that text first',
+  'team-header-open': 'the text before the first column in PLAN.md has an HTML comment or a code block that is never closed, so the name would not be read. Nothing was saved. Close it first',
   // Settings, restart and repair
   'done-keep-invalid': 'doneKeep must be one of {choices} (got {value})',
   'restart-not-service': 'the server does not run as a service that the board can restart. Restart it where you started it',

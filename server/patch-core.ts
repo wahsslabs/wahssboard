@@ -11,13 +11,14 @@ import { cardToHeading, commentChange, itemChange, itemFailure, newMarkdown, new
 import { parseItemLine } from './checklist-line.ts';
 import {
   defaultInsertPos, reorderWithinColumn, sectionInsertPos,
-  VALID_TYPES, VALID_PRIORITIES, VALID_SIZES, VALID_ASSIGNED,
+  VALID_TYPES, VALID_PRIORITIES, VALID_SIZES,
   isValidPlannedDate, stripStatusEmojiFromTitle,
 } from './board-rules.ts';
 import { LEGACY_VALUE_KEY, canonicalFieldValue } from './fields.ts';
+import { assigneeId, unknownAssignee } from './team.ts';
 import { sanitizeHtml, findTitleTags, titleTagsMessage } from './html-sanitize.ts';
 import { positionTypeError, stringTypeError, headerTitlePrefixError } from './write-fields.ts';
-import { computeSectionMove, defaultSectionSlot, sectionCardIds, snapToSectionSlot } from './section-move.ts';
+import { cardsTaken, computeSectionMove, defaultSectionSlot, sectionCardIds, snapToSectionSlot } from './section-move.ts';
 
 import type { Card, Column, Plan } from './parser.ts';
 import type { CoreFail, CreateDeps } from './create-card.ts';
@@ -36,12 +37,17 @@ export interface PatchDone {
   ok: true;
   out: string;
   protectedId: string;
+  // The cards that were moved: the card itself, or a heading and the cards that came along.
+  // They are not archived by the move, and each one is logged.
+  movedIds: string[];
   updatedColIdx: number;
   updatedCardIdx: number;
   fromColId: string | null;
   isMove: boolean;
   changedFields: string[];
   notices: string[];
+  // For `takenNotice`, which the caller asks when it has the text as it was written.
+  taken: Taken | null;
 }
 
 // The lines of the checklist, and the texts of the items as they are written.
@@ -126,11 +132,11 @@ export function patchCardCore({ parsed, cardId, foundCard, body, projectName, de
       return { ok: false, status: 400, error: `unknown type '${t}'. It should be ${orList(VALID_TYPES)}` };
     }
   }
-  // Who IS TO do the card. An empty value clears it. Both languages are accepted, and the
-  // English word is stored.
+  // Who IS TO do the card. An empty value clears it. An id or a name from the team is accepted,
+  // and the id is stored.
   if ('assigned' in body) {
     const a = body.assigned;
-    const canonical = typeof a === 'string' ? canonicalFieldValue('Assigned', a) : null;
+    const canonical = typeof a === 'string' ? assigneeId(parsed.team, a) : null;
     if (a === null || a === '') {
       newRaw = removeMetadataInRaw(newRaw, 'Assigned');
       delete updatedMetadata['Assigned'];
@@ -140,7 +146,7 @@ export function patchCardCore({ parsed, cardId, foundCard, body, projectName, de
       if (!repeatedFields.has('Assigned')) newRaw = ensureMetadataInRaw(newRaw, 'Assigned', canonical);
       updatedMetadata['Assigned'] = canonical;
     } else {
-      return { ok: false, status: 400, error: `unknown assignee '${a}'. It should be ${orList(VALID_ASSIGNED)}` };
+      return { ok: false, status: 400, notFound: typeof a === 'string', error: unknownAssignee(parsed.team, a) };
     }
   }
   // 'priority' is an older name of `value`. The old field `Prioritet:` is removed at the same
@@ -396,8 +402,9 @@ export function patchCardCore({ parsed, cardId, foundCard, body, projectName, de
   // A heading moves ALONE unless `withCards` is set: moving an id means moving that one thing.
   // The answer then says how many cards were left behind.
   const withCards = body.withCards === true;
+  const movesSection = foundCard.isHeader && sourceColIdx >= 0 && withCards && (changesColumn || hasExplicitPlace);
 
-  if (foundCard.isHeader && sourceColIdx >= 0 && withCards && (changesColumn || hasExplicitPlace)) {
+  if (movesSection) {
     // ── Heading and `withCards`: the WHOLE section moves ──
     //
     // The heading and the cards under it, up to the next heading or the end of the column. The
@@ -423,8 +430,7 @@ export function patchCardCore({ parsed, cardId, foundCard, body, projectName, de
     // Both land on a slot from `sectionSlots`, the same places that the board offers.
     //
     // An explicit place is snapped DOWN: in the middle of another section it would split that
-    // one, and its cards would silently end up in the moved section. The first place does take
-    // over the loose cards at the top, which is what the caller asked for.
+    // one, and its cards would silently end up in the moved section.
     //
     // The default place comes from the rules of the column, but never takes over loose cards.
     const idx = hasExplicitPlace
@@ -461,6 +467,8 @@ export function patchCardCore({ parsed, cardId, foundCard, body, projectName, de
       targetInsertIdx = Math.min(body.position, targetCol.cards.length);
     } else {
       targetInsertIdx = defaultInsertPos(body.column, targetCol.cards);
+      // A heading takes no cards unless a place was asked for.
+      if (foundCard.isHeader) targetInsertIdx = defaultSectionSlot(targetCol.cards, targetInsertIdx);
     }
     stateColumns = parsed.columns.map((c, ci) => {
       if (ci === sourceColIdx) {
@@ -520,7 +528,7 @@ export function patchCardCore({ parsed, cardId, foundCard, body, projectName, de
   if (protectedId !== cardId) {
     return {
       ok: false, status: 400,
-      ...message('id-would-change', { id: cardId, next: protectedId }),
+      ...message('id-would-change', { title: foundCard.title }),
     };
   }
 
@@ -539,16 +547,31 @@ export function patchCardCore({ parsed, cardId, foundCard, body, projectName, de
   if (item) changedFields.push('checklist');
   if (change) changedFields.push(change.kind === 'add' ? 'comment' : `comment-${change.kind}`);
 
+  const headerMoved = foundCard.isHeader && (changesColumn || hasExplicitPlace);
+  const columnsAfter = headerMoved ? parsePlan(out).columns : [];
+  const taken = headerMoved ? takenBy(parsed.columns, columnsAfter, cardId) : null;
+  // The only rule for every way to move a heading, with its cards or alone: a heading that
+  // has cards never takes over others, also when its own would stay behind. That is most often a
+  // forgotten `withCards`. The move is refused, and not made to another place than the one asked
+  // for. A heading without cards may take them: that is how loose cards get a heading, and
+  // `takenNotice` says so.
+  const own = sectionCardIds(parsed.columns, cardId);
+  if (taken && own.size > 1) {
+    const { id: column, cards } = parsed.columns[updatedColIdx];
+    // Would the same move with the cards change anything? It may end up where the section is now.
+    const rest = cards.filter(c => !own.has(c.id));
+    const stays = snapToSectionSlot(rest, body.position) === cards.findIndex(c => c.id === cardId);
+    return { ok: false, status: 400, error: wouldTakeMessage(foundCard.title, column, taken, movesSection, stays) };
+  }
+  const movedIds = movesSection ? [...own] : [cardId];
+
   return {
-    ok: true, out, protectedId, updatedColIdx, updatedCardIdx,
-    fromColId, isMove, changedFields,
+    ok: true, out, protectedId, movedIds, updatedColIdx, updatedCardIdx,
+    fromColId, isMove, changedFields, taken,
     notices: [
       ...notices,
       ...(whole ? bodyShrinkNotice(foundCard.markdown ?? foundCard.description, whole.markdown, foundCard.title) : bodyShrinkNotice(foundCard.description, newDescription, foundCard.title)),
-      ...headerOrphanNotice(parsed.columns, out, cardId, {
-        isHeader: foundCard.isHeader,
-        moved: changesColumn || hasExplicitPlace,
-      }),
+      ...(headerMoved ? headerOrphanNotice(parsed.columns, columnsAfter, cardId) : []),
     ],
   };
 }
@@ -560,12 +583,8 @@ export function patchCardCore({ parsed, cardId, foundCard, body, projectName, de
 //
 // It is worked out from the text AFTER the move. From the state before it would name cards
 // that did not change place. Before and after are compared with the same definition of a
-// section (`sectionCardIds`). The condition below only avoids parsing the text for every
-// change of a card. More conditions are not needed, since the comparison answers.
-export function headerOrphanNotice(columnsBefore: Column[], out: string, headerId: string, { isHeader, moved }: { isHeader: boolean; moved: boolean; }): string[] {
-  if (!isHeader || !moved) return [];
-
-  const columnsAfter = parsePlan(out).columns;
+// section (`sectionCardIds`).
+export function headerOrphanNotice(columnsBefore: Column[], columnsAfter: Column[], headerId: string): string[] {
   const before = sectionCardIds(columnsBefore, headerId);
   const after = sectionCardIds(columnsAfter, headerId);
   // Under the heading before, but not after.
@@ -587,6 +606,77 @@ export function headerOrphanNotice(columnsBefore: Column[], out: string, headerI
   return [
     `${left.length === 1 ? '1 card was' : `${left.length} cards were`} under the heading and did NOT move with it. Now ${where}. `
     + 'To take the cards along, use --with-cards (withCards).',
+  ];
+}
+
+// ── A heading that takes over cards ──
+//
+// A card belongs to the heading above it, so a heading in a new place takes the cards below it.
+// The move is refused when the heading has cards already (patchCardCore). Otherwise the answer says
+// which cards were taken.
+//
+// A command in these texts works when it is copied. The server tests run it.
+
+// Where the cards were, after "that".
+function wasWhere(cards: Taken['cards']): string {
+  const were = cards.length === 1 ? 'was' : 'were';
+  if (cards.some(c => c.from !== cards[0].from)) return `${were} somewhere else`;
+  return cards[0].from === null ? 'had no heading' : `${were} under "${cards[0].from}"`;
+}
+
+function wouldTakeMessage(title: string, column: string, taken: Taken, withCards: boolean, stays: boolean): string {
+  const count = taken.cards.length;
+  const addHeading = `wahss header add "TITLE" --column ${column} --position first`;
+  if (!withCards) {
+    // With the flag the section snaps to the start of the section above, or to the top, where
+    // the loose cards need a heading first.
+    const loose = taken.cards[0].from === null;
+    return `"${title}" has cards of its own, and would take over ${count === 1 ? '1 card' : `${count} cards`} that ${wasWhere(taken.cards)}. Nothing was saved. `
+      + (stays ? '' : `To move the whole section, ${loose ? `give those without a heading one first: ${addHeading}, and then ` : ''}make the same move with --with-cards (withCards). `)
+      + `To put another card under "${title}", move that card, not the heading`;
+  }
+  const [cards, them] = count === 1 ? [`the card at the top of ${column} has`, 'it'] : [`the ${count} cards at the top of ${column} have`, 'them'];
+  const below = count + 1;
+  return `${cards} no heading and would end up under "${title}". Nothing was saved. `
+    + `Give ${them} a heading first: ${addHeading}, and then move "${title}" again, still with --with-cards (withCards). `
+    + `Or put "${title}" below ${them} with --position ${below} (index ${below})`;
+}
+
+/** Cards that a heading took over, and the heading that each one was under before. */
+export interface Taken { headerId: string; cards: { id: string; from: string | null; }[]; }
+
+export function takenBy(before: Column[], after: Column[], headerId: string): Taken | null {
+  const ids = cardsTaken(before, after, headerId);
+  if (ids.length === 0) return null;
+  const cards = ids.map(id => {
+    const col = before.find(c => c.cards.some(k => k.id === id))?.cards ?? [];
+    return { id, from: col.slice(0, col.findIndex(k => k.id === id)).findLast(k => k.isHeader)?.title ?? null };
+  });
+  return { headerId, cards };
+}
+
+// `columns` is the plan as it was written. In a batch a later operation can have moved the heading
+// or the cards, and the place in the text must be right when somebody uses it. A card that Done
+// archived in the same write is not there either.
+//
+// The command is only given when it moves exactly the cards that were taken, that is when they are
+// last under the heading. A later operation can have put another card below them.
+export function takenNotice(columns: Column[], taken: Taken | null): string[] {
+  const col = columns.find(c => c.cards.some(k => k.id === taken?.headerId));
+  if (!col || !taken) return [];
+  const under = [...sectionCardIds(columns, taken.headerId)];
+  const cards = taken.cards.filter(c => under.includes(c.id));
+  if (cards.length === 0) return [];
+  const ids = new Set(cards.map(c => c.id));
+  const title = col.cards.find(k => k.id === taken.headerId)!.title;
+  const one = cards.length === 1;
+  const what = `${one ? '1 card' : `${cards.length} cards`} that ${wasWhere(cards)} ${one ? 'is' : 'are'} now under "${title}"`;
+  const last = under.slice(-cards.length);
+  if (!last.every(id => ids.has(id))) return [what];
+  const at = col.cards.findIndex(k => k.id === last[0]);
+  return [
+    `${what}. If that was not the intention, give ${one ? 'it a heading of its own' : 'them a heading of their own'}: `
+    + `wahss header add "TITLE" --column ${col.id} --position ${at + 1}`,
   ];
 }
 

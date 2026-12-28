@@ -18,7 +18,8 @@
 //       two cards of another section
 //   D3  Esc in the middle of a drag writes nothing
 //   D4  a heading without cards
-//   D5  in the list view, within the column
+//   D5  in the list view, within the column, over loose cards: they get a heading first (the
+//       dialog itself is in loose-cards.ts)
 //   D6  with an active filter the drag writes nothing, but the menu works
 //   D7  dropped in its own place writes nothing
 //   D8  the server refuses the save: the error shows, and the board goes back to the order on
@@ -103,7 +104,7 @@ try {
   eq(await menu(page).locator('[data-move-column="review"] .section-move-item-hint').count(), 0, 'M1: only the source is marked');
 
   await menu(page).locator('[data-move-column="backlog"]').click();
-  eq(await rowTexts(page), ['Backlog', 'Överst – tar med 2 lösa kort', 'Före ”Section A”', 'Efter ”Section A”'],
+  eq(await rowTexts(page), ['Backlog', 'Överst – 2 lösa kort får en rubrik', 'Före ”Section A”', 'Efter ”Section A”'],
     'M3: step 2 has the way back and the three places, without those that change nothing');
   await menu(page).locator('[data-move-back]').click();
   eq((await menu(page).locator('[data-move-column]').count()), 4, 'M3: the way back goes to step 1');
@@ -329,11 +330,14 @@ try {
     await drag(page, b, { x: l1.x, y: l1.b.y + 2 });
     await page.waitForTimeout(100);
     await page.mouse.up();
+    await page.locator('[data-fidelity="loose-cards-dialog"]').waitFor();
+    await page.keyboard.press('Enter');
     await until(() => dragColumn('Backlog')[0] === 'Section B', 4000);
-    eq(dragColumn('Backlog'), ['Section B', 'B1', 'Loose B1', 'Loose B2'], 'D5: in the list view the section goes first and takes over the loose cards, as the placeholder showed');
+    eq(dragColumn('Backlog'), ['Section B', 'B1', 'Övriga kort', 'Loose B1', 'Loose B2'], 'D5: in the list view the section goes first, and the loose cards have a heading of their own');
     await page.waitForTimeout(400);
-    eq(puts, 1, 'D5: one PUT');
-    eq(idSet(dragDisk()), idsBefore, 'D5: every card id is still there');
+    eq(puts, 0, 'D5: no PUT, the heading and the move are one batch');
+    const idsAfter = idSet(dragDisk());
+    eq([idsAfter.length, idsBefore.every(id => idsAfter.includes(id))], [idsBefore.length + 1, true], 'D5: every card id is still there, and one new heading');
     await page.getByRole('button', { name: 'Stäng list-läge' }).click();
   }
 

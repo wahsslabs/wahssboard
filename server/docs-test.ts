@@ -93,8 +93,8 @@ const names = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map(m => m[1]);
 const BODY_OF: Record<string, string> = {
   'POST /api/projects': 'projects.create', 'PUT /api/board/:project': 'board.put', 'POST /api/plan/:project': 'plan.create',
   'POST /api/cards/:project/:cardId/archive': 'cards.archive', 'POST /api/headers/:project': 'headers.create', 'POST /api/apply/:project': 'apply',
-  'POST /api/columns/:project': 'columns.create', 'PATCH /api/columns/:project/:columnId': 'columns.rename', 'POST /api/doc-title/:project': 'doc.title',
-  'POST /api/repair/:project': 'repair', 'POST /api/pause/:project': 'pause.create', 'POST /api/lock': 'lock.create',
+  'POST /api/columns/:project': 'columns.create', 'PATCH /api/columns/:project/:columnId': 'columns.rename', 'POST /api/team/:project': 'team.create', 'PATCH /api/team/:project/:id': 'team.rename', 'POST /api/doc-title/:project': 'doc.title',
+  'POST /api/repair/:project': 'repair', 'POST /api/prune/:project': 'prune', 'POST /api/pause/:project': 'pause.create', 'POST /api/lock': 'lock.create',
   'PUT /api/lock/:lockId/refresh': 'lock.refresh', 'PUT /api/ui-state': 'ui-state.put',
 };
 eq(sorted([...Object.values(BODY_OF), 'cards.create', 'cards.patch']), sorted(Object.keys(WRITE_FIELDS)), 'CONTROL every kind of write is compared');

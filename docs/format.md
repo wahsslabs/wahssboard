@@ -1,6 +1,6 @@
 # The file format
 
-Wahssboard keeps its data in two Markdown files in your project: `PLAN.md`, the board, and `ARCHIVE.md`, the finished cards. There is no database. You can read, edit, diff and commit both files like any other text file.
+Wahssboard keeps its data in two Markdown files in your project: `PLAN.md`, the board, and `PLAN-ARCHIVE.md`, the finished cards. There is no database. You can read, edit, diff and commit both files like any other text file.
 
 This page describes how the files are read and written. The [README](../README.md) has a shorter introduction.
 
@@ -10,6 +10,7 @@ This page describes how the files are read and written. The [README](../README.m
 - [The text of a card](#the-text-of-a-card)
 - [Checklists](#checklists)
 - [Fields](#fields)
+- [People and agents](#people-and-agents)
 - [Ids](#ids)
 - [Comments](#comments)
 - [What the board does not show](#what-the-board-does-not-show)
@@ -230,7 +231,7 @@ It starts with a hyphen, and the name is spelled with a capital first letter. It
 | `Value` | `high`, `medium`, `low` | How much it is worth | The person who owns the plan |
 | `Size` | `XS`, `S`, `M`, `L`, `XL` | How much work it is | Whoever does the work |
 | `Type` | `story`, `task`, `bug` | A change in what the product does, other work, or a fault | Whoever creates the card |
-| `Assigned` | `human`, `code`, `chat`, `design` | Who takes the next step: a person, a coding agent, a chat assistant or a design tool | Anyone |
+| `Assigned` | `human`, `code`, `chat`, `design` | Who takes the next step: a person, a coding agent, a chat assistant or a design tool. A project can [add more](#people-and-agents) | Anyone |
 | `Added` | `YYYY-MM-DD` | The card was created | The server |
 | `Planned` | `YYYY-MM-DD` | The first day the card can be worked on. It then counts as due | Anyone |
 | `Started` | `YYYY-MM-DD` | The card came to Doing for the first time | The server |
@@ -243,6 +244,33 @@ It starts with a hyphen, and the name is spelled with a capital first letter. It
 - **The same field on two lines:** the last one is read. The field cannot be changed until one of the lines is gone, and the card has a warning.
 - **A field with another name** (`- **Files:** a.ts`) is part of the card's text.
 - **A line that is almost a field** (`* **Planned:** …`, `- **planned:** …`) is not read as one, and the card has a warning.
+
+## People and agents
+
+A card can always be assigned to `human`, `code`, `chat` and `design`. A project can name them, and add more people and agents, with lines in the text before the first column:
+
+```markdown
+# Coffee timer – Plan
+
+- **Person human:** Robin
+- **Person kim-berg:** Kim Berg
+- **Agent codex:** Codex
+
+## Backlog
+```
+
+[`wahss team`](cli.md#people-and-agents) writes the lines, and you can write them by hand. **The names are visible to everybody who can read the file.** In a public repository, that is everybody.
+
+- **A line** starts with a hyphen, without indent, and has `Person` or `Agent`, an id and a name. It is read only in exactly this form. The lines can stand anywhere before the first column, except in a code block or an HTML comment.
+- **The id** is what `Assigned` has on a card. It has the same form as the author of a [comment](#comments): lower-case letters a to z, digits, `.`, `_` and `-`, starting with a letter, at most 32 characters. It never changes.
+- **The name** has at most 40 characters: letters and digits in any script, spaces and `. , ' & ( ) + / _ -`. It starts with a letter or a digit. Two names are the same if they only differ in upper and lower case, in the number of spaces, or in a straight or curly apostrophe.
+- **Words that can be neither an id nor a name,** in upper or lower case: `me`, `you`, `unknown`, `terminal`, `none`, `nobody`, `unassigned`, `all`, `anyone`, `everyone`, and the Swedish `du`, `ingen`, `alla` and `ej tilldelad`.
+- **A line for `human`, `code`, `chat` or `design`** only gives it a name. `human` is always a person, and the other three are agents.
+- **On a card, the name works too.** `- **Assigned:** Kim Berg` is read as `kim-berg`, in upper or lower case, if nobody else has that name. An id goes before a name. The line is not rewritten, and `wahss` and the API always write the id.
+- **Two lines with the same id:** the last one is read. The name cannot be changed until one of the lines is gone.
+- **A line that is almost right** is text, and is left as it is. `wahss repair` mentions it, and two lines with the same id.
+
+A plan without the lines works exactly as before.
 
 ## Ids
 
@@ -280,7 +308,7 @@ An edit of the title, the text or a field leaves the comments as they are.
 
 All of this stays in the file:
 
-- Text before the first column.
+- Text before the first column, except the lines with [people and agents](#people-and-agents).
 - Text directly under a column heading, before the first card. `wahss init` says how many columns have any.
 - HTML comments, `<!-- … -->`, on lines of their own. Fields inside one are not read.
 - `---` lines and blank lines.
@@ -296,19 +324,22 @@ Reading the file never changes it. When the server writes, it writes the whole f
 - **Changing a text** on one line changes that line only.
 - **Text the board cannot edit** is never replaced.
 - **Adding, renaming or deleting a column** changes no card. A column can be deleted only when it has no cards and no text.
+- **Adding, renaming or deleting a person or an agent** changes that line only, and at most one blank line beside it.
 
 Four things are normalized the first time the server writes to a file:
 
 - Windows line endings (CRLF) become LF.
 - A missing line break at the end of the file is added.
 - [Swedish names](#older-swedish-names) of fields become English.
-- Blank lines around the place in `ARCHIVE.md` where a card is added are evened out.
+- Blank lines around the place in `PLAN-ARCHIVE.md` where a card is added are evened out.
 
 The server reads the file again before every write. If the board shows an older version, it reloads instead of overwriting.
 
 ## The archive
 
-`ARCHIVE.md` lies next to `PLAN.md` and is created when the first card is archived.
+`PLAN-ARCHIVE.md` lies next to `PLAN.md` and is created when the first card is archived.
+
+An `ARCHIVE.md` from an earlier version, with at least one `## YYYY-MM`, is used until you [rename it](#rename-an-older-archive). Any other `ARCHIVE.md` is left alone. If both files are archives, neither is used: make sure that every card in `ARCHIVE.md` is in `PLAN-ARCHIVE.md` too, and then remove `ARCHIVE.md`.
 
 <!-- example: archive -->
 ```markdown
@@ -339,7 +370,22 @@ Each `## YYYY-MM` is the month the cards were archived, with the newest month an
 
 **Done is trimmed automatically.** It keeps the 10 cards at the top. The cards below them move to the archive the next time the server creates, changes or moves a card in the project. This also applies to a plan that already had more cards when you registered it. You choose 5, 10, 20 or 50 in the board's settings, for all projects. A card touched by the same change is not archived by it, and section headings are neither counted nor moved.
 
-The server only adds to the archive. To bring a card back, move its lines to `PLAN.md` by hand.
+To bring a card back, move its lines to `PLAN.md` by hand.
+
+**Old months are removed only when you ask for it,** with [`wahss prune-archive --write`](cli.md#prune-the-archive). It removes whole `## YYYY-MM` sections and changes nothing else in the file. Other `##` sections are never removed.
+
+### Rename an older archive
+
+Do it when nobody else is committing in the project:
+
+```bash
+wahss pause
+git mv ARCHIVE.md PLAN-ARCHIVE.md
+git commit -m "Rename the archive" -- ARCHIVE.md PLAN-ARCHIVE.md
+wahss resume
+```
+
+The pause keeps the board and the agents from archiving a card at the moment when the file gets its new name. Otherwise that change can be refused, the card can be left out of the commit, or the project can get two archives.
 
 ## Older Swedish names
 
@@ -368,5 +414,6 @@ The column headings `Pausat` and `Pausat / under utredning` are read as Waiting,
 - **Field lines in a code block** are read as fields.
 - **An HTML comment that is never closed** hides the rest of its card, fields included. The card has a warning. The next card is not affected.
 - **Headings underlined with `---` or `===`** are not columns.
+- **Any line in the form of [a person or an agent](#people-and-agents)** before the first column is one: `- **Person responsible:** Kim` adds somebody with the id `responsible`. Write it in another way, for example without the bold text.
 - **A `##` with text after the name** is part of the name: `## Doing (this week)` is a column of your own, not Doing.
 - **Only the exact form of a comment is a comment,** and it counts in a code block too.

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Icon from './Icon.tsx';
 import { EMPTY_FILTERS, isFilterActive, activeFilterCount, type BoardFilters } from '../lib/boardFilter.ts';
 import { assignedFilterOptions } from '../lib/assigned.ts';
-import { useAgentNames } from '../lib/useAgentNames.ts';
+import { useTeam } from '../lib/useTeam.ts';
 import { t, rich } from '../lib/i18n.ts';
 import { priorityOptions, typeOptions } from '../lib/fieldLabels.ts';
 
@@ -18,12 +18,14 @@ import { priorityOptions, typeOptions } from '../lib/fieldLabels.ts';
 export default function BoardToolbar({
   writerStatus,
   filters, onFiltersChange,
-  shownCount, totalCount,
+  shownCount, totalCount, assignees,
   onOpenArchive
 }: {
   writerStatus: ReactNode;
   filters: BoardFilters; onFiltersChange: (filters: BoardFilters) => void;
   shownCount: number; totalCount: number;
+  // The assignees on the cards, also those that are not in the list of the project.
+  assignees: Iterable<string | null | undefined>;
   onOpenArchive: () => void;
 }) {
   const { searchTerm, priorityFilter, typeFilter, assignedFilter } = filters;
@@ -33,7 +35,7 @@ export default function BoardToolbar({
   // Clears ALL filters. The ✕ in the search field only clears the search.
   const clearAll = () => onFiltersChange(EMPTY_FILTERS);
 
-  const agentNames = useAgentNames();
+  const team = useTeam();
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const filterMenuRef = useRef<HTMLDivElement>(null);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
@@ -170,7 +172,7 @@ export default function BoardToolbar({
                 className={`toolbar-select full${assignedFilter ? ' is-filtering' : ''}`}
                 aria-label={t('filter.assignedLabel')}
               >
-                {assignedFilterOptions(agentNames).map(o => (
+                {assignedFilterOptions(team, assignees, assignedFilter).map(o => (
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
               </select>

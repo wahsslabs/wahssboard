@@ -6,6 +6,7 @@
 // never passed on to the Wahssboard server: the assertion proves who the caller is, and
 // Authorization can hold a secret.
 
+import '../server/visible-output.ts';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFileSync } from 'node:fs';

@@ -27,6 +27,9 @@ import { sanitizeHtml } from './html-sanitize.ts';
 import { askForLock, writeWithLock, __setLockTimingForTest } from '../src/lib/cardLock.ts';
 import { caretAfterRewrite } from '../src/lib/caret.ts';
 import { columnActions, columnPlaces, columnNameProblem, columnErrorText, type ColumnOp } from '../src/lib/columnForm.ts';
+import { canCollapse, collapsesToRight, columnRow, hiddenOnBoard, scrollToShow } from '../src/lib/columnRow.ts';
+import { dropPlace, type DropPlace } from '../src/lib/columnDrop.ts';
+import { dropAgain } from '../src/lib/dropAgain.ts';
 import { withUnknownOption, typeOptions } from '../src/lib/fieldLabels.ts';
 import { t, tn } from '../src/lib/i18n.ts';
 
@@ -34,11 +37,11 @@ import {
   readDismissed, dismissIds, visibleFailures, writerLabel, describeOps, failureReason,
 } from '../src/lib/queueBanner.ts';
 import { mergeWriteResponse } from '../src/lib/boardMerge.ts';
-import { DEFAULT_AGENT_NAMES, normalizeAgentNames, agentName, genitive, lastWriterOf } from '../src/lib/agents.ts';
+import { readTeam, nameOf, renameOp, agentName, genitive, lastWriterOf, teamErrorText } from '../src/lib/team.ts';
 import { NEWEST, shortTime, authorOf, editableComment, oneLine } from '../src/lib/comments.ts';
 import { getRows, updateRows } from '../src/lib/rowStore.ts';
 import { write, open, send, drop, hasUnsent, onlyOnWay, looseTexts, inFile, newTextId, rowOf, sendable, toChange, slotKind, slotKey, onlyUnseen, type Kind, type Rows, type Slot } from '../src/lib/rowEdits.ts';
-import { assignedPanelOptions, assignedFilterOptions, assignedDefaultOptions, assignedEntry } from '../src/lib/assigned.ts';
+import { assignedPanelOptions, assignedFilterOptions, assignedDefaultOptions, assignedEntry, assignedOnCard, assignedForNew } from '../src/lib/assigned.ts';
 import { orderProjects, isPinned, pin, unpin, resolveCurrent, projectToShow, projectInHash, searchProjects, countHiddenTabs, revealTab } from '../src/lib/projectTabs.ts';
 import { anchoredPosition } from '../src/lib/useAnchoredPopover.ts';
 import { THEME_OPTIONS, normalizeTheme, resolveTheme } from '../src/lib/theme.ts';
@@ -58,6 +61,7 @@ import { VALID_PRIORITIES, acceptedFieldValues, canonicalFieldValue } from './fi
 import { parseItemLine, setItemDone } from './checklist-line.ts';
 import { itemKeys } from './card-checklist.ts';
 import { VALID_ASSIGNED, DONE_KEEP_CHOICES as SERVER_DONE_KEEP, DONE_ARCHIVE_LIMIT, normalizeDoneKeep as serverNormalizeDoneKeep } from './board-rules.ts';
+import { PANEL_SIZE_KEY, readPanelLarge, savePanelLarge } from '../src/lib/panelSize.ts';
 import { DONE_KEEP_CHOICES, DONE_KEEP_DEFAULT, normalizeDoneKeep } from '../src/lib/doneKeep.ts';
 
 let failed = 0, passed = 0;
@@ -186,6 +190,10 @@ eq(thrown, null, 'no storage at all: no function throws');
 // ── pendingSaves: holders of the lock, heartbeat, overlay ── The network is replaced
 // through `io`, and the calls are counted. The heartbeat is made short.
 const sleep = ms => new Promise<void>(r => setTimeout(r, ms));
+// What must happen is waited for, and what must not happen gets a fixed time: on a busy machine
+// a fixed time is too short for the first and only makes the second easier.
+const LIMIT_MS = 10_000;
+async function until(done: () => boolean) { for (const end = Date.now() + LIMIT_MS; !done() && Date.now() < end;) await sleep(2); }
 function installIo() {
   const calls = { release: [], refresh: [] };
   let refreshStatus = 200;
@@ -224,7 +232,7 @@ function installIo() {
   await sleep(60);
   eq(calls.refresh.length, 0, 'heartbeat: a panel as holder (without beat) gives no refresh from the store');
   pendingSaves.hold('L2', save, { beat: true });
-  await sleep(60);
+  await until(() => calls.refresh.length >= 2);
   truthy(calls.refresh.length >= 2 && calls.refresh.every(id => id === 'L2'), 'heartbeat: a save as holder keeps the lock alive');
   pendingSaves.drop('L2', save);
   const afterDrop = calls.refresh.length;
@@ -235,10 +243,10 @@ function installIo() {
   const save2 = {};
   pendingSaves.hold('L3', save2, { beat: true });
   setRefreshStatus(404);
-  await sleep(60);
+  await until(() => calls.refresh.includes('L3'));
   const at404 = calls.refresh.length;
   await sleep(60);
-  eq(calls.refresh.length, at404, 'heartbeat: 404 stops the loop, the lock is not taken again and not refreshed');
+  eq([calls.refresh.includes('L3'), calls.refresh.length], [true, at404], 'heartbeat: 404 stops the loop, the lock is not taken again and not refreshed');
   eq(calls.release.includes('L3'), false, 'heartbeat: 404 does not release the lock by itself');
   pendingSaves.drop('L3', save2);
 }
@@ -450,24 +458,28 @@ await withPausedServer(async (server) => {
   const JSONH = { 'Content-Type': 'application/json' };
   // AbortSignal.timeout does not keep Node alive, but this does.
   const awake = setInterval(() => {}, 50);
+  const within = <T>(p: Promise<T>) => Promise.race([p, new Promise<string>(r => { setTimeout(() => r('hangs'), LIMIT_MS).unref(); })]);
   try {
     __setLockTimingForTest({ waitMs: 40, abortMs: 300 });
     const ask = { project: 'P', cardId: 'A', locker: 'ui-1', reason: 'r' };
     installIo();
     globalThis.fetch = ((_u: any, o: any) => never(o)) as any;
     const f1 = askForLock(ask);
-    eq([await Promise.race([f1.wait, slept(200).then(() => 'hangs')]), (await f1.answer).lockId], [null, null], 'lock answer: the wait has a limit, and the request is given up in the end');
+    eq([await within(f1.wait), (await f1.answer).lockId], [null, null], 'lock answer: the wait has a limit, and the request is given up in the end');
     globalThis.fetch = (async (_u: any, o: any) => new Response(new ReadableStream({ start(ctl) { o.signal.addEventListener('abort', () => ctl.error(o.signal.reason)); } }), { headers: JSONH })) as any;
-    eq(await Promise.race([askForLock(ask).wait, slept(200).then(() => 'hangs')]), null, 'lock answer: the limit covers the body of the answer too');
-    globalThis.fetch = (async () => { await slept(80); return new Response('{"lock":{"lockId":"L"}}', { headers: JSONH }); }) as any;
+    eq(await within(askForLock(ask).wait), null, 'lock answer: the limit covers the body of the answer too');
+    let respond = () => {};
+    globalThis.fetch = (() => new Promise(r => { respond = () => r(new Response('{"lock":{"lockId":"L"}}', { headers: JSONH })); })) as any;
     // A release waits for the answer, but never longer than the limit.
     const { calls } = installIo();
     const f3 = askForLock(ask);
     pendingSaves.hold('other', calls); pendingSaves.drop('other', calls);
     const atOnce = [...calls.release];
-    await slept(60);
+    await until(() => calls.release.length > 0);
     eq([atOnce, calls.release], [[], ['other']], 'lock answer: a release waits for it, but at most until the limit');
-    eq([await f3.wait, (await f3.answer).lockId], [null, 'L'], 'lock answer: if it comes after the limit the lock is still taken care of');
+    const waited = await f3.wait;
+    respond();
+    eq([waited, (await f3.answer).lockId], [null, 'L'], 'lock answer: if it comes after the limit the lock is still taken care of');
     globalThis.fetch = (async () => new Response('{"conflict":{"locker":"cli"}}', { status: 423, headers: JSONH })) as any;
     eq(await askForLock(ask).answer, { lockId: null, blocked: true, conflict: { locker: 'cli' } }, 'lock answer: somebody else holds the card');
     globalThis.fetch = (async () => { throw new Error('the network'); }) as any;
@@ -507,16 +519,40 @@ await withPausedServer(async (server) => {
   eq([error && error.status, server.log], [409, [409]], 'retry: without a hook a 409 is a conflict');
 });
 
-// A move (no hook) behind a retry borrows the mtime: otherwise every move behind a save
-// would fail visibly during a commit.
-await withPausedServer(async (server) => {
-  const a = patchCard('P', 'A', { title: 'a', mtime: 100 }, null, false, async () => server.mtime);
-  const drag = saveBoard('P', { mtime: 100, columns: [] });
+// A drop sends the order of all cards, so it never borrows: it is placed on a fresh reading
+// (dropAgain.ts) and sent once more with that mtime. Also behind a write of the user's own
+// that nobody has come between, since a move from the panel or a new card is not in its order.
+for (const mtime of [100, 150]) await withPausedServer(async (server) => {
+  const a = patchCard('P', 'A', { column: 'doing', mtime: 100 }, null, false, async () => server.mtime);
+  const sent: any[] = [];
+  const through = globalThis.fetch;
+  globalThis.fetch = (url, o) => { if (String(url).includes('/board/') && !server.paused) sent.push(JSON.parse(o!.body as string)); return through(url, o); };
+  const drop = saveBoard('P', { mtime: 100, columns: ['old'], skipAutoArchive: true }, async () => ({ mtime: server.mtime, body: { columns: ['fresh'] } }));
   await slept(40);
-  server.mtime = 150;
+  server.mtime = mtime;
   server.paused = false;
-  const [ra, rd] = await Promise.allSettled([a, drag]);
-  eq([ra.status, rd.status, server.log], ['fulfilled', 'fulfilled', [409, 200, 200]], 'retry: a move behind a retry borrows the mtime and lands');
+  const [ra, rd] = await Promise.allSettled([a, drop]);
+  eq([ra.status, rd.status], ['fulfilled', 'fulfilled'], `drop: lands behind the user's own write (${mtime})`);
+  eq(sent, [{ mtime: 100, columns: ['old'], skipAutoArchive: true }, { mtime: mtime + 10, columns: ['fresh'], skipAutoArchive: true }], `drop: the old order never goes out with a newer mtime (${mtime})`);
+});
+// The same for a batch: a section over loose cards, worked out on the board as it was shown.
+await withPausedServer(async (server) => {
+  const a = patchCard('P', 'A', { column: 'doing', mtime: 100 }, null, false, async () => server.mtime);
+  const sent: any[] = [];
+  const through = globalThis.fetch;
+  globalThis.fetch = (url, o) => { if (String(url).includes('/apply/') && !server.paused) sent.push(JSON.parse(o!.body as string)); return through(url, o); };
+  const batch = api.applyOps('P', { ops: [{ op: 'old' }], mtime: 100 }, { onConflict: async () => ({ mtime: server.mtime, body: { ops: [{ op: 'fresh' }] } }) });
+  await slept(40);
+  server.paused = false;
+  eq((await Promise.allSettled([a, batch])).map(r => r.status), ['fulfilled', 'fulfilled'], 'batch: lands behind a write of the user\'s own');
+  eq(sent, [{ ops: [{ op: 'old' }], mtime: 100 }, { ops: [{ op: 'fresh' }], mtime: 110 }], 'batch: the old operations never go out with a newer mtime');
+});
+// One more try and not two, and none when the place is gone.
+for (const [again, log] of [[true, [409, 409]], [false, [409]]] as const) await withPausedServer(async (server) => {
+  server.paused = false;
+  let asked = 0;
+  const [r] = await Promise.allSettled([saveBoard('P', { mtime: 1, columns: [] }, async () => { asked++; const { mtime } = server; server.mtime += 50; return again ? { mtime, body: { columns: [] } } : null; })]);
+  eq([r.status, (r as any).reason?.body?.diskMtime !== undefined, asked, server.log], ['rejected', true, 1, log], `drop: the user gets the conflict (${again ? 'the file changed again' : 'the place is gone'})`);
 });
 
 // A card write behind a save that landed WITHOUT a retry borrows: nobody else can have
@@ -552,6 +588,8 @@ await withPausedServer(async (server) => {
     deleteColumn: () => api.deleteColumn('P', 'later'),
     renameColumn: m => renameColumn('P', 'later', { name: 'New', mtime: m }),
     repairIds: m => api.repairIds('P', m),
+    applyOps: m => api.applyOps('P', { ops: [], mtime: m }),
+    changeTeam: () => api.changeTeam('P', { action: 'add', kind: 'agent', name: 'Codex' }),
   };
   const NOT_QUEUED = ['listProjects', 'getBoard', 'getArchive', 'getRepair', 'restartServer', 'subscribePauseWait', 'isWaitingForPause', '__setPauseTimingForTest', '__pauseTimingForTest', '__resetQueuesForTest'];
   eq(Object.keys(api).sort(), [...Object.keys(AHEAD), ...NOT_QUEUED].sort(), 'borrowing: every write in api.ts has a row here');
@@ -577,7 +615,7 @@ await withPausedServer(async (server) => {
       });
     }
     // Without an agent, and with the same reading as the card write: it still borrows.
-    if (['archiveCard', 'deleteCard', 'deleteColumn'].includes(name) || name in WITHOUT_MTIME) continue;
+    if (['archiveCard', 'deleteCard', 'deleteColumn', 'changeTeam'].includes(name) || name in WITHOUT_MTIME) continue;
     await withPausedServer(async (server) => {
       const a = write(100);
       const b = patchCard('P', 'B', { title: 'b', mtime: 100 });
@@ -589,7 +627,7 @@ await withPausedServer(async (server) => {
   }
   // The repair writes what the dry run showed, so it follows the same rule as a card write.
   // What creates something new always borrows.
-  for (const [name, lands] of [['repairIds', false], ['createCard', true], ['createHeader', true], ['createColumn', true], ['saveBoard', true]] as const) {
+  for (const [name, lands] of [['repairIds', false], ['createCard', true], ['createHeader', true], ['createColumn', true], ['saveBoard', false]] as const) {
     await withPausedServer(async (server) => {
       const a = archiveCard('P', 'A');
       const b = AHEAD[name](100);
@@ -600,16 +638,35 @@ await withPausedServer(async (server) => {
     });
   }
   // The chain: borrowing goes on through several writes of our own and is broken by one
-  // without an mtime. A move always borrows, but does not mend the break.
+  // without an mtime.
   await withPausedServer(async (server) => {
     const all = [saveBoard('P', { mtime: 100 }), patchCard('P', 'A', { mtime: 100 }), patchCard('P', 'B', { mtime: 100 }), archiveCard('P', 'C'), saveBoard('P', { mtime: 100 }), patchCard('P', 'D', { mtime: 100 })];
     await slept(20);
     server.paused = false;
     const out = await Promise.allSettled(all);
-    eq([server.log, out.map(u => u.status === 'fulfilled')], [[200, 200, 200, 200, 200, 409], [true, true, true, true, true, false]], 'borrowing: the chain holds through three writes, is broken by the archiving and is not mended by the move');
+    eq([server.log, out.map(u => u.status === 'fulfilled')], [[200, 200, 200, 200, 409, 409], [true, true, true, true, false, false]], 'borrowing: the chain holds through three writes and is broken by the archiving');
   });
 }
 __setPauseTimingForTest({ pollMs: 2000, capMs: 31 * 60 * 1000 });
+
+// A reading that answers late puts back an older board while a save is on its way. The save's
+// mtime covers the file, not those columns: a drop would send their old order with it and get
+// 200.
+for (const [what, during, mtime, readings] of [['the same', 100, 200, 0], ['an older', 50, 50, 1], ['a newer', 150, 200, 0]] as const) {
+  const of = (m: number) => ({ mtime: m, columns: [{ id: 'a', cards: [{ id: 'A', title: 'a' }] }] });
+  let board: any = of(100), land: (v: any) => void = () => {}, read = 0;
+  const save = createCardSaver({
+    project: 'P', board: () => board, setBoard: f => { board = f(board); },
+    getBoard: () => { read++; return new Promise(() => {}); },
+    patchCard: () => new Promise(r => { land = r; }),
+  });
+  const saved = save('A', { title: { from: 'a', value: 'b' } });
+  await slept(0);
+  board = of(during);
+  land({ card: { id: 'A', title: 'b' }, mtime: 200 });
+  await saved;
+  eq([board.mtime, board.columns[0].cards[0].title, read], [mtime, 'b', readings], `landed save: on ${what} board`);
+}
 
 // ── pendingSaves: a save that fails tells the open panels ──
 {
@@ -673,11 +730,11 @@ pendingSaves.__resetForTest();
 
   eq([writerLabel('chat'), writerLabel('code'), writerLabel('cowork'), writerLabel('me')], ['Chat', 'Code', 'Cowork', 'En agent'],
     'writerLabel: chat → Chat, cli (code) → Code');
-  eq([writerLabel('terminal'), writerLabel('terminal', { terminal: 'Skalet' })], ['Terminal', 'Skalet'], 'writerLabel: a person in the terminal is not an agent');
+  eq([writerLabel('terminal'), writerLabel('terminal', readTeam([{ id: 'terminal', kind: 'agent', name: 'Skalet' }]))], ['Terminal', 'Skalet'], 'writerLabel: a person in the terminal is not an agent');
 
   const titleOf = id => ({ k1: 'Old card' }[id] || null);
   eq(describeOps([{ op: 'add', title: 'New' }, { op: 'edit', id: 'k1' }, { op: 'archive', id: 'abcdef123456' }], titleOf),
-    'Lägg till "New" · Ändra "Old card" · Arkivera "abcdef12"',
+    'Lägg till ”New” · Ändra ”Old card” · Arkivera ”abcdef12”',
     'describeOps: the title of an add, the card\'s title from the board, otherwise the start of the id');
   eq(describeOps(Array.from({ length: 5 }, () => ({ op: 'delete', id: 'k1' })), titleOf).endsWith('+2 till'), true,
     'describeOps: at most three operations are shown, the rest are counted');
@@ -703,38 +760,42 @@ pendingSaves.__resetForTest();
   eq(mergeWriteResponse(prev, { mtime: 2, queue: { queued: 0, failed: [] } }).queue, { queued: 0, failed: [] },
     'mergeWriteResponse: an answer with its own queue wins');
   eq(mergeWriteResponse(null, { mtime: 2 }).queue, undefined, 'mergeWriteResponse: without prev and without queue, queue is undefined');
-  // Only GET has `agents`, and null (nothing configured) is a value.
-  const withNames = { mtime: 1, agents: { code: 'Robo' } };
-  eq(mergeWriteResponse(withNames, { mtime: 2, columns: [] }).agents, { code: 'Robo' }, 'mergeWriteResponse: agents is kept when the write answer does not have it');
-  eq(mergeWriteResponse(withNames, { mtime: 2, agents: null }).agents, null, 'mergeWriteResponse: a GET answer with agents null wins (the names were removed from the config)');
+  // Most write answers do not have the list, and the one from a change of it does.
+  const withTeam = { mtime: 1, team: [{ id: 'code', kind: 'agent', name: 'Robo' }] };
+  eq(mergeWriteResponse(withTeam, { mtime: 2, columns: [] }).team, withTeam.team, 'mergeWriteResponse: team is kept when the write answer does not have it');
+  eq(mergeWriteResponse(withTeam, { mtime: 2, team: [] }).team, [], 'mergeWriteResponse: an answer with its own team wins');
 }
 
-// ── agents.ts: names from config.json ──
+// ── team.ts and assigned.ts: the people and agents of the project ──
 {
-  const defaults = { code: 'Code', chat: 'Chat', cowork: 'Cowork', design: 'Design' };
-  const table = [
-    [undefined, defaults, 'missing'],
-    [null, defaults, 'null'],
-    [['Robo'], defaults, 'an array'],
-    ['Robo', defaults, 'a string'],
-    [{}, defaults, 'empty object'],
-    [{ code: '' }, defaults, 'empty string → the default'],
-    [{ code: '   ' }, defaults, 'only spaces → the default'],
-    [{ code: 42 }, defaults, 'a number → the default'],
-    [{ code: ' Robo ' }, { ...defaults, code: 'Robo' }, 'is trimmed'],
-    [{ chat: 'Carl', newClient: 'Nina' }, { ...defaults, chat: 'Carl', newClient: 'Nina' }, 'a new id with a valid name is kept'],
+  const person = (id: string, name: string | null) => ({ id, kind: 'person', name });
+  const agent = (id: string, name: string | null) => ({ id, kind: 'agent', name });
+  const names = (raw: unknown) => [...readTeam(raw).values()].map(m => `${m.id}:${nameOf(m)}:${m.icon}`);
+  const builtIn = ['human:Människa:user', 'code:Code:bot', 'chat:Chat:message-circle', 'design:Design:palette'];
+  const table: [unknown, string[], string][] = [
+    [undefined, builtIn, 'missing, from an older server'],
+    [null, builtIn, 'null'],
+    [{ code: 'Robo' }, builtIn, 'an object'],
+    ['Robo', builtIn, 'a string'],
+    [[null, 5, 'codex', {}, agent('', 'X'), { id: 'x', kind: 'robot', name: 'X' }, { id: 'x', kind: 'agent', name: 5 }], builtIn, 'rows that are not people or agents'],
+    [[agent('code', '')], builtIn, 'an empty name'],
+    [[person('code', 'Robo'), agent('human', 'Kim')], ['human:Kim:user', 'code:Robo:bot', ...builtIn.slice(2)], 'the kind of a built-in one is fixed'],
+    [[person('human', 'Robin'), agent('codex', 'Codex'), person('kim', 'Kim')], ['human:Robin:user', 'kim:Kim:user', ...builtIn.slice(1), 'codex:Codex:bot'], 'people first, then agents'],
+    [[agent('constructor', 'C'), agent('__proto__', 'P')], [...builtIn, 'constructor:C:bot', '__proto__:P:bot'], 'words that an object has'],
   ];
-  for (const [input, out, name] of table) eq(normalizeAgentNames(input), out, `normalizeAgentNames: ${name}`);
-  eq(DEFAULT_AGENT_NAMES, defaults, 'agents: the default names');
-  const n = normalizeAgentNames({ code: 'robo' });
+  for (const [raw, out, what] of table) eq(names(raw), out, `readTeam: ${what}`);
+
+  const n = readTeam([agent('code', 'robo')]);
   eq(['me', 'code', 'unknown', 'something', null, undefined].map(lastWriterOf), ['me', 'code', 'unknown', 'unknown', 'unknown', 'unknown'], 'lastWriterOf: only the known writers are named');
   eq(agentName(n, 'code'), 'robo', 'agentName: the name as it is');
   eq(agentName(n, 'code', { capital: true }), 'Robo', 'agentName: a capital at the start of a sentence');
   eq(agentName(n, 'unknown'), 'en agent', 'agentName: unknown id → an agent');
   eq(agentName(n, null, { capital: true }), 'En agent', 'agentName: missing id with a capital');
+  eq(['constructor', '__proto__', 'human'].map(id => agentName(n, id)), Array(3).fill('en agent'), 'agentName: a word that an object has, and a person, are not names of agents');
   eq([genitive('Code'), genitive('Robo'), genitive('Klaus'), genitive('Max'), genitive('Fritz')], ['Codes', 'Robos', 'Klaus', 'Max', 'Fritz'],
     'genitive: +s, but not after s, x and z');
-  const configured = normalizeAgentNames({ code: 'Robo', chat: 'Carl' });
+
+  const configured = readTeam([agent('code', 'Robo'), agent('chat', 'Carl')]);
   eq(assignedPanelOptions(configured).map(o => o.label), ['Ej tilldelad', 'Människa', 'Robo', 'Carl', 'Design'], 'Assigned in the panel: the configured names');
   eq(assignedFilterOptions(configured).map(o => o.label), ['Tilldelad: alla', 'Människa', 'Robo', 'Carl', 'Design', 'Ej tilldelad'], 'Assigned in the filter: the configured names');
   eq(assignedDefaultOptions(configured).map(o => o.label), ['Ingen', 'Människa', 'Robo', 'Carl', 'Design'], 'Assigned in the settings: the configured names');
@@ -743,6 +804,41 @@ pendingSaves.__resetForTest();
   eq(assignedEntry('unknown', configured), null, 'assignedEntry: unknown value → no icon');
   eq(writerLabel('code', configured), 'Robo', 'writerLabel: the queue banner uses the configured name');
   eq(writerLabel('unknown', configured), 'En agent', 'writerLabel: unknown writer → An agent');
+
+  // The front of the card: only the icon as long as it is enough to tell who it is.
+  const onCard = (raw: unknown, values: (string | null | undefined)[]) => values.map(v => { const a = assignedOnCard(v, readTeam(raw)); return a && [a.icon, a.label, a.showName]; });
+  eq(onCard([person('human', 'Robin'), agent('code', 'Codex')], ['human', 'code', 'chat', '', null, undefined]),
+    [['user', 'Robin', false], ['bot', 'Codex', false], ['message-circle', 'Chat', false], null, null, null], 'card: one person and one agent, only icons');
+  eq(onCard([agent('codex', 'Codex')], ['human', 'code', 'codex', 'chat']),
+    [['user', 'Människa', false], ['bot', 'Code', true], ['bot', 'Codex', true], ['message-circle', 'Chat', false]], 'card: two agents with the same icon have their names, the others not');
+  eq(onCard([person('kim', 'Kim')], ['human', 'kim', 'code']), [['user', 'Människa', true], ['user', 'Kim', true], ['bot', 'Code', false]], 'card: two people have their names');
+  eq(onCard([], ['Grok', 'constructor', '__proto__']), [[null, 'Grok', true], [null, 'constructor', true], [null, '__proto__', true]], 'card: an unknown value is shown as it is written');
+
+  // The filter: values that are not in the list come last, once each, and so does the one that is
+  // chosen, when somebody has been removed while the filter is on them.
+  const tail = (values: (string | undefined)[], chosen = '') => assignedFilterOptions(configured, values, chosen).slice(5).map(o => [o.value, o.label]);
+  eq(tail(['Grok', 'code', 'grok', undefined, '', 'ingen', 'constructor']), [['ingen', 'Ej tilldelad'], ['grok', 'Grok'], ['constructor', 'constructor']], 'filter: unknown values last, as they are written');
+  eq(tail([], 'kim'), [['ingen', 'Ej tilldelad'], ['kim', 'kim']], 'filter: the chosen value stays in the list when nobody has it');
+  eq([tail([], 'ingen').length, tail([], 'code').length], [1, 1], 'CONTROL a chosen value that is in the list is not added');
+
+  // The default assignee is one setting for all projects, and the people are the project's.
+  const withCodex = readTeam([agent('codex', 'Codex')]);
+  eq([assignedForNew('codex', withCodex), assignedForNew('codex', readTeam([])), assignedForNew('', withCodex), assignedForNew('human', withCodex), assignedForNew('constructor', withCodex)],
+    ['codex', 'code', '', 'human', 'code'], 'assignedForNew: somebody who is not in this project becomes code');
+
+  // A field for a name in the settings.
+  const kim = readTeam([person('kim', 'Kim')]).get('kim')!, code = configured.get('code')!, design = configured.get('design')!;
+  const does = (m: typeof kim, text: string) => { const op = renameOp(m, text); return op && [op.action, op.action === 'rename' ? op.name : op.action === 'delete' ? op.member.id : null]; };
+  eq([does(code, ' Codex '), does(code, ' Robo '), does(code, ' '), does(design, ''), does(kim, '')],
+    [['rename', 'Codex'], null, ['delete', 'code'], null, ['rename', '']], 'renameOp: an empty field gives a built-in one its usual name, and the server refuses it for another');
+
+  // The server's refusals in the settings. The built-in ones have their label in the language.
+  const refused = (code: string, params: object, status = 409) => teamErrorText({ status, body: { error: 'English', code, params }, message: 'English' }, configured);
+  eq(refused('team-name-same', { id: 'human', who: 'human' }), 'Människa heter redan så.', 'teamErrorText: a built-in one without a name');
+  eq(refused('team-name-same', { id: 'code', who: 'Robo' }), 'Robo heter redan så.', 'teamErrorText: one with a name');
+  eq(teamErrorText({ status: 423, body: {}, message: '423' }, configured), t('columnForm.stillPaused'), 'teamErrorText: the project still commits');
+  eq(teamErrorText({ message: 'Failed to fetch' }, configured), t('columnForm.noServer'), 'teamErrorText: no answer');
+  eq(teamErrorText({ status: 500, body: { error: 'x' }, message: 'x' }, configured), 'Kunde inte spara ändringen: x', 'teamErrorText: another error');
 }
 
 // ── boardFilter.ts ── The expected values are written out, not worked out from the
@@ -928,34 +1024,35 @@ pendingSaves.__resetForTest();
   eq(normalizeDefaultAssigned('chat'), 'chat', 'defaultAssigned: a known value is kept');
   eq(normalizeDefaultAssigned('human'), 'human', 'defaultAssigned: human is kept');
   eq(normalizeDefaultAssigned('människa'), 'human', 'defaultAssigned: a stored människa is read as human');
-  eq(normalizeDefaultAssigned('robot'), 'code', 'defaultAssigned: unknown value → code');
+  eq(normalizeDefaultAssigned('codex'), 'codex', 'defaultAssigned: somebody that only some projects have is kept');
+  eq(normalizeDefaultAssigned('not an id'), 'code', 'defaultAssigned: something that is not an id → code');
   eq(normalizeDefaultAssigned('ingen'), 'code', 'defaultAssigned: the filter value "ingen" cannot be assigned → code');
   eq(normalizeDefaultAssigned(['chat']), 'code', 'defaultAssigned: wrong type → code');
 
-  eq(settingsFromUiState(null), { defaultAssigned: 'code', theme: 'system' }, 'settingsFromUiState: no answer → the default');
-  eq(settingsFromUiState({ hiddenProjects: [] }), { defaultAssigned: 'code', theme: 'system' }, 'settingsFromUiState: a state without the key → the default');
-  eq(settingsFromUiState({ defaultAssigned: '' }), { defaultAssigned: '', theme: 'system' }, 'settingsFromUiState: None is kept');
-  eq(settingsFromUiState({ defaultAssigned: 'design', doneKeep: 20 }), { defaultAssigned: 'design', theme: 'system' },
+  eq(settingsFromUiState(null), { defaultAssigned: 'code', theme: 'system', boardName: 'Wahssboard' }, 'settingsFromUiState: no answer → the default');
+  eq(settingsFromUiState({ hiddenProjects: [] }), { defaultAssigned: 'code', theme: 'system', boardName: 'Wahssboard' }, 'settingsFromUiState: a state without the key → the default');
+  eq(settingsFromUiState({ defaultAssigned: '' }), { defaultAssigned: '', theme: 'system', boardName: 'Wahssboard' }, 'settingsFromUiState: None is kept');
+  eq(settingsFromUiState({ defaultAssigned: 'design', doneKeep: 20 }), { defaultAssigned: 'design', theme: 'system', boardName: 'Wahssboard' },
     'settingsFromUiState: only the fields the module knows are included');
 
   const storage = (start?) => {
     const m = new Map(Object.entries(start || {}));
     return { m, getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); } };
   };
-  eq(readCachedSettings(storage()), { defaultAssigned: 'code', theme: 'system' }, 'readCachedSettings: empty cache → the default');
-  eq(readCachedSettings(storage({ 'wahss.settings': '{"defaultAssigned":"chat"}' })), { defaultAssigned: 'chat', theme: 'system' },
+  eq(readCachedSettings(storage()), { defaultAssigned: 'code', theme: 'system', boardName: 'Wahssboard' }, 'readCachedSettings: empty cache → the default');
+  eq(readCachedSettings(storage({ 'wahss.settings': '{"defaultAssigned":"chat"}' })), { defaultAssigned: 'chat', theme: 'system', boardName: 'Wahssboard' },
     'readCachedSettings: reads the key wahss.settings');
-  eq(readCachedSettings(storage({ 'wahss.settings': '{"defaultAssigned":""}' })), { defaultAssigned: '', theme: 'system' },
+  eq(readCachedSettings(storage({ 'wahss.settings': '{"defaultAssigned":""}' })), { defaultAssigned: '', theme: 'system', boardName: 'Wahssboard' },
     'readCachedSettings: None is kept through the cache');
-  eq(readCachedSettings(storage({ 'wahss.settings': '{broken' })), { defaultAssigned: 'code', theme: 'system' },
+  eq(readCachedSettings(storage({ 'wahss.settings': '{broken' })), { defaultAssigned: 'code', theme: 'system', boardName: 'Wahssboard' },
     'readCachedSettings: broken JSON → the default');
-  eq(readCachedSettings({ getItem() { throw new Error('private mode'); } }), { defaultAssigned: 'code', theme: 'system' },
+  eq(readCachedSettings({ getItem() { throw new Error('private mode'); } }), { defaultAssigned: 'code', theme: 'system', boardName: 'Wahssboard' },
     'readCachedSettings: storage that throws → the default');
 
   const l = storage();
   writeCachedSettings(l, { defaultAssigned: 'människa', doneKeep: 50 });
-  eq(l.m.get('wahss.settings'), '{"defaultAssigned":"human","theme":"system"}', 'writeCachedSettings: stores only the fields the module knows (not doneKeep), and människa as human');
-  eq(readCachedSettings(l), { defaultAssigned: 'human', theme: 'system' }, 'writeCachedSettings → readCachedSettings: the value comes back');
+  eq(l.m.get('wahss.settings'), '{"defaultAssigned":"human","theme":"system","boardName":"Wahssboard"}', 'writeCachedSettings: stores only the fields the module knows (not doneKeep), and människa as human');
+  eq(readCachedSettings(l), { defaultAssigned: 'human', theme: 'system', boardName: 'Wahssboard' }, 'writeCachedSettings → readCachedSettings: the value comes back');
   let threw = false;
   try { writeCachedSettings({ setItem() { throw new Error('full'); } }, { defaultAssigned: 'chat' }); } catch { threw = true; }
   eq(threw, false, 'writeCachedSettings: storage that throws does not stop the app');
@@ -964,7 +1061,7 @@ pendingSaves.__resetForTest();
 // ── settings.ts: no storage at all ── App sends null when the browser refuses access to
 // localStorage.
 {
-  eq(readCachedSettings(null), { defaultAssigned: 'code', theme: 'system' }, 'readCachedSettings: null as storage → the default');
+  eq(readCachedSettings(null), { defaultAssigned: 'code', theme: 'system', boardName: 'Wahssboard' }, 'readCachedSettings: null as storage → the default');
   let threw = false;
   try { writeCachedSettings(null, { defaultAssigned: 'chat' }); } catch { threw = true; }
   eq(threw, false, 'writeCachedSettings: null as storage does not stop the app');
@@ -1127,6 +1224,37 @@ pendingSaves.__resetForTest();
   eq(readings.begin() !== null, true, 'oneAtATime: the next one starts when the reading has ended');
 }
 
+// ── panelSize.ts: the size of the card panel, in this browser ──
+{
+  const owned = globalThis.localStorage;
+  const m = installStorage();
+  eq(readPanelLarge(), false, 'panelSize: at the side the first time');
+  savePanelLarge(true);
+  eq([m.get(PANEL_SIZE_KEY), readPanelLarge()], ['large', true], 'panelSize: large is stored');
+  m.set(PANEL_SIZE_KEY, 'side');
+  eq(readPanelLarge(), false, 'panelSize: the choice of another tab applies to the next card');
+  m.set(PANEL_SIZE_KEY, 'huge');
+  eq(readPanelLarge(), false, 'panelSize: an unknown value gives the side');
+
+  // A full disk: reading gives the old value, but the last choice applies.
+  m.set(PANEL_SIZE_KEY, 'side');
+  const write = localStorage.setItem;
+  localStorage.setItem = () => { throw new Error('full'); };
+  savePanelLarge(true);
+  eq(readPanelLarge(), true, 'panelSize: a choice that could not be stored applies until the page is reloaded');
+  localStorage.setItem = write;
+  savePanelLarge(false);
+  eq([m.get(PANEL_SIZE_KEY), readPanelLarge()], ['side', false], 'panelSize: … and is forgotten when storing works again');
+  m.set(PANEL_SIZE_KEY, 'large');
+  eq(readPanelLarge(), true, 'panelSize: … so that the stored one is read');
+
+  globalThis.localStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } } as any;
+  eq(readPanelLarge(), false, 'panelSize: storage that throws gives the side');
+  savePanelLarge(true);
+  eq(readPanelLarge(), true, 'panelSize: … and the choice still applies');
+  globalThis.localStorage = owned;
+}
+
 // ── uiState.ts: the settings are read, not streamed ──
 {
   const page = new EventTarget() as any, real = globalThis.fetch;
@@ -1169,13 +1297,14 @@ pendingSaves.__resetForTest();
   eq(got, ['dark', 'light', 'new'], 'uiState: an older answer after a newer one is not used');
   // The collected changes: sent together, one write at a time, and the next read is told
   // although the server's state looks the same as before.
-  const put2 = async () => { await new Promise(r => setTimeout(r, 130)); return asked.shift()!; };
   pushUiPatch({ theme: 'mine' }); pushUiPatch({ projectOrder: ['a'] });
   shown();
   eq(asked.length, 0, 'uiState: no read while a change waits to be sent');
-  const one = await put2();
+  await until(() => asked.length > 0);
+  const one = asked.shift()!;
   pushUiPatch({ theme: 'mine again' });
-  eq([one.method, one.body, await put2()], ['PUT', { patch: { theme: 'mine', projectOrder: ['a'] } }, undefined], 'uiState: changes are sent together, and the next write waits for the one that is out');
+  await sleep(130);
+  eq([one.method, one.body, asked.length], ['PUT', { patch: { theme: 'mine', projectOrder: ['a'] } }, 0], 'uiState: changes are sent together, and the next write waits for the one that is out');
   pushUiPatch({ theme: 'last' });
   one.answer({}); await turn();
   const two = asked.shift()!;
@@ -1299,17 +1428,164 @@ pendingSaves.__resetForTest();
   eq(resolveTheme('dark', true), 'dark', 'resolveTheme: forced dark, dark system');
   eq(resolveTheme('broken', true), 'dark', 'resolveTheme: an unknown choice acts like follow the system');
 
-  eq(settingsFromUiState({ theme: 'dark' }), { defaultAssigned: 'code', theme: 'dark' }, 'settingsFromUiState: the theme is read from ui-state');
-  eq(settingsFromUiState({ theme: 'sepia', defaultAssigned: 'chat' }), { defaultAssigned: 'chat', theme: 'system' },
+  eq(settingsFromUiState({ theme: 'dark' }), { defaultAssigned: 'code', theme: 'dark', boardName: 'Wahssboard' }, 'settingsFromUiState: the theme is read from ui-state');
+  eq([undefined, null, 7, '', '   ', ' Acme \n AB ', 'x'.repeat(50)].map(boardName => settingsFromUiState({ boardName }).boardName),
+    ['Wahssboard', 'Wahssboard', 'Wahssboard', '', '', 'Acme AB', 'x'.repeat(40)], 'settingsFromUiState: the name in the header; empty is a choice');
+  eq(settingsFromUiState({ theme: 'sepia', defaultAssigned: 'chat' }), { defaultAssigned: 'chat', theme: 'system', boardName: 'Wahssboard' },
     'settingsFromUiState: unknown theme → follow the system, other fields untouched');
   const m = new Map();
   const storage = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); } };
   writeCachedSettings(storage, { defaultAssigned: '', theme: 'light' });
-  eq(m.get('wahss.settings'), '{"defaultAssigned":"","theme":"light"}', 'writeCachedSettings: the theme is stored in the cache');
-  eq(readCachedSettings(storage), { defaultAssigned: '', theme: 'light' }, 'readCachedSettings: the theme comes back from the cache');
+  eq(m.get('wahss.settings'), '{"defaultAssigned":"","theme":"light","boardName":"Wahssboard"}', 'writeCachedSettings: the theme is stored in the cache');
+  eq(readCachedSettings(storage), { defaultAssigned: '', theme: 'light', boardName: 'Wahssboard' }, 'readCachedSettings: the theme comes back from the cache');
   // index.html reads the key wahss.settings and the field theme before the first render, so
   // the form of the cache is a contract.
   eq(JSON.parse(m.get('wahss.settings')).theme, 'light', 'the cache has the field theme, which index.html reads');
+}
+
+// ── The row of columns (lib/columnRow.ts) ──
+{
+  const col = (id: string, custom = false) => ({ id, name: id, custom, cards: [] });
+  const all = [col('discovery'), col('waiting'), col('later'), col('backlog'), col('doing'), col('own', true), col('review'), col('done')];
+  const optionalIds = new Set(['discovery', 'waiting', 'later']);
+  const row = (collapsed: string[], { listId = null, columns = all }: { listId?: string | null; columns?: typeof all } = {}) =>
+    columnRow(columns, { collapsedIds: new Set(collapsed), optionalIds, listId }).map(i => `${i.kind}:${i.columns.map(c => c.id).join('+')}`);
+  const open = (...ids: string[]) => ids.map(id => `column:${id}`);
+
+  eq(all.filter(c => canCollapse(c, optionalIds)).map(c => c.id), ['discovery', 'waiting', 'later', 'own', 'review', 'done'], 'canCollapse: every column but Backlog and Doing');
+  eq(all.filter(c => columnActions(c, optionalIds).remove).map(c => c.id), ['discovery', 'waiting', 'later', 'own'], 'columnActions: Review and Done can be collapsed but never deleted');
+  eq(all.filter(c => collapsesToRight(c.id)).map(c => c.id), ['review', 'done'], 'collapsesToRight: Review and Done');
+
+  eq(row([]), open(...all.map(c => c.id)), 'columnRow: nothing collapsed');
+  eq(row(['done']), [...open('discovery', 'waiting', 'later', 'backlog', 'doing', 'own', 'review'), 'spine:done'], 'columnRow: Done goes last');
+  eq(row(['review']), [...open('discovery', 'waiting', 'later', 'backlog', 'doing', 'own', 'done'), 'spine:review'], 'columnRow: Review goes last, after the open Done');
+  eq(row(['done', 'own', 'review', 'waiting']), ['rail:waiting+own', ...open('discovery', 'later', 'backlog', 'doing'), 'rail:review+done'], 'columnRow: a strip on each side, in the order of the board');
+  eq(row(['doing', 'backlog', 'no-such']), open(...all.map(c => c.id)), 'columnRow: Backlog, Doing and an unknown id stay open');
+  eq(row(['own', 'done'], { columns: [col('own', true), col('done')] }), ['spine:own', 'spine:done'], 'columnRow: with nothing open the two sides are still two strips');
+  for (const collapsed of [[], ['done', 'waiting'], ['review', 'done', 'own']]) {
+    eq(row(collapsed, { listId: 'backlog' }), ['rail:discovery+waiting+later', 'list:backlog', 'rail:doing+own+review+done'], `columnRow: the list view does not follow what is collapsed (${collapsed.join(' ')})`);
+  }
+  eq(row([], { listId: 'discovery' }), ['rail:waiting+later', 'list:discovery', 'rail:backlog+doing+own+review+done'], 'columnRow: Discovery as a list');
+
+  const show = (left: number, width: number) => scrollToShow({ left, right: left + width }, { left: 0, right: 390 }, 12);
+  eq([show(12, 280), show(98, 280)], [0, 0], 'scrollToShow: in full view, nothing to scroll');
+  eq([show(334, 280), show(99, 280)], [236, 1], 'scrollToShow: past the end, just far enough');
+  eq([show(-100, 280), show(200, 500)], [-112, 188], 'scrollToShow: before the start, or wider than the row, from its start');
+
+  eq([...hiddenOnBoard(all, new Set(['done', 'review', 'doing', 'backlog', 'own', 'later', 'no-such']), optionalIds)], ['own', 'later', 'no-such'],
+    'hiddenOnBoard: only a column that can be hidden is, and an id that is not on the board is left alone');
+}
+
+// ── A drop placed again on a fresh board (lib/dropAgain.ts) ── A board is written as
+// `backlog: A B | doing: X`. A name that starts with H is a heading.
+{
+  type Cols = { id: string; writable: boolean; cards: { id: string; isHeader: boolean; title: string }[] }[];
+  const read = (text: string): Cols => text.split('|').map(part => {
+    const [id, cards] = part.split(':');
+    return { id: id.trim(), writable: id.trim() !== 'locked', cards: cards.trim().split(/\s+/).filter(Boolean).map(c => ({ id: c, isHeader: c.startsWith('H'), title: c })) };
+  });
+  const write = (columns: Cols | null) => columns && columns.map(c => `${c.id}: ${c.cards.map(k => k.id).join(' ')}`.trim()).join(' | ');
+  const start = 'backlog: A B C D H1 S1 S2 H2 T1 | doing: X Y | review: | done: K1 K2';
+  const row = (label: string, id: string, after: string, fresh: string, expected: string | null, before = start) =>
+    eq(write(dropAgain(id, read(before), read(after), read(fresh))), expected, `dropAgain: ${label}`);
+
+  const toDoing = 'backlog: B C D H1 S1 S2 H2 T1 | doing: X A Y | review: | done: K1 K2';
+  row('another card has moved', 'A', toDoing, 'backlog: A C D H1 S1 S2 H2 T1 | doing: X Y | review: B | done: K1 K2',
+    'backlog: C D H1 S1 S2 H2 T1 | doing: X A Y | review: B | done: K1 K2');
+  row('a new card next to the neighbour, and one that is gone', 'A', toDoing, 'backlog: A N C H1 S1 S2 H2 T1 | doing: N2 X N3 Y | review: | done: K2',
+    'backlog: N C H1 S1 S2 H2 T1 | doing: N2 X A N3 Y | review: | done: K2');
+  row('the card above is gone, the one below is there', 'A', toDoing, 'backlog: A B C D H1 S1 S2 H2 T1 | doing: Y | review: X | done: K1 K2',
+    'backlog: B C D H1 S1 S2 H2 T1 | doing: A Y | review: X | done: K1 K2');
+  row('both neighbours are gone', 'A', toDoing, 'backlog: A B C D H1 S1 S2 H2 T1 | doing: Z | review: X Y | done: K1 K2', null);
+  row('the neighbours have changed places', 'A', toDoing, 'backlog: A B C D H1 S1 S2 H2 T1 | doing: Y X | review: | done: K1 K2', null);
+  row('last in the column, somebody else has put a card there', 'A', 'backlog: B C D H1 S1 S2 H2 T1 | doing: X Y A | review: | done: K1 K2',
+    'backlog: A B C D H1 S1 S2 H2 T1 | doing: X Y N | review: | done: K1 K2', 'backlog: B C D H1 S1 S2 H2 T1 | doing: X Y A N | review: | done: K1 K2');
+  row('last in the column, the last card is gone', 'A', 'backlog: B C D H1 S1 S2 H2 T1 | doing: X Y A | review: | done: K1 K2',
+    'backlog: A B C D H1 S1 S2 H2 T1 | doing: X | review: Y | done: K1 K2', null);
+  row('first in the column, somebody else has put a card there', 'A', 'backlog: B C D H1 S1 S2 H2 T1 | doing: X Y | review: | done: A K1 K2',
+    'backlog: A C D H1 S1 S2 H2 T1 | doing: X Y | review: | done: B K1 K2', 'backlog: C D H1 S1 S2 H2 T1 | doing: X Y | review: | done: A B K1 K2');
+  row('an empty column that has got a card', 'A', 'backlog: B C D H1 S1 S2 H2 T1 | doing: X Y | review: A | done: K1 K2',
+    'backlog: A C D H1 S1 S2 H2 T1 | doing: X Y | review: B | done: K1 K2', 'backlog: C D H1 S1 S2 H2 T1 | doing: X Y | review: A B | done: K1 K2');
+  row('a new heading above the neighbour', 'A', toDoing, 'backlog: A B C D H1 S1 S2 H2 T1 | doing: H9 X Y | review: | done: K1 K2', null);
+  row('a new heading between, only the card below is left', 'A', toDoing, 'backlog: A B C D H1 S1 S2 H2 T1 | doing: H9 Y | review: X | done: K1 K2', null);
+
+  row('a new heading above the neighbour, and the card below has moved', 'A', 'backlog: B | doing: W X A Y Z', 'backlog: A B | doing: Y W H9 X Z', null, 'backlog: A B | doing: W X Y Z');
+
+  const down = 'backlog: B C D A H1 S1 S2 H2 T1 | doing: X Y | review: | done: K1 K2';
+  row('within the column, another card has moved past both places', 'A', down, 'backlog: T1 A B C D H1 S1 S2 H2 | doing: X Y | review: | done: K1 K2',
+    'backlog: T1 B C D A H1 S1 S2 H2 | doing: X Y | review: | done: K1 K2');
+  row('the same card moved within the column', 'A', toDoing, 'backlog: B C A D H1 S1 S2 H2 T1 | doing: X Y | review: | done: K1 K2', null);
+  row('it changed places with the next one, and either may have moved', 'A', toDoing, 'backlog: B A C D H1 S1 S2 H2 T1 | doing: X Y | review: | done: K1 K2', null);
+  row('the same card moved to another column', 'A', toDoing, 'backlog: B C D H1 S1 S2 H2 T1 | doing: X Y | review: A | done: K1 K2', null);
+  row('the same card moved to where it was dropped', 'A', toDoing, toDoing, null);
+  row('the card is gone', 'A', toDoing, 'backlog: B C D H1 S1 S2 H2 T1 | doing: X Y | review: | done: K1 K2', null);
+  row('the column is gone', 'A', toDoing, 'backlog: A B C D H1 S1 S2 H2 T1 | review: X Y | done: K1 K2', null);
+  row('the column can no longer be written to', 'A', 'backlog: B | locked: X A', 'backlog: A B | locked: X', null, 'backlog: A B | locked: X');
+
+  const section = 'backlog: A B C D H2 T1 | doing: X Y H1 S1 S2 | review: | done: K1 K2';
+  row('section: another card has moved, and the order within it is new', 'H1', section, 'backlog: A C D H1 S2 S1 H2 T1 | doing: X Y | review: B | done: K1 K2',
+    'backlog: A C D H2 T1 | doing: X Y H1 S2 S1 | review: B | done: K1 K2');
+  row('section: it goes last also when there is a new card', 'H1', section, 'backlog: A B C D H1 S1 S2 H2 T1 | doing: X Y N | review: | done: K1 K2',
+    'backlog: A B C D H2 T1 | doing: X Y N H1 S1 S2 | review: | done: K1 K2');
+  row('section: an empty column that has got a card, which is not taken over', 'H1', 'backlog: A B C D H2 T1 | doing: X Y | review: H1 S1 S2 | done: K1 K2',
+    'backlog: A B C D H1 S1 S2 H2 T1 | doing: Y | review: X | done: K1 K2', 'backlog: A B C D H2 T1 | doing: Y | review: X H1 S1 S2 | done: K1 K2');
+  row('section: a card that has left it stays where it was put', 'H1', section, 'backlog: A B C D H1 S2 H2 T1 | doing: S1 X Y | review: | done: K1 K2',
+    'backlog: A B C D H2 T1 | doing: S1 X Y H1 S2 | review: | done: K1 K2');
+  row('section: a card that somebody has put in it', 'H1', section, 'backlog: A C D H1 S1 S2 B H2 T1 | doing: X Y | review: | done: K1 K2', null);
+  row('section: the next heading is gone', 'H1', section, 'backlog: A B C D H1 S1 S2 T1 | doing: X Y | review: | done: K1 K2', null);
+  row('section: moved within the column by somebody else', 'H1', section, 'backlog: A B C D H2 T1 H1 S1 S2 | doing: X Y | review: | done: K1 K2', null);
+  const above = 'backlog: A B C D H2 T1 H1 S1 S2 H3 U1';
+  row('section: before a heading, a new card last in the section above', 'H1', 'backlog: A B C D H2 T1 H1 S1 S2 H3 U1', 'backlog: A B C D H1 S1 S2 H2 T1 N H3 U1',
+    'backlog: A B C D H2 T1 N H1 S1 S2 H3 U1', 'backlog: A B C D H1 S1 S2 H2 T1 H3 U1');
+  row('section: the heading is gone', 'H1', above, 'backlog: A B C D S1 S2 H2 T1 H3 U1', null, 'backlog: A B C D H1 S1 S2 H2 T1 H3 U1');
+  const asCard = read(start); asCard[0].cards[4].isHeader = false;
+  eq(dropAgain('H1', read(start), read(section), asCard), null, 'dropAgain: section: the heading is a card now');
+
+  // Whatever the others do, every card is there once, theirs are left where they were, and
+  // the dragged one ends up next to a neighbour it was dropped beside.
+  let seed = 7, landed = 0, refused = 0;
+  const bad = new Set<string>();
+  const rnd = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const shift = (columns: Cols, id: string) => {
+    const next = columns.map(c => ({ ...c, cards: c.cards.filter(k => k.id !== id) }));
+    const card = columns.flatMap(c => c.cards).find(k => k.id === id)!, col = next[rnd(next.length)];
+    col.cards.splice(rnd(col.cards.length + 1), 0, card);
+    return next;
+  };
+  const cards = ['A', 'B', 'C', 'D', 'S1', 'S2', 'T1', 'X', 'Y', 'K1', 'K2'];
+  for (let i = 0; i < 5000; i++) {
+    const before = read(start), id = cards[rnd(cards.length)], after = shift(before, id);
+    let fresh = before;
+    for (let n = 1 + rnd(3); n > 0; n--) { let other = id; while (other === id) other = cards[rnd(cards.length)]; fresh = shift(fresh, other); }
+    const out = dropAgain(id, before, after, fresh);
+    if (!out) { refused++; continue; }
+    landed++;
+    const rest = (columns: Cols) => write(columns.map(c => ({ ...c, cards: c.cards.filter(k => k.id !== id) })));
+    if (rest(out) !== rest(fresh)) bad.add('the others were moved');
+    if (out.flatMap(c => c.cards).length !== fresh.flatMap(c => c.cards).length) bad.add('a card is missing or there twice');
+    const place = (columns: Cols) => { const col = columns.find(c => c.cards.some(k => k.id === id))!, at = col.cards.findIndex(k => k.id === id); return [col.id, col.cards[at - 1]?.id, col.cards[at + 1]?.id]; };
+    const [col, over, under] = place(after), [col2, over2, under2] = place(out);
+    if (col !== col2 || !(over === over2 || under === under2)) bad.add('not where it was dropped');
+  }
+  eq([...bad], [], 'dropAgain: random moves by others');
+  truthy(landed > 2000 && refused > 100, `dropAgain: the random test both lands and refuses (${landed}, ${refused})`);
+}
+
+// ── A drop on an open Review or Done (lib/columnDrop.ts) ──
+{
+  const cards = [{ id: 'a', top: 100, bottom: 150 }, { id: 'b', top: 160, bottom: 210 }, { id: 'c', top: 220, bottom: 270 }];
+  const box = { top: 50, bottom: 400 };
+  const at = (y: number, held: DropPlace | null = null, active = 'x') => dropPlace(y, box, cards, active, held);
+  const held = { before: null, below: 230, lowest: 260 };
+  eq(dropPlace(300, box, [], 'x', null), { before: null }, 'dropPlace: an empty column');
+  eq([at(80), at(300)], [{ before: null }, { before: null, below: 270, lowest: 300 }], 'dropPlace: above and below the cards it goes first');
+  eq([at(120), at(260)], [null, null], 'dropPlace: on a card the card decides, also on the last one');
+  eq([at(155), at(215)], [{ before: 'b' }, { before: 'c' }], 'dropPlace: between two cards it goes there');
+  eq([at(155, null, 'b'), at(215, null, 'c')], [{ before: 'c' }, null], 'dropPlace: the dragged card is not a place of its own');
+  eq([at(260, held), at(265, held), at(256, held)], [held, { ...held, lowest: 265 }, held], 'dropPlace: first is held although the last card is there now');
+  eq([at(253, held), at(225, held)], [null, null], 'dropPlace: until the pointer moves up, or is above where the cards ended');
+  eq([45, 405].map(y => dropPlace(y, box, [...cards, { id: 'd', top: 30, bottom: 48 }, { id: 'e', top: 390, bottom: 440 }], 'x', null)), [{ before: null }, { before: null }],
+    'dropPlace: on the heading and the foot it goes first, whatever card is behind them');
 }
 
 // ── The column form (lib/columnForm.ts) ── The texts are compared with the language files,
@@ -2038,7 +2314,7 @@ async function newWorld(ids = ['a', 'b'], { rich = false }: { rich?: boolean } =
       const [col] = drawn.columns, cards = [...col.cards].reverse();
       const mtime = drawn.mtime;
       put({ ...drawn, columns: [{ ...col, cards }] });
-      v.own(() => saveBoard('P', { mtime, columns: [{ id: col.id, cards: cards.map((k: any) => ({ id: k.id })) }] }));
+      v.own(() => saveBoard('P', { mtime, columns: [{ id: col.id, cards: cards.map((k: any) => ({ id: k.id })) }] }, async () => (await getBoard('P')).mtime));
     },
     // A card disappears from the file (an agent, git).
     vanish(id: string) { delete file.cards[id]; file.m += 10; },
@@ -2854,10 +3130,15 @@ await inWorld(async v => {
 
 // The rules for comments (lib/comments.ts).
 {
-  const names = normalizeAgentNames({ code: 'Robo' });
+  const names = readTeam([{ id: 'code', kind: 'agent', name: 'Robo' }]);
   eq([authorOf(names, 'human'), authorOf(names, 'code'), authorOf(names, 'chat'), authorOf(names, 'terminal'), authorOf(names, 'cowork'), authorOf(names, 'anna')],
     [{ icon: 'user', name: t('comments.you') }, { icon: 'bot', name: 'Robo' }, { icon: 'message-circle', name: 'Chat' }, { icon: 'terminal', name: 'Terminal' }, { icon: null, name: 'Cowork' }, { icon: null, name: 'anna' }],
     'comment: you, the agent with its name, the terminal, and an unknown id as it is');
+  const who = (raw: unknown, id = 'human') => { const a = authorOf(readTeam(raw), id); return [a.icon, a.name]; };
+  const kim = { id: 'kim', kind: 'person', name: 'Kim' };
+  eq([who([{ id: 'human', kind: 'person', name: 'Robin' }]), who([kim]), who([{ id: 'codex', kind: 'agent', name: 'Codex' }]), who([kim], 'kim')],
+    [['user', 'Robin'], ['user', 'Människa'], ['user', 'Du'], ['user', 'Kim']], 'comment: human has the name, and is only You when the project has one person');
+  eq([who([], 'constructor'), who([], '__proto__')], [[null, 'constructor'], [null, '__proto__']], 'comment: a word that an object has is only text');
   eq([shortTime('2026-12-24 09:00'), shortTime('2026-12-24 09:00:30+01:00'), shortTime('2026-12-24T09:00Z'), shortTime('yesterday'), shortTime('')], ['2026-12-24 09:00', '2026-12-24 09:00', '2026-12-24 09:00', 'yesterday', ''], 'comment: the time as it is, without seconds and zone, nothing is converted');
   eq([oneLine('  line one\nline two\r\nthree  '), NEWEST], ['line one<br>line two<br>three', 5], 'comment: a comment is one line in the file, and five are shown first');
   eq(editableComment('<strong>bold</strong><br>line'), '<strong>bold</strong><br>line', 'comment: a text with formatting is edited as it is');
@@ -3025,6 +3306,19 @@ await withPausedServer(async () => {
   answer.push([409, { error: 'x', diskMtime: 5 }], [200, { card: {}, mtime: 9 }]);
   await patchCard('Q', 'A', { title: 't', mtime: 1 }, null, false, async () => 6);
   eq(bodies[4], { title: 't', mtime: 6 }, 'retry: a hook that only gives an mtime works too');
+  // A write without a hook. Without an mtime the server worked it out from the file, and nothing was
+  // saved, so it is sent once more.
+  const attempts = async (updates: Record<string, unknown>, ...answers: [number, any][]) => {
+    bodies.length = answer.length = 0;
+    answer.push(...answers);
+    const status = await patchCard('Q', 'A', updates, null).then(() => 200, (e: any) => e.status);
+    return [status, bodies.length];
+  };
+  const [stale, saved]: [number, any][] = [[409, { error: 'x', diskMtime: 5 }], [200, { card: {}, mtime: 9 }]];
+  eq(await attempts({ itemKey: 'k', itemDone: true }, stale, saved), [200, 2], 'retry: a write without an mtime is sent again when the file was saved meanwhile');
+  eq(await attempts({ itemKey: 'k', itemDone: true }, stale, stale, saved), [409, 2], 'retry: ...but only once');
+  eq(await attempts({ itemKey: 'k', itemDone: true }, [409, { error: 'x', code: 'item-unknown' }], saved), [409, 1], 'retry: ...and not when the item is gone');
+  eq(await attempts({ title: 't', mtime: 1 }, stale, saved), [409, 1], 'retry: a write with an mtime goes to the user');
   globalThis.fetch = real;
 });
 

@@ -13,6 +13,10 @@
 //       answer changes it
 //   L8  a card's warning, an error from the server in the panel and an unreadable PLAN.md are
 //       shown in Swedish, although the server only sends a code
+//   L9  the Swedish texts are fetched first when they are used, and until they are here nothing
+//       is drawn: no English on the way
+//   L10 the file cannot be fetched: the board is in English, and a change of language leaves
+//       the old one
 
 /* global document, window */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -62,7 +66,7 @@ try {
   eq(await page.locator('[data-fidelity="archive-open"]').innerText(), en.toolbar.archive, 'L1: the toolbar is in English');
   await openMenu(page);
   eq(await languageList(page).inputValue(), 'system', 'L1: the language setting is on System');
-  eq(await languageList(page).locator('option').allInnerTexts(), [en.language.system, en.language.en, en.language.sv], 'L1: the choices in the list');
+  eq(await languageList(page).locator('option').allInnerTexts(), Object.values(en.language), 'L1: the choices in the list');
 
   await languageList(page).selectOption('sv');
   truthy(await until(async () => (await button(page)) === sv.settings.title, 3000), 'L2: the texts change at once');
@@ -157,6 +161,58 @@ try {
   const end = sv.serverText['plan-column-twice'].split('). ')[1];
   truthy(await until(async () => { const b = await page4.locator('body').innerText(); return b.includes(beginning) && b.includes(end); }, 15000), 'L8: an unreadable PLAN.md in Swedish');
   await ctx4.close();
+
+  writeFileSync(rig.planPath, PLAN, 'utf8');
+
+  // From here the server never answers with a choice: each device has its own in the cache.
+  const languageFile = /\/assets\/sv-[^/]+\.js$/;
+  const device = async (cached: string, onFile: (route: any) => Promise<unknown>) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US' });
+    const p = await context.newPage();
+    p.on('pageerror', e => errors.push(String(e)));
+    const fetched: string[] = [];
+    p.on('request', r => { if (languageFile.test(r.url())) fetched.push(r.url()); });
+    await p.route(languageFile, onFile);
+    await p.route('**/api/ui-state**', route => route.abort());
+    await p.addInitScript(c => {
+      if (!localStorage.getItem('wahss.language')) localStorage.setItem('wahss.language', c);
+      const seen: string[] = [];
+      (window as any).__seen = seen;
+      new MutationObserver(() => {
+        for (const el of document.querySelectorAll('[aria-label]')) seen.push(el.getAttribute('aria-label')!);
+      }).observe(document, { childList: true, subtree: true, attributes: true });
+    }, cached);
+    await p.goto(`${rig.url}/#project=${PROJECT}`);
+    return { context, p, fetched };
+  };
+  let letGo;
+  const waiting = new Promise(r => { letGo = r; });
+  const slow = await device('sv', async route => { await waiting; return route.fallback(); });
+  truthy(await until(() => slow.fetched.length === 1, 10000), 'L9: a device in Swedish fetches the Swedish texts');
+  await slow.p.waitForTimeout(700);
+  eq(await slow.p.evaluate(() => [document.documentElement.lang, document.querySelector('#root').childElementCount]), ['sv', 0], 'L9: nothing is drawn while they are on their way');
+  letGo();
+  await ready(slow.p);
+  const seenSlow = await slow.p.evaluate(() => (window as any).__seen as string[]);
+  eq([seenSlow.includes(sv.settings.title), seenSlow.includes(en.settings.title)], [true, false], 'L9: the first text is Swedish, and English was never drawn');
+  await slow.context.close();
+
+  const broken = await device('en', route => route.abort());
+  await ready(broken.p);
+  eq(broken.fetched, [], 'L9: a device in English fetches no other texts');
+  await openMenu(broken.p);
+  await languageList(broken.p).selectOption('sv');
+  truthy(await until(() => broken.fetched.length > 0, 5000), 'L10 control: the choice fetches the file, and the fetch fails');
+  await broken.p.waitForTimeout(300);
+  eq([await button(broken.p), await lang(broken.p), await languageList(broken.p).inputValue()], [en.settings.title, 'en', 'sv'], 'L10: the board stays in English, and the choice is kept');
+  await broken.p.reload();
+  await ready(broken.p);
+  eq([await button(broken.p), await lang(broken.p)], [en.settings.title, 'en'], 'L10: after a reload the board opens in English');
+  await broken.p.unroute(languageFile);
+  await broken.p.reload();
+  await ready(broken.p);
+  eq(await button(broken.p), sv.settings.title, 'L10: when the file can be fetched again the board is in Swedish');
+  await broken.context.close();
 
   eq(errors, [], 'no page errors');
 } finally {

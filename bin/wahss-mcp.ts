@@ -6,6 +6,7 @@
 // Wahssboard server is not called at the start: if it is down the tools say so, and the
 // host still gets the list of them.
 
+import '../server/visible-output.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

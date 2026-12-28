@@ -41,8 +41,16 @@ export default function MarkdownText({ text, value, items, editing, disabled, ti
   useLayoutEffect(() => {
     const el = fieldRef.current;
     if (!el || (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content'))) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight + 2}px`;
+    const fit = () => {
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight + 2}px`;
+    };
+    fit();
+    // The width changes when the panel is made larger or smaller.
+    let width = el.clientWidth;
+    const watch = new ResizeObserver(() => { if (el.clientWidth !== width) { width = el.clientWidth; fit(); } });
+    watch.observe(el);
+    return () => watch.disconnect();
   }, [editing, value]);
 
   const head = (

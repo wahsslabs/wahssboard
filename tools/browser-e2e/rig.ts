@@ -97,14 +97,13 @@ export async function boxOf(locator) {
 //
 //   extraProjects  [{ name, planText, color? }], added after the main project
 //   uiState        written to ui-state.json before the server starts
-//   config         extra top-level keys in config.json, such as { agents: { code: 'Robin' } }
-//   archiveText    ARCHIVE.md next to the plan; without it there is none
+//   archiveText    PLAN-ARCHIVE.md next to the plan; without it there is none
 //   serverPath     another server/index.ts than the repo's, usually from codeCopy
-export async function startRig({ prefix, projectName, planText, archiveText = null, extraProjects = [], uiState = null, config = null, serverPath = SERVER }) {
+export async function startRig({ prefix, projectName, planText, archiveText = null, extraProjects = [], uiState = null, serverPath = SERVER }) {
   const dir = mkdtempSync(resolve(tmpdir(), `wahss-${prefix}-`));
   const projDir = resolve(dir, projectName);
   const planPath = resolve(projDir, 'PLAN.md');
-  const archivePath = resolve(projDir, 'ARCHIVE.md');
+  const archivePath = resolve(projDir, 'PLAN-ARCHIVE.md');
   const configPath = resolve(dir, 'config.json');
   mkdirSync(projDir, { recursive: true });
   writeFileSync(planPath, planText, 'utf8');
@@ -117,7 +116,7 @@ export async function startRig({ prefix, projectName, planText, archiveText = nu
     writeFileSync(extraPlan, extra.planText, 'utf8');
     projects.push({ name: extra.name, path: extraPlan, ...(extra.color ? { color: extra.color } : {}) });
   }
-  writeFileSync(configPath, JSON.stringify({ ...(config || {}), projects }), 'utf8');
+  writeFileSync(configPath, JSON.stringify({ projects }), 'utf8');
   if (uiState) {
     mkdirSync(resolve(dir, 'logs'), { recursive: true });
     writeFileSync(resolve(dir, 'logs', 'ui-state.json'), JSON.stringify(uiState), 'utf8');

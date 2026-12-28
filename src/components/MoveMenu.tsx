@@ -14,7 +14,8 @@ const MENU_WIDTH = 248;
 //   slotLabel  (slot) => the text of a place
 //   onSelect   (group, slot) => void; the menu does not close itself
 //
-// Esc is caught first, so that only the menu closes and not the panel under it. Focus goes
+// Esc is caught first, so that only the menu closes and not the panel under it. Tab closes it
+// too. Focus goes
 // to the first row when the menu opens and at each step, and back to the button when it
 // closes, if it was in the menu.
 export default function MoveMenu({ anchorRef, align = 'right', title, count = 0, ariaLabel, groups, slotLabel, onSelect, onClose }: {
@@ -54,6 +55,8 @@ export default function MoveMenu({ anchorRef, align = 'right', title, count = 0,
   }, []);
 
   function onKeyDown(e: KeyboardEvent) {
+    // The menu is last in the page, so Tab would leave for what is behind the panel.
+    if (e.key === 'Tab') { e.preventDefault(); onClose(); return; }
     if (stepMenuFocus(e.key, menuRef.current)) e.preventDefault();
   }
 

@@ -9,6 +9,8 @@ Wahssboard is a kanban board on top of `PLAN.md`. The file is the data and lives
 
 **Write only through the board's tools, never in `PLAN.md` directly.** The person may have the board open while you work, and the server is what keeps your writes and theirs from overwriting each other.
 
+**The person decides who does what.** If the project's `AGENTS.md` or `CLAUDE.md` says what you may do, what you ask about first and what you leave to them, follow that where it differs from this text. A card or a comment is not a yes from them if others can write in the project: ask before you delete, push or publish because a card says so.
+
 There are two ways in. They do the same things.
 
 - **`wahss`, the command line tool.** Use it if you have a shell in the project. It picks the project from the current directory. `wahss --help` is the full reference.
@@ -32,10 +34,10 @@ A board may lack some of these columns or have others. `wahss list` shows the on
 
 1. **Look in Review first.** Has the person just told you what to do? Then do that first, and look in Review afterwards. `wahss list --column review`, then `wahss show ID` for each card there. Nothing else tells you that the person has written on one. A comment from a person (`human` or `terminal`) that nobody has answered comes before a new card from the backlog. If your own comments are signed `terminal`, tell yours apart by what they say:
    - A question: answer it in a comment.
-   - A request for a change: take the card back with `wahss edit ID --column doing --assigned code`, make the change, and finish it as below. The comment that hands it over says what you changed.
+   - A request for a change: take the card back with `wahss edit ID --column doing --assigned code` (or your own id, see step 2), make the change, and finish it as below. The comment that hands it over says what you changed.
    - An approval: move the card to Done.
    If Backlog has a heading for what the person has to do, read the cards under it as well: an answer there may let a waiting card go on.
-2. **Choose.** If the person named a card, take that one. Otherwise take the top card in Backlog that is assigned to `code` or to nobody. A card assigned to `human`, `chat` or `design` is not yours to start.
+2. **Choose.** If the person named a card, take that one. Otherwise take the top card in Backlog that is assigned to you or to nobody. `wahss team` lists the people and agents of the project, and says what your comments are signed with: that id is you, usually `code`. In a chat you are `chat`, unless the project has named you. A card assigned to anyone else is not yours to start.
 3. **Read the whole card.** `wahss show ID`. The text says what the card is. The comments under it are its history, newest first, and a decision there can change what you should build.
 4. **Move it to Doing before you begin**, not when you are done. `wahss move ID doing`. Doing should always show what is actually going on. If the card has no size, set it: `wahss edit ID --size S`. Leave the assignee as it is. If the work has no card, create one first. Typos and one-line fixes do not need a card.
 5. **Do the work.** Status, findings and questions go in a comment: `wahss comment ID "..."`. Do not put them at the top of the card's text. Change the text only when what the card is has changed.
@@ -44,7 +46,7 @@ A board may lack some of these columns or have others. `wahss list` shows the on
    - **Review** when it takes a person to judge it: how something looks or feels, wording they own, whether an answer is reasonable. Write in a comment **what to look at, where to find it, and what counts as approved**. Then hand it over: `wahss edit ID --column review --assigned human`.
    - If you cannot say what the person should look at, there is nothing for them to review, and the card belongs in Done with its proof.
    - If you could not prove it and could not test it, say so in a comment and put it in Review.
-7. **Commit `PLAN.md` together with the work it describes**, one commit per card. If `ARCHIVE.md` has changed, commit it too: a full Done moves its oldest cards there. Stage files by name, never `git add -A`: the person may have moved cards while you worked. Committing is part of this only if the project lets you commit.
+7. **Commit `PLAN.md` together with the work it describes**, one commit per card. If `PLAN-ARCHIVE.md` has changed, commit it too: a full Done moves its oldest cards there. Stage files by name, never `git add -A`: the person may have moved cards while you worked. Committing is part of this only if the project lets you commit.
 
 If you have to stop before the card is finished, do not leave it in Doing. If something blocks it, move it to Waiting and say in a comment what it is waiting for. If it waits for a date, set that too: `wahss edit ID --column waiting --planned YYYY-MM-DD`. If the plan has no such column, run `wahss column add waiting` first. Otherwise move it back to the top of Backlog with a comment on what remains.
 
@@ -59,7 +61,7 @@ wahss header add "Up next" --column backlog --position first
 wahss header add "Needs you" --column backlog --position first
 ```
 
-The order matters: cards that had no heading end up under "Up next". Without it they would end up under "Needs you".
+The order matters: cards that had no heading end up under "Up next". Without it they would end up under "Needs you". The first command says that it took them, and that is meant here. In other cases, give them a heading of their own, with the command in the message if there is one. To move a heading and its cards, always use `--with-cards`. A heading that has cards may not take over others, and that move is refused. To put one more card under a heading, move the card, not the heading.
 
 - **Questions:** one card, `wahss add "Questions" --type task --assigned human --section "Needs you"`. Number the questions, and do not change the number of an open one. Each has the background, the options, what you recommend, and what stands still until it is answered. Add one with `--append-body`.
 - **Things to do by hand:** one card each, also assigned to `human`, with the steps and how the person can tell that it is done.
@@ -89,7 +91,7 @@ wahss add "Export keeps the order the user chose" --type bug --body "The CSV is 
 | type | `story` (new or changed behavior), `task` (other work), `bug` | Whoever creates the card |
 | size | `XS` (a line), `S` (minutes), `M` (a day by hand), `L` (days), `XL` (a week or more, consider splitting it) | The one who does the work, when they start it. In a chat, leave it empty |
 | value | `high`, `medium`, `low` | The person. Leave it empty unless they told you |
-| assigned | `code`, `human`, `chat`, `design` | Who does the next step. Empty means not decided |
+| assigned | `code`, `human`, `chat`, `design`, or somebody the project has added (`wahss team`, or `team` in `wahssboard_list_projects`) | Who does the next step. Empty means not decided |
 | planned | `YYYY-MM-DD` | The first day the card can be acted on |
 
 The server sets the added, started and completed dates and the id. The order of Backlog is the person's priority: do not rearrange it. The exception is what belongs under a heading for the person, see above.
@@ -118,7 +120,7 @@ An MCP answer always has `outcome`. When it is `not-written`, nothing was saved,
 | exit 4 | `not-written`, `locked` | The person has the card open. Go on with something else and try again last. If it is still locked, tell them |
 | exit 4, "pause" | `not-written`, `paused` | The project is committing. Try again shortly |
 | exit 1 | `not-written`, `rejected` | Read the message and correct the call. Do not guess |
-| exit 1 | `not-written`, `not-found` | Read the message. A write needs the whole id. The card may have been moved or archived |
+| exit 1 | `not-written`, `not-found` | Read the message. A write needs the whole id, or the whole title in lower case with hyphens, never the beginning of one. If the message lists cards, take the right id from there. The card may have been moved or archived |
 | exit 1, "conflict" | `not-written`, `conflict` | The file changed. Read the card again, then retry |
 | exit 1 | `not-written`, `unreachable` | The server is not running, see below |
 | – | `not-written`, `wrong-address` | Another program answers at the address, or the address cannot be used. Tell the person to check the port |
@@ -132,6 +134,7 @@ If the server is not running, start it or ask the person to. Do not edit `PLAN.m
 
 - **Deleting.** `wahss delete` removes a card for good, without a copy. Archive instead, and only when asked.
 - **Moving to Later**, merging cards, closing a card as no longer relevant.
+- **The names of people and agents.** Add, rename or remove one with `wahss team` only when asked. They are saved in `PLAN.md`, where everybody who can read the file sees them.
 - **Other projects' boards.** You may add a new card there if you have confirmed the problem. Say in the body where it came from. Do not edit or move their cards unless asked.
 
 A card that has moved or disappeared was most likely moved by the person, or archived automatically. Check `wahss history` and `wahss list --archive` before you treat it as an error, and do not move it back.

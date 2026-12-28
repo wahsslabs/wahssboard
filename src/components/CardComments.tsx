@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import Icon from './Icon.tsx';
 import { t } from '../lib/i18n.ts';
 import { NEWEST, shortTime, authorOf, editableComment, type Comment } from '../lib/comments.ts';
+import type { Team } from '../lib/team.ts';
 import { safeHtml } from '../lib/safeHtml.ts';
 import type { Rows, Slot } from '../lib/rowEdits.ts';
 import type { ItemChange } from '../lib/pendingSaves.ts';
@@ -34,9 +35,9 @@ export const grow = (el: HTMLTextAreaElement | null) => {
   el.style.height = `${el.scrollHeight + 2}px`;
 };
 
-export default function CardComments({ comments, names, disabled, rows, waiting, onWrite, onOpen, onDiscard, onSend, onChange }: RowProps & {
+export default function CardComments({ comments, team, disabled, rows, waiting, onWrite, onOpen, onDiscard, onSend, onChange }: RowProps & {
   comments: ReadonlyArray<Comment>;
-  names: Record<string, string>;
+  team: Team;
   // Read only: the comments are shown but cannot be changed.
   disabled?: boolean;
   // Deleting, a write without a text.
@@ -100,7 +101,7 @@ export default function CardComments({ comments, names, disabled, rows, waiting,
       ) : (
         <ol className="comments" aria-label={t('comments.heading')}>
           {shownList.map(c => {
-            const { icon, name } = authorOf(names, c.author);
+            const { icon, name } = authorOf(team, c.author);
             const edit = editOf(c);
             return (
               <li key={c.key} className="comment" data-testid="panel-comment" data-row={c.key}>
@@ -109,7 +110,7 @@ export default function CardComments({ comments, names, disabled, rows, waiting,
                   <span className="author">{name}</span>
                   {c.at && <span>{shortTime(c.at)}</span>}
                   {c.edited && (
-                    <span title={t('comments.editedTitle', { time: shortTime(c.edited.at), name: authorOf(names, c.edited.author).name })}>· {t('comments.edited')}</span>
+                    <span title={t('comments.editedTitle', { time: shortTime(c.edited.at), name: authorOf(team, c.edited.author).name })}>· {t('comments.edited')}</span>
                   )}
                   {c.pending && waiting && <span className="row-wait">{t('status.waitingForCommit')}</span>}
                   {!disabled && !c.pending && !edit && (

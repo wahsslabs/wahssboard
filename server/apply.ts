@@ -10,16 +10,17 @@
 // of a card never changes, so a later op uses the same id as an earlier one. `$ref` names
 // a card that was created earlier in the list.
 //
-// ARCHIVE.md is written BEFORE PLAN.md: a crash in between leaves the card in both files
+// The archive is written BEFORE PLAN.md: a crash in between leaves the card in both files
 // instead of in none.
 
-import { assertProjectFileWritable, readProjectFile, writeProjectFile } from './project-file.ts';
+import { assertProjectFileWritable, readProjectVersion, replaceProjectFile } from './project-file.ts';
+import { archivePath } from './archive-file.ts';
 import { refuseSharedId, withoutShared } from './card-lookup.ts';
-import { resolve, dirname } from 'node:path';
 import { parsePlan, serializePlan } from './parser.ts';
 import { normalizeColumnId, cardsToArchiveProtected } from './board-rules.ts';
 import { createCardCore, createHeaderCore } from './create-card.ts';
-import { patchCardCore } from './patch-core.ts';
+import { patchCardCore, takenNotice } from './patch-core.ts';
+import { cardsTaken } from './section-move.ts';
 import { bypassesLock, commentStamp } from './card-changes.ts';
 import { POSITION_LAST, FLAG_ALIASES } from './write-fields.ts';
 
@@ -28,7 +29,7 @@ import type { Card, Column, Plan } from './parser.ts';
 import type { Lock } from './lock.ts';
 import type { ReqLike } from './card-history.ts';
 import type { CreateDeps } from './create-card.ts';
-import type { PatchDeps } from './patch-core.ts';
+import type { PatchDeps, Taken } from './patch-core.ts';
 import { errorBody, message, orList } from './messages.ts';
 import type { Coded } from './messages.ts';
 
@@ -79,7 +80,7 @@ export interface ApplyDeps {
   appendEvent: CreateDeps['appendEvent'];
   purgeCard: (project: string, cardId: string) => unknown;
   finishWrite: CreateDeps['finishWrite'];
-  appendCardToArchive: (archivePath: string, projectName: string, cardRaw: string, from?: Column) => void;
+  appendCardToArchive: (planPath: string, projectName: string, cardRaw: string, from?: Column) => void;
   /** How many cards Done keeps right now (doneKeep() in index.ts). */
   doneKeep: () => number;
 }
@@ -88,7 +89,8 @@ export type ApplyFail = Coded & { ok: false; status: number; notFound?: boolean;
 export type ApplyResult = { index: number; op: string; id: string | null; title: string; column: string | null; };
 /** The result of a test run (`dryRun: true`): nothing was written. */
 export type ApplyDry = { ok: true; dryRun: true; results: ApplyResult[]; archived: { id: string; title: string; }[]; notices: string[]; };
-export type ApplyWritten = { ok: true; results: ApplyResult[]; archived: { id: string; title: string; }[]; newStat: Stats; reparsed: Plan; notices: string[]; };
+/** `before` is the text that the batch was applied to. */
+export type ApplyWritten = { ok: true; before: string; results: ApplyResult[]; archived: { id: string; title: string; }[]; newStat: Stats; reparsed: Plan; notices: string[]; };
 /**
  * `ops` is from the body of the request. The type is true only after `validateOps`, which
  * applyOps runs first.
@@ -327,7 +329,9 @@ export function applyOps({ path, projectName, ops, req, deps, dryRun = false, no
   const valid = validateOps(ops);
   if (!valid.ok) return { ok: false, status: 400, error: valid.error };
 
-  const original = readProjectFile(path);
+  const was = readProjectVersion(path);
+  if (!was) return { ok: false, status: 404, ...message('plan-missing') };
+  const original = was.text;
 
   // ALL cards are looked up and their locks checked BEFORE the first change. One locked card
   // refuses the whole batch, with a list of the locks. `$ref` cards are new and cannot be
@@ -387,6 +391,7 @@ export function applyOps({ path, projectName, ops, req, deps, dryRun = false, no
   const archiveEntries: { raw: string; from?: Column; }[] = [];
   const notices = [];
   const touchedIds = new Set<string>();
+  const takenIn: Taken[] = [];
   const writer = writerFromReq(req);
 
   const resolveOpId = (rawId: string, parsed: Plan) =>
@@ -420,6 +425,7 @@ export function applyOps({ path, projectName, ops, req, deps, dryRun = false, no
       text = core.out;
       if (op.ref) refs.set(op.ref, core.headerId);
       touchedIds.add(core.headerId);
+      if (core.taken) takenIn.push(core.taken);
       results.push({ index: i, op: 'header', id: core.headerId, title: core.title, column: core.column });
       continue;
     }
@@ -433,16 +439,22 @@ export function applyOps({ path, projectName, ops, req, deps, dryRun = false, no
       const core = patchCardCore({
         parsed, cardId, foundCard, body: opToCoreBody(op), projectName,
         deps: { columnNotFoundMsg, sectionNotFoundMsg },
-        stamp: commentStamp(writer, now),
+        stamp: commentStamp(req, parsed.team, now),
       });
       if (!core.ok) return { ok: false, status: core.status, notFound: Boolean(core.notFound), ...inOp(i, op.op, core) };
       text = core.out;
-      touchedIds.add(core.protectedId);
+      // Also the cards that came along with a heading.
+      for (const id of core.movedIds) touchedIds.add(id);
+      if (core.taken) takenIn.push(core.taken);
+      const cardsAfter = parsePlan(text).columns.flatMap(c => c.cards);
       // The title may have changed.
-      const after = parsePlan(text).columns.flatMap(c => c.cards).find(c => c.id === core.protectedId);
+      const after = cardsAfter.find(c => c.id === core.protectedId);
       results.push({ index: i, op: op.op, id: core.protectedId, title: after ? after.title : foundCard.title, column: after ? after.columnId : null });
       if (core.isMove) {
-        events.push({ project: projectName, cardId: core.protectedId, title: after ? after.title : foundCard.title, action: 'move', writer, from: core.fromColId, to: opToCoreBody(op).column });
+        const moved = new Set(core.movedIds);
+        for (const c of cardsAfter) {
+          if (moved.has(c.id)) events.push({ project: projectName, cardId: c.id, title: c.title, action: 'move', writer, from: core.fromColId, to: opToCoreBody(op).column });
+        }
       }
       if (core.notices && core.notices.length) notices.push(...core.notices);
       if (core.changedFields.length) {
@@ -454,7 +466,7 @@ export function applyOps({ path, projectName, ops, req, deps, dryRun = false, no
       continue;
     }
 
-    // archive and delete: the card is left out of the layout. ARCHIVE.md is written at the end.
+    // archive and delete: the card is left out of the layout. The archive is written at the end.
     if (foundCard.isHeader && op.op === 'archive') {
       return { ok: false, status: 400, ...inOp(i, op.op, message('heading-not-archivable')) };
     }
@@ -502,22 +514,41 @@ export function applyOps({ path, projectName, ops, req, deps, dryRun = false, no
     }
   }
 
+  notices.push(...takenNotices(parsePlan(original).columns, parsePlan(text).columns, takenIn));
+
+  // Refuses a project with two archives, before a test run says that all is well.
+  if (archiveEntries.length) archivePath(path);
+
   if (dryRun) return { ok: true, dryRun: true, results, archived, notices };
 
-  // Here the disk is touched for the first time. ARCHIVE first, see the top.
-  const archivePath = resolve(dirname(path), 'ARCHIVE.md');
+  // Here the disk is touched for the first time. The archive first, see the top.
   assertProjectFileWritable(path);
   for (const { raw, from } of archiveEntries) {
-    appendCardToArchive(archivePath, projectName, raw, from);
+    appendCardToArchive(path, projectName, raw, from);
   }
-  writeProjectFile(path, text);
+  replaceProjectFile(path, text, was);
 
   // Only after the write.
   for (const ev of events) appendEvent(ev);
   for (const id of purges) purgeCard(projectName, id);
 
   const { newStat, reparsed } = finishWrite(path, projectName, req);
-  return { ok: true, results, archived, newStat, reparsed, notices };
+  return { ok: true, before: original, results, archived, newStat, reparsed, notices };
+}
+
+// One notice per heading that took over cards, about the plan as the batch leaves it: the places
+// have changed since the operation, and a card may be back under the heading it had at the start.
+//
+// The lowest place in a column first: a heading that is added there does not change the places
+// above it, so the commands are right one after the other.
+function takenNotices(before: Column[], after: Column[], all: Taken[]): string[] {
+  const place = (id: string) => after.flatMap(c => c.cards).findIndex(k => k.id === id);
+  return [...new Set(all.map(t => t.headerId))].toSorted((a, b) => place(b) - place(a)).flatMap(headerId => {
+    const still = new Set(cardsTaken(before, after, headerId));
+    // The latest operation knows where the card was.
+    const from = new Map(all.filter(t => t.headerId === headerId).flatMap(t => t.cards).map(c => [c.id, c]));
+    return takenNotice(after, { headerId, cards: [...from.values()].filter(c => still.has(c.id)) });
+  });
 }
 
 // The answer to a test run (`check: true`). Two things must not get out:

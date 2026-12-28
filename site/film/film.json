@@ -1,0 +1,89 @@
+{
+  "seconds": 33,
+  "sha256": "506f84889e97bf7e4c45d6c244e578b5e0b4fd41df5437d1651295d92f4438da",
+  "frames": "b780f07cef050a28313e684e60038bdaab90ccc23d53604d0511e60569248900",
+  "scenes": [
+    {
+      "id": "file",
+      "start": 0,
+      "seconds": 4.5,
+      "caption": "Your plan is a file. Here is the board.",
+      "commands": []
+    },
+    {
+      "id": "agent",
+      "start": 4.5,
+      "seconds": 3.6,
+      "caption": "The agent takes a bug.",
+      "commands": [
+        {
+          "command": "wahss move the-timer-drifts-when-the-phone-sleeps doing",
+          "at": 0
+        }
+      ]
+    },
+    {
+      "id": "lines",
+      "start": 8.1,
+      "seconds": 4.3,
+      "caption": "Its lines move to Doing in the file.",
+      "commands": []
+    },
+    {
+      "id": "report",
+      "start": 12.4,
+      "seconds": 5.5,
+      "caption": "It says what it did, and moves the card to Review.",
+      "commands": [
+        {
+          "command": "wahss comment the-timer-drifts-when-the-phone-sleeps \"It now follows the clock. Look at the display when the phone wakes. Does it jump?\"",
+          "at": 0
+        },
+        {
+          "command": "wahss move the-timer-drifts-when-the-phone-sleeps review",
+          "at": 2.5
+        }
+      ]
+    },
+    {
+      "id": "read",
+      "start": 17.9,
+      "seconds": 6.4,
+      "caption": "You read the comment, on your computer.",
+      "commands": []
+    },
+    {
+      "id": "approve",
+      "start": 24.3,
+      "seconds": 5.1,
+      "caption": "You drag it to Done. The agent can do that too.",
+      "commands": []
+    },
+    {
+      "id": "install",
+      "start": 29.4,
+      "seconds": 3.6,
+      "caption": "github.com/wahsslabs/wahssboard",
+      "commands": [
+        {
+          "command": "npm install -g wahssboard",
+          "at": 0
+        }
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "command": "wahss move the-timer-drifts-when-the-phone-sleeps doing",
+      "output": "21579c9a-5dc4-4356-b212-0b95fe4ba853\tdoing\tThe timer drifts when the phone sleeps"
+    },
+    {
+      "command": "wahss comment the-timer-drifts-when-the-phone-sleeps \"It now follows the clock. Look at the display when the phone wakes. Does it jump?\"",
+      "output": "21579c9a-5dc4-4356-b212-0b95fe4ba853\tThe timer drifts when the phone sleeps"
+    },
+    {
+      "command": "wahss move the-timer-drifts-when-the-phone-sleeps review",
+      "output": "21579c9a-5dc4-4356-b212-0b95fe4ba853\treview\tThe timer drifts when the phone sleeps"
+    }
+  ]
+}

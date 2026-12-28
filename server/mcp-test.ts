@@ -220,11 +220,17 @@ try {
     // The enum values come from board-rules.ts.
     const enumAv = s => s.unwrap().options;
     eq(enumAv(TOOL_INPUTS.create.shape.type), VALID_TYPES, 'enum: type = VALID_TYPES');
-    // Value and Assigned take the Swedish words too. They are literal here, so that a word
-    // removed from the server's table fails.
+    // Value takes the Swedish words too. They are literal here, so that a word removed from the
+    // server's table fails.
     eq(enumAv(TOOL_INPUTS.create.shape.value), [...VALID_PRIORITIES, 'hög', 'medel', 'låg'], 'enum: value = VALID_PRIORITIES and the Swedish words');
     eq(enumAv(TOOL_INPUTS.create.shape.size), VALID_SIZES, 'enum: size = VALID_SIZES');
-    eq(enumAv(TOOL_INPUTS.create.shape.assigned), [...VALID_ASSIGNED, 'människa'], 'enum: assigned = VALID_ASSIGNED and människa');
+    // Assigned is not an enum: each project names its own people and agents, and the server checks
+    // the value (team-e2e-test.ts). The description says where they are listed.
+    for (const [name, field] of Object.entries({ create: TOOL_INPUTS.create.shape.assigned, edit: TOOL_INPUTS.edit.shape.assigned })) {
+      eq([...VALID_ASSIGNED, 'människa', 'codex', 'Kim Berg'].filter(v => !field.safeParse(v).success), [], `schema: assigned in ${name} takes an id or a name`);
+      eq([...VALID_ASSIGNED, 'team', 'wahssboard_list_projects'].filter(w => !field.description?.includes(w)), [], `schema: assigned in ${name} says where the people and agents are listed`);
+    }
+    eq([TOOL_INPUTS.create.shape.assigned, TOOL_INPUTS.edit.shape.assigned].map(f => f.safeParse('').success), [false, true], 'schema: "" clears assigned in edit only');
     truthy(!TOOL_INPUTS.create.shape.type.safeParse('').success, 'schema: "" (clear) is not accepted in create');
     truthy(TOOL_INPUTS.edit.shape.type.safeParse('').success, 'schema: "" (clear) is accepted in edit');
     truthy(!TOOL_INPUTS.edit.shape.body.safeParse(null).success, 'schema: null is rejected for body');
@@ -807,7 +813,7 @@ try {
   // ── Part C: a real server ──
   const projDir = resolve(dir, 'MCP');
   const planPath = resolve(projDir, 'PLAN.md');
-  const archivePath = resolve(projDir, 'ARCHIVE.md');
+  const archivePath = resolve(projDir, 'PLAN-ARCHIVE.md');
   const bigDir = resolve(dir, 'Big');
   const bigPath = resolve(bigDir, 'PLAN.md');
   const configPath = resolve(dir, 'config.json');
@@ -917,7 +923,7 @@ try {
     const archived = await m.call('wahssboard_archive_card', { project: 'MCP', id });
     eq(sc(archived).outcome, 'written', 'chain: archive writes');
     truthy(!plan().includes(id), 'chain: the card is gone from PLAN.md');
-    truthy(readFileSync(archivePath, 'utf8').includes('MCP-the-chain'), 'chain: the card is in ARCHIVE.md');
+    truthy(readFileSync(archivePath, 'utf8').includes('MCP-the-chain'), 'chain: the card is in PLAN-ARCHIVE.md');
     eq(linesFor(id).map(r => [r.action, r.writer]), [['archive', 'chat']], 'chain: the archiving is logged with the writer chat');
 
     // Search across every project: a word that is only in the other project's bodies, and the
@@ -932,7 +938,25 @@ try {
     eq([withoutArchive.isError, sc(withoutArchive).total], [false, 0], 'search: the archived card is not shown without archive');
     const withArchive = await m.call('wahssboard_search_cards', { query: 'MCP-the-chain', archive: true });
     eq((sc(withArchive).hits || []).map(h => [h.project, h.column, h.id, h.in]), [['MCP', 'archive', id, 'title']], 'search: archive: true finds the archived card with its id');
-    eq(sc(withArchive).skipped, undefined, 'search: Big without an ARCHIVE.md is not an error');
+    eq(sc(withArchive).skipped, undefined, 'search: Big without an archive is not an error');
+    // Two archives. The answer has the server's reason: to try again does not help.
+    {
+      const second = resolve(projDir, 'ARCHIVE.md');
+      writeFileSync(second, '# MCP – Archive\n\n## 2020-01\n\n### Old\n');
+      const before = [plan(), readFileSync(archivePath, 'utf8')];
+      const why = /there are two archives in .* Make sure that every card in ARCHIVE\.md is in PLAN-ARCHIVE\.md too/;
+      const said = [await m.call('wahssboard_archive_card', { project: 'MCP', id: '2026-11-01:existing-card' })];
+      const filled = PLAN.replace('## Done\n', `## Done\n\n${Array.from({ length: 11 }, (_, i) => `### Full ${i}\n- **Id:** full:${i}\n- **Type:** task\n`).join('\n')}`);
+      writeFileSync(planPath, filled);
+      said.push(await m.call('wahssboard_create_card', { project: 'MCP', title: 'One too many', column: 'done' }));
+      said.push(await m.call('wahssboard_move_card', { project: 'MCP', id: '2026-11-01:existing-card', column: 'done' }));
+      for (const r of said) eq([sc(r).outcome, sc(r).reason, why.test(text(r)), /try again|changed at the same time/.test(text(r))], ['not-written', 'rejected', true, false], `two archives: the tool gives the server's reason (${text(r).split('\n')[0]})`);
+      eq([plan() === filled, readFileSync(archivePath, 'utf8') === before[1]], [true, true], 'two archives: nothing is written');
+      const search = await m.call('wahssboard_search_cards', { query: 'stay', archive: true });
+      eq([(sc(search).skipped || []).map(x => why.test(x.reason)), why.test(text(search))], [[true], true], `two archives: the search says why the archive is left out (${text(search).slice(0, 300)})`);
+      rmSync(second);
+      writeFileSync(planPath, before[0]);
+    }
     const empty = await m.call('wahssboard_search_cards', { query: '   ' });
     eq([empty.isError, sc(empty).reason], [true, 'rejected'], 'search: an empty query is rejected');
 
@@ -1085,6 +1109,32 @@ try {
     const viaSlug = await m.call('wahssboard_edit_card', { project: 'MCP', id: 'slug-test-the-card', prependBody: 'right card' });
     eq([sc(viaSlug).outcome, sc(viaSlug).card?.id], ['written', id], 'lookup: the exact slug of the title finds the card');
     truthy((sc(viaSlug).notices || []).some(n => /from its title/.test(n)), 'lookup: the response says that the slug matched');
+    // A title longer than 40 characters: the whole of it, and no beginning.
+    const long = await m.call('wahssboard_create_card', { project: 'MCP', title: 'Slug test with a title that goes on for a good while longer' });
+    const beforeLong = plan();
+    const cutTitle = await m.call('wahssboard_edit_card', { project: 'MCP', id: 'slug-test-with-a-title-that-goes-on-for-a-good', prependBody: 'wrong card?' });
+    eq([sc(cutTitle).reason, plan() === beforeLong], ['not-found', true], 'lookup: a long title cut somewhere is not enough to write');
+    truthy(/whole id, or its whole title in lower case with hyphens/.test(sc(cutTitle).error || ''), `lookup: the error says what to use (${sc(cutTitle).error})`);
+    const wholeTitle = await m.call('wahssboard_edit_card', { project: 'MCP', id: 'slug-test-with-a-title-that-goes-on-for-a-good-while-longer', prependBody: 'right card' });
+    eq([sc(wholeTitle).outcome, sc(wholeTitle).card?.id], ['written', sc(long).card?.id], 'lookup: the whole of a long title finds the card');
+    // One title is exactly 40 characters and the next begins in the same way. When the first is
+    // renamed or archived, the same text must not reach the next.
+    {
+      const text = 'slug-forty-exactly-forty-characters-long';
+      const first = sc(await m.call('wahssboard_create_card', { project: 'MCP', title: 'Slug forty exactly forty characters long' })).card?.id;
+      const next = sc(await m.call('wahssboard_create_card', { project: 'MCP', title: 'Slug forty exactly forty characters long and more' })).card?.id;
+      eq(text.length, 40, 'lookup twice: CONTROL the title is 40 characters');
+      const edit = async () => sc(await m.call('wahssboard_edit_card', { project: 'MCP', id: text, prependBody: 'for the first' }));
+      const hit = await edit();
+      eq([hit.outcome, hit.card?.id], ['written', first], 'lookup twice: the text finds the first card');
+      for (const [tool, args] of [['wahssboard_edit_card', { title: 'Slug renamed' }], ['wahssboard_archive_card', {}]] as [string, Record<string, unknown>][]) {
+        eq(sc(await m.call(tool, { project: 'MCP', id: first, ...args })).outcome, 'written', `lookup twice: CONTROL ${tool} on the first card`);
+        const beforeRetry = plan();
+        const again = await edit();
+        eq([again.outcome, again.reason, plan() === beforeRetry], ['not-written', 'not-found', true], `lookup twice: after ${tool} the same text writes nothing`);
+        truthy(again.error?.includes(`${next} ("Slug forty exactly forty characters long and more")`), `lookup twice: the error lists the next card with id and title (${again.error})`);
+      }
+    }
     const read = await m.call('wahssboard_show_card', { project: 'MCP', id: id.slice(0, 8) });
     eq(sc(read).id, id, 'lookup: a read accepts an unambiguous prefix');
 

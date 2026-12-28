@@ -5,6 +5,7 @@
 // node: `node server/search-test.ts` (part of `npm run test:fast`).
 
 import { readFileSync, existsSync } from 'node:fs';
+import { archivePath } from './archive-file.ts';
 import { searchCards, archiveCards, queryWords, SEARCH_MAX_HITS, ARCHIVE_COLUMN } from '../bin/lib/search.ts';
 import { searchResult, LIST_CARDS_MAX_BYTES } from '../bin/lib/mcp-tools.ts';
 import { parseArchiveHeadings } from './board-rules.ts';
@@ -95,7 +96,8 @@ eq(archiveCards(sources[1].archiveMd).map(c => [c.title, c.id ?? null]), [['Arch
 const registered = loadConfig().projects;
 let archivesRead = 0;
 for (const p of registered) {
-  const path = expandPath(p.path).replace(/PLAN\.md$/, 'ARCHIVE.md');
+  let path: string;
+  try { path = archivePath(expandPath(p.path)); } catch { continue; } // two archives, or one that cannot be read
   if (!existsSync(path)) continue;
   const md = readFileSync(path, 'utf8');
   archivesRead++;
@@ -105,7 +107,7 @@ for (const p of registered) {
 const samples = samplePlans();
 eq(samples.error, null, 'the made-up plans are all there');
 for (const p of samples.plans) {
-  const archive = p.path.replace(/PLAN\.md$/, 'ARCHIVE.md');
+  const archive = archivePath(p.path);
   if (!existsSync(archive)) continue;
   const md = readFileSync(archive, 'utf8');
   const titles = parseArchiveHeadings(md).filter(h => h.type === 'card').map(h => h.text);

@@ -1,14 +1,17 @@
 // The UI's language files and the choice of language (src/i18n/, src/lib/i18n.ts).
 //
-// 1. en, sv and _context have the same keys, plural entries the same forms, and every key a
-// description.
-// 2. The same placeholders in en and sv.
+// 1. Every language and _context have the same keys, and every key a description.
+// 2. Every language against the English: placeholders, names that are never translated,
+// plural forms, empty and untranslated texts, typography and length (problems() below).
+// A file that is not in the list of languages (`language` in en.json) is a draft: what is
+// left to do is printed, and fails nothing.
 // 3. Every key is used in src/, and every key that src/ calls exists.
 // 4. No hard-coded text in src/: a string that is rendered (JSX text, aria-label, title,
 // placeholder, confirm, setError, new Error and so on), or that reads like prose wherever it
 // stands, is an error. Exceptions are in ALLOWED_TEXT with a reason. Not caught: a single
 // lower-case word without å, ä or ö outside the places that render.
-// 5. The choice of language, plurals, placeholders and rich() in i18n.ts.
+// 5. The choice of language, plurals, placeholders and rich() in i18n.ts, and the copy of the
+// choice in index.html.
 // 6. fieldLabels.ts: the values are data, the same in both languages and exactly the ones the
 // server accepts.
 // 7. The server's error codes (messages.ts): the language files have exactly those, en.json
@@ -18,11 +21,15 @@
 // `npm run test:fast`.
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
-import { t, tn, rich, setLanguage, getLanguage, resolveLanguage, normalizeLanguageSetting, locale } from '../src/lib/i18n.ts';
+import { t, tn, rich, setLanguage, getLanguage, resolveLanguage, normalizeLanguageSetting, locale,
+  LANGUAGES, languageOptions, matchLanguage, localeOf, pluralForm } from '../src/lib/i18n.ts';
 import { priorityOptions, typeOptions, priorityLabel, typeLabel } from '../src/lib/fieldLabels.ts';
 import { VALID_PRIORITIES, VALID_TYPES } from './board-rules.ts';
 import { readCachedLanguage, writeCachedLanguage } from '../src/lib/settings.ts';
+import { genitive } from '../src/lib/team.ts';
+import { sortProjects } from '../src/lib/projectTabs.ts';
 import { CODES, message, textOf } from './messages.ts';
 import { cardWarnings, isFileConflict, serverError, serverText } from '../src/lib/serverText.ts';
 
@@ -43,24 +50,40 @@ const en = read('en.json');
 const sv = read('sv.json');
 const context = read('_context.json');
 
-// Key → string, or { one, other } for a plural entry.
-type Entry = string | { one: string; other: string };
+// Key → string, or { one, other } for a plural entry. Some languages have more forms, and
+// some only other, so en.json decides which entries are plural.
+type Entry = string | Record<string, string>;
+const PLURALS = new Set<string>();
 function flatten(node: Record<string, any>, prefix = '', out = new Map<string, Entry>()) {
   for (const [k, v] of Object.entries(node)) {
     const key = prefix + k;
-    if (typeof v === 'string' || (v && typeof v.one === 'string' && typeof v.other === 'string' && Object.keys(v).length === 2)) out.set(key, v);
+    if (typeof v === 'string' || PLURALS.has(key)) out.set(key, v);
     else flatten(v, `${key}.`, out);
   }
   return out;
 }
+(function find(node: Record<string, any>, prefix: string) {
+  for (const [k, v] of Object.entries(node)) {
+    if (typeof v === 'string') continue;
+    if (Object.keys(v).join() === 'one,other') PLURALS.add(prefix + k);
+    else find(v, `${prefix}${k}.`);
+  }
+})(en, '');
 const enKeys = flatten(en);
 const svKeys = flatten(sv);
+const I18N_FILES = readdirSync(resolve(SRC, 'i18n')).filter(f => /^[a-z]+\.json$/.test(f)).map(f => f.replace('.json', '')).sort();
 const contextKeys = Object.keys(context).filter(k => k !== '_meta');
 
 // ── 1. The same keys ──
 const missingIn = (from: Iterable<string>, inside: Set<string>) => [...from].filter(k => !inside.has(k));
 eq(missingIn(enKeys.keys(), new Set(svKeys.keys())), [], 'keys in en.json that are missing in sv.json');
 eq(missingIn(svKeys.keys(), new Set(enKeys.keys())), [], 'keys in sv.json that are missing in en.json');
+eq(LANGUAGES.length, new Set(LANGUAGES).size, 'a language is listed once');
+eq(LANGUAGES.filter(l => !I18N_FILES.includes(l)), [], 'languages in en.json without a file');
+for (const language of LANGUAGES) {
+  const keys = flatten(read(`${language}.json`));
+  eq([missingIn(enKeys.keys(), new Set(keys.keys())), missingIn(keys.keys(), new Set(enKeys.keys()))], [[], []], `${language}.json: keys that are missing, and keys that en.json does not have`);
+}
 eq(missingIn(enKeys.keys(), new Set(contextKeys)), [], 'keys in en.json that are missing in _context.json');
 eq(missingIn(contextKeys, new Set(enKeys.keys())), [], 'keys in _context.json that are missing in en.json');
 eq(contextKeys.filter(k => typeof context[k].description !== 'string' || !context[k].description.trim()), [],
@@ -73,7 +96,7 @@ eq([...enKeys].filter(([, v]) => (typeof v === 'string' ? [v] : [v.one, v.other]
 
 // ── 2. The same placeholders ──
 const holders = (s: string) => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]))].sort();
-const forms = (v: Entry): [string, string][] => typeof v === 'string' ? [['', v]] : [['.one', v.one], ['.other', v.other]];
+const forms = (v: Entry): [string, string][] => typeof v === 'string' ? [['', v]] : Object.entries(v).map(([form, s]) => [`.${form}`, s]);
 const different: string[] = [];
 for (const [key, value] of enKeys) {
   const other = svKeys.get(key);
@@ -86,6 +109,155 @@ for (const [key, value] of enKeys) {
 }
 eq(different, [], 'placeholders that differ between en.json and sv.json');
 
+// Texts that are the same as in English on purpose. A line that is no longer true fails, so
+// the list cannot grow old. The names of the languages, and texts with nothing but
+// placeholders, need no line.
+const SAME_AS_ENGLISH: Record<string, string[]> = {
+  sv: ['agent.terminal', 'language.system', 'toolbar.filter', 'type.story', 'type.task', 'type.bug', 'panel.text', 'panel.theirsText'],
+};
+
+// What is written the same in every language: files, commands, formats and column names.
+const NAMES = /PLAN\.md|ARCHIVE\.md|Wahssboard|wahss (?:repair --write|column add|show ID|list|end)|--markdown-key|markdownKey|wahssboard_show_card|doneKeep|\b(?:Backlog|Doing|Review|Done)\b|\bHTML\b|Markdown|UTF-8|U\+202[89]|\*\*|#{3,4} |---/g;
+
+const without = (s: string, pair: RegExp) => s.replace(pair, '');
+// The signs of a language, as [what is wrong, whether the text has it].
+const TYPOGRAPHY: Record<string, [string, (s: string) => boolean][]> = {
+  // U+00A0 or U+202F: an ordinary space can leave the sign alone on the next line.
+  fr: [
+    ['no hard space before : ; ! or ?', s => /[^\u00a0\u202f?!][:;!?](?=[\s\u00a0\u202f»)]|$)/.test(s)],
+    ['quotes that are not « » with hard spaces inside', s => /["“”„]|«(?![\u00a0\u202f])|(?<![\u00a0\u202f])»/.test(s)],
+  ],
+  es: [
+    ['? without ¿', s => /[¿?]/.test(without(s, /¿[^¿?]*\?/g))],
+    ['! without ¡', s => /[¡!]/.test(without(s, /¡[^¡!]*!/g))],
+    ['quotes that are not « » or “ ”', s => /["„«»“”]/.test(without(s, /«[^«»]*»|“[^“”]*”/g))],
+  ],
+  sv: [
+    ['quotes that are not ” ”', s => /["“„«»”]/.test(without(s, /”[^”]*”/g))],
+  ],
+  de: [
+    ['quotes that are not „ “', s => /["”«»„“]/.test(without(s, /„[^„“]*“/g))],
+  ],
+};
+
+// The forms that the language uses for the numbers of a board. The rest (many for a million
+// in French and Spanish) may be there, but are not needed.
+const neededForms = (language: string) => {
+  const rules = new Intl.PluralRules(language);
+  return new Set([...Array.from({ length: 1000 }, (_, n) => rules.select(n)), 'other']);
+};
+
+// The length in the interface: a number has two digits, and a name is as long as Code.
+const shownLength = (s: string) => [...s.replace(/\{(count|shown|total|done)\}/g, '12').replace(/\{\w+\}/g, 'Code')].length;
+
+// Everything that is wrong with a language, one line for each fault.
+function problems(language: string, dict: Record<string, any>): string[] {
+  const found: string[] = [];
+  const keys = flatten(dict);
+  const same = SAME_AS_ENGLISH[language] ?? [];
+  const names = (s: string) => [...new Set(s.match(NAMES) ?? [])].sort().join(' ');
+  for (const [key, source] of enKeys) {
+    const own = keys.get(key);
+    if (own === undefined) { found.push(`${key}: missing`); continue; }
+    if (typeof own !== typeof source) { found.push(`${key}: plural in one file but not in the other`); continue; }
+    if (typeof own !== 'string') {
+      const needed = neededForms(language), possible = new Intl.PluralRules(language).resolvedOptions().pluralCategories as string[];
+      for (const form of needed) if (!(form in own)) found.push(`${key}: the plural form ${form} is missing`);
+      for (const form of Object.keys(own)) if (!possible.includes(form)) found.push(`${key}: the language has no plural form ${form}`);
+    }
+    for (const [form, text] of forms(own)) {
+      const say = (fault: string) => found.push(`${key}${form}: ${fault}`);
+      const english = typeof source === 'string' ? source : source[form.slice(1)] ?? source.other;
+      if (!text.trim()) { say('empty'); continue; }
+      const got = holders(text), expected = holders(english);
+      // The form one is also for 0 in French, so there it can need the number that the
+      // English one has no need of.
+      const more = got.filter(h => !expected.includes(h) && !(form === '.one' && h === 'count' && holders((source as any).other).includes('count')));
+      if (more.length || expected.some(h => !got.includes(h))) say(`the placeholders are ${got.join(', ') || 'none'}, not ${expected.join(', ') || 'none'}`);
+      if (names(text) !== names(english)) say(`names that are never translated: "${names(text)}", not "${names(english)}"`);
+      if (text !== text.trim() || / {2}/.test(text)) say('spaces too many');
+      if (/\.\.\./.test(text)) say('three dots instead of …');
+      for (const [fault, has] of TYPOGRAPHY[language] ?? []) if (has(text)) say(fault);
+      const max = context[key]?.max_length;
+      if (max && shownLength(text) > max) say(`${shownLength(text)} characters, and there is room for ${max}`);
+    }
+    if (language === 'en') continue;
+    const equal = forms(own).some(([form, s]) => s === (typeof source === 'string' ? source : source[form.slice(1)]) && /\p{L}/u.test(s.replace(/\{\w+\}/g, '')));
+    if (/^language\.(?!system$)/.test(key)) {
+      if (own !== source) found.push(`${key}: the name of a language is the same in every file`);
+    } else if (equal && !same.includes(key)) found.push(`${key}: the same as in English. Translate it, or add it to SAME_AS_ENGLISH in server/i18n-test.ts`);
+    else if (!equal && same.includes(key)) found.push(`${key}: is in SAME_AS_ENGLISH but is not the same`);
+  }
+  for (const key of keys.keys()) if (!enKeys.has(key)) found.push(`${key}: is not in en.json`);
+  for (const key of same) if (!enKeys.has(key)) found.push(`${key}: is in SAME_AS_ENGLISH but not in en.json`);
+  return found;
+}
+
+for (const language of LANGUAGES) eq(problems(language, read(`${language}.json`)), [], `${language}.json: every text is ready to be shown`);
+for (const language of I18N_FILES.filter(f => !(LANGUAGES as string[]).includes(f))) {
+  const left = problems(language, read(`${language}.json`));
+  console.log(`${language}.json is a draft and is not shown on the board. Faults: ${left.length}\n${left.map(l => `  ${l}\n`).join('')}`);
+}
+
+// CONTROLS: every fault is found, in one text at a time and in the languages that are planned.
+{
+  const set = (dict: any, key: string, value: unknown) => {
+    const path = key.split('.'), last = path.pop()!;
+    const node = path.reduce((n, part) => n[part], dict);
+    if (value === undefined) delete node[last]; else node[last] = value;
+    return dict;
+  };
+  // Only the faults of the key that was changed: the rest of the copy is English.
+  const faults = (language: string, key: string, value: unknown) =>
+    problems(language, set(structuredClone(en), key, value)).filter(p => new RegExp(`^${key}[.:]`).test(p)).map(p => p.replace(/^[^:]*: /, ''));
+  const holds = (label: string, got: string[], start: string | null) =>
+    eq(start === null ? got : got.map(g => g.startsWith(start)), start === null ? [] : [true], `CONTROL ${label}${start === null ? '' : ` (${got.join(' | ') || 'nothing found'})`}`);
+
+  holds('a correct text', faults('fr', 'common.close', 'Fermer'), null);
+  holds('a missing text', faults('fr', 'common.close', undefined), 'missing');
+  holds('an empty text', faults('fr', 'common.close', ' '), 'empty');
+  holds('an untranslated text', faults('fr', 'common.close', en.common.close), 'the same as in English');
+  holds('a placeholder that is lost', faults('de', 'move.back', 'Zurück'), 'the placeholders');
+  holds('a placeholder that is translated', faults('de', 'move.back', 'Zurück ({Name})'), 'the placeholders');
+  holds('a file name that is translated', faults('es', 'projects.missing', 'Falta PLAN.es.md'), 'names that are never translated');
+  holds('a column name that is translated', faults('es', 'settings.keepInDone', 'En Hecho'), 'names that are never translated');
+  holds('the name of a language is translated', faults('de', 'language.sv', 'Schwedisch'), 'the name of a language');
+  holds('a text that is too long', faults('de', 'panel.save', 'Speichervorgang'), '15 characters');
+  holds('a text that has just enough room', faults('de', 'panel.save', 'Speichern!'), null);
+  holds('three dots', faults('de', 'common.loading', 'Lädt...'), 'three dots');
+  holds('a space at the end', faults('de', 'common.close', 'Schließen '), 'spaces');
+
+  const cards = 'settings.cardCount';
+  holds('French with one and other', faults('fr', cards, { one: '{count} carte', other: '{count} cartes' }), null);
+  holds('French with many too', faults('fr', cards, { one: '{count} carte', many: '{count} de cartes', other: '{count} cartes' }), null);
+  holds('a plural form that is missing', faults('fr', cards, { many: '{count} de cartes', other: '{count} cartes' }), 'the plural form one');
+  holds('a plural form that German does not have', faults('de', cards, { one: '{count} Karte', few: '{count} Karten', other: '{count} Karten' }), 'the language has no plural form few');
+  eq(faults('pl', cards, { one: '{count} karta', other: '{count} karty' }).map(f => f.split(' ')[3]).sort(), ['few', 'many'], 'CONTROL Polish needs few and many');
+  holds('Japanese, which only has other', faults('ja', cards, { other: '{count}枚' }), null);
+  holds('Japanese with one', faults('ja', cards, { one: '{count}枚', other: '{count}枚' }), 'the language has no plural form one');
+  holds('text instead of plural forms', faults('fr', cards, '{count} cartes'), 'plural in one file');
+  holds('the French one can say the number, since it is also for 0', faults('fr', 'headerDelete.body', { one: 'Reste : {count} carte', other: 'Restent : {count} cartes' }).filter(f => !f.startsWith('no hard')), null);
+
+  holds('French with hard spaces', faults('fr', 'board.errorPrefix', 'Erreur\u00a0: {message}'), null);
+  holds('French with a narrow hard space', faults('fr', 'comments.confirmDelete', 'Supprimer\u202f?'), null);
+  holds('French with an ordinary space', faults('fr', 'comments.confirmDelete', 'Supprimer ?'), 'no hard space');
+  holds('French without a space', faults('fr', 'board.errorPrefix', 'Erreur: {message}'), 'no hard space');
+  holds('a time in French', faults('fr', 'common.close', 'à 12:30'), null);
+  holds('English quotes in French', faults('fr', 'queue.add', 'Ajouter “{title}”'), 'quotes');
+  holds('French quotes without hard spaces', faults('fr', 'queue.add', 'Ajouter «{title}»'), 'quotes');
+  holds('French quotes', faults('fr', 'queue.add', 'Ajouter «\u00a0{title}\u00a0»'), null);
+  holds('a Spanish question', faults('es', 'panel.confirmDiscard', 'Hay cambios. ¿Descartar?'), null);
+  holds('a Spanish question without ¿', faults('es', 'panel.confirmDiscard', 'Hay cambios. Descartar?'), '? without ¿');
+  holds('a Spanish exclamation without ¡', faults('es', 'common.close', 'Listo!'), '! without ¡');
+  holds('straight quotes in Spanish', faults('es', 'queue.add', 'Añadir "{title}"'), 'quotes');
+  holds('Swedish quotes', faults('sv', 'queue.add', 'Lägg till ”{title}”'), null);
+  holds('straight quotes in Swedish', faults('sv', 'queue.add', 'Lägg till "{title}"'), 'quotes');
+  holds('a Swedish quote that is never closed', faults('sv', 'queue.add', 'Lägg till ”{title}'), 'quotes');
+  holds('German quotes', faults('de', 'queue.add', '„{title}“ hinzufügen'), null);
+  holds('English quotes in German', faults('de', 'queue.add', '“{title}” hinzufügen'), 'quotes');
+  holds('German quotes that end the wrong way', faults('de', 'queue.add', '„{title}” hinzufügen'), 'quotes');
+}
+
 // ── 3 and 4. The source in src/ ──
 const files = readdirSync(SRC, { recursive: true }).map(String).filter(f => /\.tsx?$/.test(f)).sort();
 eq(files.includes('App.tsx') && files.length > 20, true, `the source files were found (${files.length})`);
@@ -93,8 +265,7 @@ eq(files.includes('App.tsx') && files.length > 20, true, `the source files were 
 // Strings that look like text but are not, per file. A line that no longer matches anything
 // fails the test, so the list cannot grow old.
 const ALLOWED_TEXT: [string, string, string][] = [
-  ['App.tsx', 'Wahssboard', 'the brand'],
-  ['App.tsx', '· Wahssboard', 'the brand in the tab\'s title'],
+  ['lib/settings.ts', 'Wahssboard', 'the brand, until the user has written a name'],
   ['components/Board.tsx', 'Discovery', 'column names are data'],
   ['components/Board.tsx', 'Waiting', 'column names are data'],
   ['components/Board.tsx', 'Later', 'column names are data'],
@@ -106,10 +277,10 @@ const ALLOWED_TEXT: [string, string, string][] = [
   ['components/HtmlEditor.tsx', 'I', 'the formatting button\'s sign'],
   ['components/HtmlEditor.tsx', 'U', 'the formatting button\'s sign'],
   ['components/HtmlEditor.tsx', 'S', 'the formatting button\'s sign'],
-  ['lib/agents.ts', 'Code', 'an agent\'s name (a default, set in config.json)'],
-  ['lib/agents.ts', 'Chat', 'an agent\'s name'],
-  ['lib/agents.ts', 'Cowork', 'an agent\'s name'],
-  ['lib/agents.ts', 'Design', 'an agent\'s name'],
+  ['lib/team.ts', 'Code', 'an agent\'s name (the usual one, without a name in PLAN.md)'],
+  ['lib/team.ts', 'Chat', 'an agent\'s name'],
+  ['lib/team.ts', 'Cowork', 'an agent\'s name'],
+  ['lib/team.ts', 'Design', 'an agent\'s name'],
   ['App.tsx', 'wahss init', 'a shell command'],
   ['components/ProjectMenu.tsx', 'wahss init', 'a shell command'],
   ['components/Board.tsx', 'wahss init', 'a shell command'],
@@ -238,20 +409,62 @@ for (const file of files) {
 eq([...called].filter(([k]) => !enKeys.has(k)).map(([k, where]) => `${k} (${where})`), [], 'keys that are called but missing in en.json');
 eq(dynamicKeys, [], 'keys that are put together (write out the key, or it cannot be followed)');
 // The server's codes are looked up from the value in the response (src/lib/serverText.ts), so
-// they are compared with the catalogue instead (7).
-eq([...enKeys.keys()].filter(k => !literals.has(k) && !k.startsWith('serverText.')), [], 'keys that are not used in src/');
+// they are compared with the catalogue instead (7). The names of the languages are the list
+// itself (LANGUAGES).
+eq([...enKeys.keys()].filter(k => !literals.has(k) && !k.startsWith('serverText.') && !(LANGUAGES as string[]).includes(k.replace('language.', ''))), [], 'keys that are not used in src/');
 eq(hardcoded.map(h => `${h.file}:${h.line} ${JSON.stringify(h.text)}`), [], 'hard-coded text in src/');
 eq(ALLOWED_TEXT.filter(([f, s]) => !allowedHits.has(`${f} ${s}`)).map(([f, s]) => `${f} ${s}`), [], 'exceptions in ALLOWED_TEXT that no longer match anything');
 
 // ── 5. i18n.ts: choice of language, placeholders, plural ──
+// A language that the board does not have, also when more are added.
+const UNKNOWN = ['it', 'pt', 'nl', 'fi', 'tlh'].find(l => !(LANGUAGES as string[]).includes(l))!;
 eq(resolveLanguage('system', ['sv-SE', 'en-US']), 'sv', 'resolveLanguage: a Swedish browser → sv');
 eq(resolveLanguage('system', ['sv']), 'sv', 'resolveLanguage: sv without a region → sv');
 eq(resolveLanguage('system', ['en-GB', 'sv-SE']), 'en', 'resolveLanguage: only the first language counts');
-eq(resolveLanguage('system', ['de-DE']), 'en', 'resolveLanguage: another language → en');
+eq(resolveLanguage('system', [`${UNKNOWN}-XX`]), 'en', 'resolveLanguage: another language → en');
 eq(resolveLanguage('system', []), 'en', 'resolveLanguage: no language at all → en');
 eq(resolveLanguage('en', ['sv-SE']), 'en', 'resolveLanguage: choosing English wins over a Swedish browser');
 eq(resolveLanguage('sv', ['en-US']), 'sv', 'resolveLanguage: choosing Svenska wins over an English browser');
-eq([undefined, 'fr', 'sv'].map(normalizeLanguageSetting), ['system', 'system', 'sv'], 'normalizeLanguageSetting: missing and unknown → system');
+eq([undefined, UNKNOWN, 'sv'].map(normalizeLanguageSetting), ['system', 'system', 'sv'], 'normalizeLanguageSetting: missing and unknown → system');
+
+// The languages that are planned, before their files are here.
+{
+  const all = ['en', 'sv', 'de', 'fr', 'es'];
+  eq(['de-AT', 'fr-CA', 'es-MX', 'es-419', 'DE', 'zh-Hant-TW', 'it', 'den', ''].map(tag => matchLanguage([tag, 'sv-SE'], all)),
+    ['de', 'fr', 'es', 'es', 'de', 'en', 'en', 'en', 'en'], 'matchLanguage: any region, and English for a language without a file');
+  eq([localeOf('de', ['en-US', 'de-AT']), localeOf('fr', ['de-AT']), localeOf('es', [])], ['de-AT', 'fr', 'es'], 'localeOf: the region of the browser, or the language alone');
+  const french = { one: 'O', many: 'M', other: 'X' };
+  eq([0, 1, 2, 1_000_000].map(n => pluralForm(french, n, 'fr-CA')), ['O', 'O', 'X', 'M'], 'pluralForm: French, where 0 has the form one');
+  eq([0, 1, 2].map(n => pluralForm(french, n, 'de-AT')), ['X', 'O', 'X'], 'pluralForm: German');
+  eq(pluralForm({ one: 'O', other: 'X' }, 1_000_000, 'es'), 'X', 'pluralForm: a form that is missing gives other');
+  eq(pluralForm({ other: 'X' }, 1, 'ja'), 'X', 'pluralForm: Japanese, which only has other');
+  eq(languageOptions().map(o => [o.value, o.lang]), [['system', undefined], ...LANGUAGES.map(l => [l, l])], 'languageOptions: the system first, then every language');
+  eq(languageOptions().slice(1).map(o => o.label), LANGUAGES.map(l => en.language[l]), 'languageOptions: the names are the ones in en.json');
+
+  const names = (tag: string) => sortProjects(['Zebra', 'Östersund', 'Penna'].map(name => ({ name })), tag).map(p => p.name);
+  eq([names('sv-SE'), names('de-AT')], [['Penna', 'Zebra', 'Östersund'], ['Östersund', 'Penna', 'Zebra']], 'sortProjects: the order of the language');
+  const before = getLanguage();
+  const owner = (language: string) => { setLanguage(language as typeof before); return genitive('Code'); };
+  eq(['en', 'sv', 'de', 'fr', 'es'].map(owner), ['Code’s', 'Codes', 'Code', 'Code', 'Code'], 'genitive: an ending in English and Swedish only');
+  setLanguage(before);
+
+  // index.html has a copy of the choice. The build puts the list of languages in it.
+  const page = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
+  const script = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(s => s.includes('%LANGUAGES%'))!;
+  eq(page.split('%LANGUAGES%').length, 2, 'index.html: one place for the list of languages');
+  const htmlLang = (languages: string[], saved: string | null, browser: string[]) => {
+    const documentElement: any = { setAttribute() {} };
+    runInNewContext(script.replace('%LANGUAGES%', languages.join("', '")), {
+      document: { documentElement }, navigator: { languages: browser }, window: {},
+      localStorage: { getItem: (k: string) => k === 'wahss.language' ? saved : null },
+    });
+    return documentElement.lang;
+  };
+  for (const saved of [null, 'system', 'sv', 'en', 'fr']) for (const browser of [['de-AT', 'sv'], ['sv-FI'], ['it'], []]) {
+    eq(htmlLang(LANGUAGES, saved, browser), resolveLanguage(saved, browser), `index.html: the same choice as resolveLanguage (${saved}, ${browser})`);
+    eq(htmlLang(all, saved, browser), saved && all.includes(saved) ? saved : matchLanguage(browser, all), `index.html: with more languages (${saved}, ${browser})`);
+  }
+}
 
 {
   const store = new Map<string, string>();

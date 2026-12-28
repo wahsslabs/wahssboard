@@ -20,7 +20,7 @@ import type { Coded, Message } from './messages.ts';
 
 export type Project = { name: string; path: string; color?: string; };
 /** Unknown keys at the top are kept, but the server does not read them. */
-export type Registry = { projects: Project[]; agents?: unknown; };
+export type Registry = { projects: Project[]; };
 
 /** The project list cannot be used. The server answers 503 with the message. */
 export class RegistryError extends Error {

@@ -309,7 +309,7 @@ try {
   const projDir = resolve(dir, 'R');
   mkdirSync(projDir, { recursive: true });
   const planPath = resolve(projDir, 'PLAN.md');
-  const archivePath = resolve(projDir, 'ARCHIVE.md');
+  const archivePath = resolve(projDir, 'PLAN-ARCHIVE.md');
   const card = (id: string, thread: string[]) => [`### ${id}`, 'Text', '- **Type:** task', `- **Id:** ${id}`, ...thread, ''];
   const START = ['# R', '', '## Backlog', '',
     ...card('p1', THREAD), ...card('p2', THREAD), ...card('p3', []), ...card('p4', []), ...card('p5', []),
@@ -563,6 +563,7 @@ sys.exit(os.waitpid(pid, 0)[1] >> 8)`;
       ['Gemini CLI', "wahss comment p5 'f' --project R", { GEMINI_CLI: '1' }, 'code'],
       ['Codex', "wahss comment p5 'g' --project R", { CODEX_THREAD_ID: 'x' }, 'code'],
       ['Cursor', "wahss comment p5 'h' --project R", { CURSOR_AGENT: '1' }, 'code'],
+      ['WAHSS_AGENT', "wahss comment p5 'h' --project R", { WAHSS_AGENT: 'codex' }, 'code'],
     ] as [string, string, Record<string, string>, string][]) {
       const before = (await comments('p5')).length;
       const code = await tty(shell, environment);

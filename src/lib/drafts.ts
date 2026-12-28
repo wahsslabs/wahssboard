@@ -124,6 +124,16 @@ export function dropLanded(id: string | null | undefined, sent: Edits, card: Car
   else saveDraft(id, card, left, typeof draft.savedAt === 'number' ? draft.savedAt : undefined);
 }
 
+// The card has a new id, from a repair.
+export function moveDraft(from: string, to: string) {
+  try {
+    const raw = readStored(DRAFT_PREFIX, from);
+    if (raw === null) return;
+    localStorage.setItem(keyFor(to), raw);
+    localStorage.removeItem(keyFor(from));
+  } catch { /* no storage */ }
+}
+
 export function removeDraft(id: string | null | undefined) {
   if (!id) return;
   try { localStorage.removeItem(keyFor(id)); } catch { /* no storage */ }

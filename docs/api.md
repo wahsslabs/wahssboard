@@ -8,6 +8,7 @@ The board, the `wahss` command and the MCP server all use this API. Use [`wahss`
 - [Create and change cards](#create-and-change-cards)
 - [Many changes at once](#many-changes-at-once)
 - [Columns](#columns)
+- [People and agents](#people-and-agents)
 - [Status codes](#status-codes)
 - [What else a write can do](#what-else-a-write-can-do)
 - [Pauses and the queue](#pauses-and-the-queue)
@@ -36,39 +37,46 @@ curl -s -X POST http://127.0.0.1:5004/api/cards/my-project \
 | Header | Value |
 |---|---|
 | `X-Wahss-Client` | `cli` (recorded as `code`), `terminal` (a person at the command line), `chat` or `cowork`. Anything else, or nothing, is recorded as the person at the board. It is a label, not a proof |
+| `X-Wahss-Agent` | The id of the agent that writes, for example `codex`. A comment is signed with it if the project has an agent with that id in [`team`](#people-and-agents). It cannot be a person |
 | `X-Wahss-Lock-Id` | The id of a lock you hold, so that your own changes go through |
 | `X-Wahss-Force` | `1` writes past a lock that has been abandoned |
 | `X-Wahss-Wait` | `1` says that you will wait for the lock. The board then tells the person that somebody wants to write |
 | `X-Wahss-Pause-Wait` | `1` says that you will wait for a pause to end. Only for the server's log |
 | `X-Wahss-Defer` | `1` on `POST /api/apply/:project` queues the change if the project is paused |
 
+- **A field that belongs to another call**, for example `markdown` when you create a card, is refused with `400`, and nothing is saved. The message lists what the call takes. `null`, `""` and `false` are let through.
 - **Unknown fields** in a body are refused for `X-Wahss-Client: cli` and ignored for everyone else. Check your spelling against `writeFields` in `GET /api/projects`, which lists the fields the running server accepts for each kind of write.
 - **`mtime`** is optional on every write except repair. Send the `mtime` you got when you read the board, and the write is refused with `409` if the file has changed since. For `X-Wahss-Client: cli` it is only checked by `PUT /api/board/:project` and repair.
 - **Without `mtime` the last write wins.** Nothing is checked for a new title, a new `description`, other fields, a move, archiving, a renamed column or a whole layout: what somebody else saved after you read it is replaced. Send `mtime` with all of these. A new `markdown`, and a change to a comment or an item, are protected by their keys instead.
-- **The two `DELETE` calls take no `mtime`.** A card is deleted as it is now, also if it has changed since you read it. To protect it, send a `delete` operation to `POST /api/apply/:project` with `mtime`. A column is only deleted while it is empty.
-- **A card without an id of its own**, written by hand, gets one from its title. If another card has the same title or id, that id could come to mean the other card. Every write to such a card is refused with `409` and the code `card-id-shared`. [Repair](#repair) the file, and read the board again.
+- **The `DELETE` calls for a card, a column and a person or an agent take no `mtime`.** A card is deleted as it is now, also if it has changed since you read it. To protect it, send a `delete` operation to `POST /api/apply/:project` with `mtime`. A column is only deleted while it is empty, and a person or an agent while no card outside Done needs it.
+- **A card without an id of its own**, written by hand, gets one from its title. If another card has the same title or id, that id could come to mean the other card. Every write to such a card is refused with `409` and the code `card-id-shared`. If no other card has it, only a change that would give the card another id is refused, such as a new title: `400` and the code `id-would-change`. [Repair](#repair) the file, and read the board again.
 
 ## Endpoints
 
 | Method and path | Body | Does |
 |---|---|---|
-| `GET /api/projects` | | The projects with `counts` per column and `due`, and also `writeFields`, `allowedHtmlTags` and `restartCommand` |
-| `POST /api/projects` | `dir`, `name` | Adds a folder as a project, like `wahss init`. `dir` is an absolute path |
-| `GET /api/board/:project` | | The board: `columns` with their cards, `mtime`, `due`, `locks`, `queue` and more |
+| `GET /api/projects` | | The projects with `counts` per column, `due` and [`team`](#people-and-agents), and also `writeFields`, `allowedHtmlTags` and `restartCommand` |
+| `POST /api/projects` | `dir`, `name` | Adds a folder as a project, like `wahss init`. `dir` is an absolute path. If `PLAN.md` was already there, `repair.idIssues` is the number of cards and headings to [repair](#repair) |
+| `GET /api/board/:project` | | The board: `columns` with their cards, `mtime`, `due`, `team`, `locks`, `queue` and more |
 | `PUT /api/board/:project` | `columns`, `mtime`, `skipAutoArchive` | [The whole layout](#the-whole-layout) |
 | `POST /api/plan/:project` | | Creates a missing `PLAN.md` for a registered project |
 | `GET /api/cards/:project/:cardId` | | One card, with `column` and `lock` |
 | `POST /api/cards/:project` | see [below](#create-and-change-cards) | Creates a card |
 | `PATCH /api/cards/:project/:cardId` | see [below](#create-and-change-cards) | Changes or moves a card or a section heading |
-| `POST /api/cards/:project/:cardId/archive` | `mtime` | Moves a card to `ARCHIVE.md` |
+| `POST /api/cards/:project/:cardId/archive` | `mtime` | Moves a card to `PLAN-ARCHIVE.md` |
 | `DELETE /api/cards/:project/:cardId` | | Deletes a card or a section heading for good |
 | `POST /api/headers/:project` | `column`, `title`, `position`, `mtime` | Creates a section heading |
 | `POST /api/apply/:project` | `ops`, `mtime`, `check` | [Many changes at once](#many-changes-at-once) |
 | `POST /api/columns/:project` | `name`, `before`, `columnId`, `mtime` | Adds a [column](#columns) |
 | `PATCH /api/columns/:project/:columnId` | `name`, `mtime` | Renames a column |
 | `DELETE /api/columns/:project/:columnId` | | Deletes an empty column |
-| `POST /api/doc-title/:project` | `title`, `file`, `mtime` | Changes the first line of `PLAN.md` (`"file": "plan"`) or `ARCHIVE.md` (`"archive"`) |
-| `GET /api/archive/:project` | | `ARCHIVE.md` as it is, as `text/markdown`. Windows line endings become LF. `404` if there is none |
+| `POST /api/team/:project` | `kind`, `name`, `id`, `mtime` | Adds a [person or an agent](#people-and-agents) |
+| `PATCH /api/team/:project/:id` | `name`, `mtime` | Changes the name |
+| `DELETE /api/team/:project/:id` | | Deletes somebody who has no cards outside Done |
+| `POST /api/doc-title/:project` | `title`, `file`, `mtime` | Changes the first line of `PLAN.md` (`"file": "plan"`) or `PLAN-ARCHIVE.md` (`"archive"`) |
+| `GET /api/archive/:project` | | `PLAN-ARCHIVE.md` as it is, as `text/markdown`. Windows line endings become LF. The header `X-Wahss-Archive` has the name of the file, which is `ARCHIVE.md` in a project [from an earlier version](format.md#the-archive). `404` if there is none |
+| `GET /api/prune/:project` | | What [pruning the archive](#prune-the-archive) would remove |
+| `POST /api/prune/:project` | | Removes it |
 | `GET /api/history/:project` | | Cards archived or deleted in the last 30 days. `?since=` takes a date |
 | `GET /api/repair/:project` | | What [repair](#repair) would do |
 | `POST /api/repair/:project` | `write`, `mtime` | Repairs the file |
@@ -141,11 +149,11 @@ The meaning of the fields, the text and the ids is described in [the file format
 | `markdown` | Only on a change. The whole text as it should stand in the file, for a card where `markdown` is not `null`. Only the lines that differ are written. `""` empties the text. Not together with the other fields for the text or the checklist |
 | `markdownKey` | Required with `markdown`: the card's `markdownKey` when you read the text. If the text has changed since then, the answer is `409` with the code `markdown-changed`, and nothing is saved |
 | `prependBody`, `appendBody` | Only on a change. Adds text before or after what is there |
-| `type`, `value`, `size`, `assigned`, `planned` | The fields. `""` or `null` clears one. `priority` is another name for `value` |
+| `type`, `value`, `size`, `assigned`, `planned` | The fields. `""` or `null` clears one. `assigned` takes an id or a name in [`team`](#people-and-agents), and the id is saved. `priority` is another name for `value` |
 | `column` | A column's id or name |
 | `position` | A number, **where 0 is the top**. Section headings count |
 | `section` | The title of a section heading. The card goes last under it. Not together with `position` |
-| `withCards` | Only on a change. `true` moves a section heading with its cards |
+| `withCards` | Only on a change. `true` moves a section heading with its cards. A heading that has cards may not take over others: the move gives `400`, with or without it |
 | `comment` | Only on a change. Adds a comment |
 | `commentKey` | With `comment`: changes the comment with this key instead |
 | `deleteComment` | Deletes the comment with this key |
@@ -191,9 +199,33 @@ An error says which operation it is about, counted from 0. The answer has `resul
 
 Read the id in the answer's `column`. Do not work it out from the name.
 
+## People and agents
+
+`GET /api/board/:project` has everybody who can take a card in `team`:
+
+```json
+[
+  { "id": "human", "kind": "person", "name": "Robin", "builtIn": true },
+  { "id": "code", "kind": "agent", "name": null, "builtIn": true },
+  { "id": "codex", "kind": "agent", "name": "Codex", "builtIn": false }
+]
+```
+
+`human`, `code`, `chat` and `design` are always there, and `name` is `null` for one that has none. `GET /api/projects` has only those with a name, without `builtIn`, and `null` if the plan cannot be read. The names stand in [`PLAN.md`](format.md#people-and-agents).
+
+- **Add:** `{ "kind": "agent", "name": "Codex" }`. The id is made from the name, or is the one in `id`.
+  A refusal has a `code` and its values in `params`.
+  `409` if cards already have that id, or the name, from somebody who was deleted. They are in `cards`. Send the word they have as `id` to give them to the new one.
+- **Rename:** `{ "name": "Codex in the cloud" }`. The id stays.
+- **Delete:** no body. `409` lists the cards that stop it in `cards`, with `id`, `title` and `column`. `human`, `code`, `chat` and `design` only lose their name.
+
+`:id` can also be the name. Encode it for the URL. The answer has the changed one in `member`, and the new `team`. `gained` is how many cards already had the name or the id and now belong to that person or agent: `{ "open": 2, "done": 1 }`, where `open` is outside Done.
+
+A card's `assigned` is the id, also when its line in the file has the name. A value that nobody in `team` has is given as it stands, with a warning.
+
 ## Status codes
 
-An error has a message in English in `error`. Many errors also have a `code`, which never changes, and `params` with the values in the message. To act on an error or show it in another language, read the code. Nothing was saved, with one exception: if the connection breaks or you get another `5xx` than the ones here, read the board before you try again.
+An error has a message in English in `error`. Many errors also have a `code`, which never changes, and `params` with the values in the message. To act on an error or show it in another language, read the code. The plan was not changed, with one exception: if the connection breaks or you get another `5xx` than the ones here, read the board before you try again.
 
 | Status | Means | Do |
 |---|---|---|
@@ -201,14 +233,14 @@ An error has a message in English in `error`. Many errors also have a `code`, wh
 | `201` | Done, for `POST /api/projects` and `POST /api/plan/:project`. `created` says whether `PLAN.md` was created | |
 | `202` | Queued, not saved yet. Only with `X-Wahss-Defer` | See [Pauses and the queue](#pauses-and-the-queue) |
 | `400` | Something in the call is wrong: a value, a column, a tag, an unknown field | Correct it |
-| `403` | `PLAN.md` or `ARCHIVE.md` cannot be read or changed: it is read-only, or it is a link or a folder and not an ordinary file | The message says which file and what to do |
+| `403` | `PLAN.md` or `PLAN-ARCHIVE.md` cannot be read or changed: it is read-only, or it is a link or a folder and not an ordinary file | The message says which file and what to do |
 | `404` | No such project, card, lock or archive | A card may have been archived or deleted. Look in `GET /api/history/:project` |
-| `409` | With `diskMtime`: the file has changed since you read it | Read again and redo |
-| `409` | Without: the column exists or is not empty, the project is already registered, or the comment has changed | Trying again does not help |
+| `409` | With `diskMtime`: the file has changed since you read it, or another program saved it while the server was writing. The second can happen without `mtime` too. The plan is unchanged. If you were archiving, the archive can already have a copy of the card | Read again and redo |
+| `409` | Without: the column exists or is not empty, the person or agent exists or has cards, the project is already registered, the comment has changed, the project has two archives, or the archive is not committed | Trying again does not help, except when `error` is `the file changed at the same time`: read again and redo |
 | `413` | The body of the call is larger than 5 MB | Make the text shorter, or send it in parts |
 | `415` | A POST without `Content-Type: application/json` | |
 | `421` | The server was called under a name it does not accept | |
-| `422` | `PLAN.md` or `ARCHIVE.md` is not UTF-8. `POST /api/projects` and repair: the plan file cannot be read, or has no columns | Correct the file |
+| `422` | `PLAN.md` or `PLAN-ARCHIVE.md` is not UTF-8. `POST /api/projects` and repair: the plan file cannot be read, or has no columns | Correct the file |
 | `423` | With `lock` or `locks`: a card is locked | Go on with something else and try again last |
 | `423` | With `pause`: the project is paused | Wait and try again |
 | `429` | `POST /api/restart`: a restart is already on its way | |
@@ -221,7 +253,7 @@ A write can have effects you did not ask for. The answer tells you about them, i
 
 | Field | On | Means |
 |---|---|---|
-| `archived[]` | Create, change, layout, apply | Cards that were moved from Done to `ARCHIVE.md` because Done was full. Both files have changed |
+| `archived[]` | Create, change, layout, apply | Cards that were moved from Done to `PLAN-ARCHIVE.md` because Done was full. Both files have changed |
 | `notices[]` | Change, apply | Messages for the user, for example that a text became much shorter |
 | `emptiedSections[]` | Change, apply, archive, delete | Section headings that this write left without cards |
 | `results[]` | Apply | One entry per operation |
@@ -253,7 +285,7 @@ During a pause every write gets `423` with `pause`. A client that cannot wait se
 
 ## Locks
 
-`POST /api/lock` locks a card for `ttlSeconds`, 30 if you leave it out. The answer has `lock.lockId`. Send it as `X-Wahss-Lock-Id` with your own changes, renew the lock if you need more time, and delete it when you are done. If another `locker` has the card you get `423` with `conflict`. A card that does not exist gives `404`. If the plan cannot be read at that moment, because something else is writing it, the card is not checked and you get the lock.
+`POST /api/lock` locks a card for `ttlSeconds`, a number above 0, or 30 if you leave it out. The answer has `lock.lockId`. Send it as `X-Wahss-Lock-Id` with your own changes, renew the lock if you need more time, and delete it when you are done. If another `locker` has the card you get `423` with `conflict`. A card that does not exist gives `404`. If the plan cannot be read at that moment, because something else is writing it, the card is not checked and you get the lock.
 
 When a write is refused because of a lock, the answer has `forceRefused`. If it is `true` you sent `X-Wahss-Force`, but the lock was renewed in the last 90 seconds, so somebody is using the card. Do not try to force it again.
 
@@ -277,3 +309,9 @@ Every card in the file must be there exactly once, otherwise the answer is `400`
 `GET /api/repair/:project` lists the cards and headings whose id is missing (`missing`), empty (`empty`), incomplete (`malformed`) or used before in the file (`duplicate`) in `changes`, the number of field lines with older Swedish names in `fieldLines`, and problems you have to correct yourself in `structure`.
 
 To repair, send `{ "write": true, "mtime": … }` with the `mtime` from that answer. Ids and Swedish field names are the only things that change. If a card that would be changed is locked, nothing is saved.
+
+## Prune the archive
+
+`GET /api/prune/:project` shows which months of the archive are older than the current one and the three before it. `first` is the first month that stays. `removed` and `kept` list the months with `cards` and `bytes`, and `other` lists the sections that stay because they are not months (`not-a-month`) or have a `#` line outside code blocks and HTML comments, a `##` line in one or in a comment, or a block that is never closed (`unclear`). `refused` says why a write would be refused, and is `null` otherwise.
+
+`POST` takes no fields. It removes the months in `removed` if the file is in the latest commit exactly as it is, and `commit` is that commit. Otherwise nothing is saved, and the answer is `409`.

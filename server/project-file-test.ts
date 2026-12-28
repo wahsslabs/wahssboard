@@ -9,9 +9,11 @@ import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { assertProjectFileWritable, createProjectFile, fillEmptyProjectFile, projectFileExists, readProjectFile, statProjectFile, writeProjectFile } from './project-file.ts';
+import { assertProjectFileWritable, createProjectFile, fillEmptyProjectFile, projectFileExists, readProjectFile, readProjectVersion, replaceProjectFile, statProjectFile } from './project-file.ts';
 
 const HERE = import.meta.dirname;
+// What every route does: reads the file, and writes over what it read.
+const writeProjectFile = (path: string, text: string) => replaceProjectFile(path, text, readProjectVersion(path));
 let failed = 0, passed = 0;
 function eq(got: unknown, expected: unknown, label: string) {
   if (JSON.stringify(got) === JSON.stringify(expected)) passed++;
@@ -75,7 +77,7 @@ try {
   }
   eq(readFileSync(secret, 'utf8'), SECRET, 'the file outside is untouched');
   {
-    const p = join(project('folder'), 'ARCHIVE.md');
+    const p = join(project('folder'), 'PLAN-ARCHIVE.md');
     mkdirSync(p);
     refused('a folder', p, 'file-is-folder');
     // A named pipe without a reader: an ordinary open would wait forever.
@@ -89,9 +91,9 @@ try {
     const m = project('inside'), g = join(dir, 'shortcut');
     writeFileSync(join(m, 'PLAN.md'), 'b');
     symlinkSync(m, g);
-    writeProjectFile(join(g, 'ARCHIVE.md'), 'c');
+    writeProjectFile(join(g, 'PLAN-ARCHIVE.md'), 'c');
     writeProjectFile(join(g, 'PLAN.md'), 'd');
-    eq([readProjectFile(join(g, 'PLAN.md')), readFileSync(join(m, 'ARCHIVE.md'), 'utf8')], ['d', 'c'], 'the project folder is a link: read, written and given new files');
+    eq([readProjectFile(join(g, 'PLAN.md')), readFileSync(join(m, 'PLAN-ARCHIVE.md'), 'utf8')], ['d', 'c'], 'the project folder is a link: read, written and given new files');
   }
   // The file is replaced while it is being opened. `openSync` is swapped for one that replaces
   // the file first, so that it happens every time.
@@ -107,9 +109,11 @@ try {
       writeFileSync(p, 'own');
       const removed = () => { renameSync(p, movedAside); symlinkSync(secret, p); };
       const returned = () => { unlinkSync(p); renameSync(movedAside, p); };
+      const returnedFromAside = () => renameSync(movedAside, p);
       eq(under(removed, () => {}, () => f(p)), 'file-is-link', `the file is replaced by a link: ${what}`);
       returned();
       eq([under(removed, returned, () => f(p)), readFileSync(p, 'utf8')], ['file-changed', 'own'], `the file is replaced by a link and back: ${what}`);
+      eq([under(() => renameSync(p, movedAside), returnedFromAside, () => f(p)), readFileSync(p, 'utf8')], ['file-changed', 'own'], `the file is gone and comes back: ${what}`);
       // An editor or git writes a new file and renames it: the new one counts.
       let first = true;
       under(() => {}, () => { if (first) { first = false; writeFileSync(movedAside, 'own'); renameSync(movedAside, p); } }, () => f(p));
@@ -174,18 +178,18 @@ try {
         reset();
         const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
           import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
-          import { writeProjectFile } from ${JSON.stringify(join(HERE, 'project-file.ts'))};
+          import { readProjectVersion, replaceProjectFile } from ${JSON.stringify(join(HERE, 'project-file.ts'))};
           const real = fs[${JSON.stringify(step)}];
           fs[${JSON.stringify(step)}] = (...a) => { if (${when === 'after'}) real(...a); process.kill(process.pid, 'SIGKILL'); };
           syncBuiltinESMExports();
-          writeProjectFile(${JSON.stringify(p)}, ${JSON.stringify(text)});`], { timeout: 60_000 });
+          replaceProjectFile(${JSON.stringify(p)}, ${JSON.stringify(text)}, readProjectVersion(${JSON.stringify(p)}));`], { timeout: 60_000 });
         const replaced = step === 'renameSync' && when === 'after';
         eq([r.signal, readFileSync(p, 'utf8') === (replaced ? text : OLD), readdirSync(m).length], ['SIGKILL', true, replaced ? 1 : 2], `killed ${when} ${step}, ${size}: whole`);
         writeProjectFile(p, 'next\n');
         eq([readFileSync(p, 'utf8'), readdirSync(m)], ['next\n', ['PLAN.md']], `killed ${when} ${step}, ${size}: the next write works and clears`);
       }
     }
-    const a = join(m, 'ARCHIVE.md');
+    const a = join(m, 'PLAN-ARCHIVE.md');
     eq([whileBroken(half, () => writeProjectFile(a, OLD)), existsSync(a)], ['ENOSPC', false], 'full disk: a new file is not left with half the text');
     writeFileSync(p, '');
     eq([whileBroken(half, () => fillEmptyProjectFile(p, OLD)), readFileSync(p, 'utf8'), readdirSync(m)], ['ENOSPC', '', ['PLAN.md']], 'full disk: an empty file stays empty');
@@ -216,6 +220,22 @@ try {
         try { writeProjectFile(p, 'mine'); } catch (e) { status = e.status; throw e; }
       });
       eq([got, status, existsSync(p) ? readFileSync(p, 'utf8') === theirs : theirs === null, readdirSync(m).filter(isNew)], ['file-changed', 409, true, []], `saved by another program meanwhile, ${what}`);
+    }
+    // Somebody reads the file, another program saves it, and then the first one writes.
+    for (const [what, save, isTheirs] of [
+      ['another text', () => { writeFileSync(other, 'theirs'); real.renameSync(other, p); }, true],
+      ['another text with the same length and time', () => { const s = statSync(p); writeFileSync(p, 'x'.repeat(Buffer.byteLength(OLD))); utimesSync(p, s.atime, s.mtime); }, true],
+      ['another text at the end', () => writeFileSync(p, `${OLD}theirs`), true],
+      ['another time', () => utimesSync(p, 1, 1), false],
+      ['other permissions', () => chmodSync(p, 0o600), false],
+      ['a new file with the same text', () => { writeFileSync(other, OLD); real.renameSync(other, p); }, true],
+    ] as const) for (const when of ['before the write', 'during it'] as const) {
+      reset();
+      utimesSync(p, 1_900_000_000, 1_900_000_000);
+      const was = readProjectVersion(p);
+      if (what === 'another text with the same length and time' && when === 'during it') continue; // tried above
+      const got = whileBroken(when === 'during it' ? { fsyncSync: save } : {}, () => { if (when === 'before the write') save(); return replaceProjectFile(p, 'mine', was); });
+      eq([got, readFileSync(p, 'utf8') === 'mine', readdirSync(m)], isTheirs ? ['file-changed', false, ['PLAN.md']] : [undefined, true, ['PLAN.md']], `the file gets ${what} ${when}: ${isTheirs ? '409' : 'it is written'}`);
     }
     // The archive is created by another program at the same moment.
     reset();
@@ -265,7 +285,7 @@ try {
     const gone = spawnSync(process.execPath, ['-e', '']).pid, hex = '0123456789ab';
     const left = (pid: number, name = 'PLAN.md') => `.${name}.${pid}-${hex}.wahssboard-new`;
     // 1 belongs to another user: it runs, but may not be signalled.
-    const kept = [left(process.ppid), left(1), left(gone, 'ARCHIVE.md'), '.PLAN.md.wahssboard-new', `.PLAN.md.${gone}-short.wahssboard-new`, `PLAN.md.${gone}-${hex}.wahssboard-new`, `.PLAN.md.${gone}-${hex}.wahssboard-new.md`];
+    const kept = [left(process.ppid), left(1), left(gone, 'PLAN-ARCHIVE.md'), '.PLAN.md.wahssboard-new', `.PLAN.md.${gone}-short.wahssboard-new`, `PLAN.md.${gone}-${hex}.wahssboard-new`, `.PLAN.md.${gone}-${hex}.wahssboard-new.md`];
     for (const n of [...kept, left(gone), left(process.pid)]) writeFileSync(join(m, n), 'half');
     writeProjectFile(p, 'new');
     eq([readFileSync(p, 'utf8'), readdirSync(m).sort()], ['new', [...kept, 'PLAN.md'].sort()], 'left behind: only what a process that is gone was writing');
@@ -280,11 +300,11 @@ try {
     reset();
     const interrupted = `
       import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
-      import { writeProjectFile } from ${JSON.stringify(join(HERE, 'project-file.ts'))};
+      import { readProjectVersion, replaceProjectFile } from ${JSON.stringify(join(HERE, 'project-file.ts'))};
       const real = fs.writeFileSync;
       fs.writeFileSync = fd => { real(fd, 'ha'); process.kill(process.pid, 'SIGKILL'); };
       syncBuiltinESMExports();
-      writeProjectFile(${JSON.stringify(p)}, 'half');`;
+      replaceProjectFile(${JSON.stringify(p)}, 'half', readProjectVersion(${JSON.stringify(p)}));`;
     let signal: unknown = null;
     eq([whileBroken({ renameSync: (from: string, to: string) => { signal = spawnSync(process.execPath, ['--input-type=module', '-e', interrupted], { timeout: 60_000 }).signal; real.renameSync(from, to); } }, () => writeProjectFile(p, 'mine')), signal, readFileSync(p, 'utf8'), readdirSync(m).length], [undefined, 'SIGKILL', 'mine', 2], 'two processes, and the other one is killed halfway: this text is whole');
     writeProjectFile(p, 'next');
@@ -303,7 +323,7 @@ try {
     eq(code(() => readProjectFile(p)), 'file-unreadable', 'an unreadable file');
     chmodSync(p, 0o644);
     chmodSync(join(dir, 'permissions'), 0o555);
-    eq(code(() => writeProjectFile(join(dir, 'permissions', 'ARCHIVE.md'), 'y')), 'file-read-only', 'a write-protected folder: a new file');
+    eq(code(() => writeProjectFile(join(dir, 'permissions', 'PLAN-ARCHIVE.md'), 'y')), 'file-read-only', 'a write-protected folder: a new file');
     const existing = statSync(p).ino;
     eq([code(() => writeProjectFile(p, 'z')), readFileSync(p, 'utf8'), statSync(p).ino === existing], [undefined, 'z', true], 'a write-protected folder: the file in it is written in place');
     chmodSync(join(dir, 'permissions'), 0o755);
@@ -325,7 +345,7 @@ try {
   const PLAN = `# P\n\n## Backlog\n\n${card('b:1')}\n### Heading\n\n## Doing\n\n## Own\n\n## Done\n\n${Array.from({ length: 11 }, (_, i) => card(`d:${i}`)).join('\n')}`;
   const name = ['linked', 'archivelink', 'without', 'last', 'whole', 'queue', 'latin', 'latinarchive', 'totheplan', 'folder', 'pipe'];
   const plans = Object.fromEntries(name.map(n => [n, join(project(`s-${n}`), 'PLAN.md')]));
-  const archive = (n: string) => join(dir, `s-${n}`, 'ARCHIVE.md');
+  const archive = (n: string) => join(dir, `s-${n}`, 'PLAN-ARCHIVE.md');
   symlinkSync(secret, plans.linked);
   symlinkSync(secret, archive('linked'));
   symlinkSync(join(outsideDir, 'missing.md'), plans.without);
@@ -371,8 +391,9 @@ try {
     ['POST', 'apply/:project', { ops: [{ op: 'delete', id: 'h:1' }] }],
     ['GET', 'repair/:project'], ['POST', 'repair/:project', { write: true, mtime: 1 }],
     ['POST', 'columns/:project', { name: 'New' }], ['PATCH', 'columns/:project/:columnId', { name: 'New' }], ['DELETE', 'columns/:project/:columnId'],
+    ['POST', 'team/:project', { kind: 'agent', name: 'New' }], ['PATCH', 'team/:project/:id', { name: 'New' }], ['DELETE', 'team/:project/:id'],
     ['POST', 'doc-title/:project', { title: 'X' }], ['POST', 'headers/:project', { title: 'X', column: 'backlog' }],
-    ['GET', 'archive/:project'],
+    ['GET', 'archive/:project'], ['GET', 'prune/:project'], ['POST', 'prune/:project', {}],
   ];
   const untouchedRoutes = ['POST plan/:project', 'GET queue/:project', 'GET pause/:project', 'POST pause/:project', 'DELETE pause/:project', 'DELETE pause/:project/:holder', 'GET locks/:project', 'GET history/:project'];
   const inCodeRoutes = [...readFileSync(join(HERE, 'index.ts'), 'utf8').matchAll(/^router\.(\w+)\('\/api\/([^']*:project[^']*)'/gm)].map(m => `${m[1].toUpperCase()} ${m[2]}`);
@@ -390,7 +411,7 @@ try {
 
   // A file in another encoding is neither read nor written, by any route.
   for (const [method, route, body] of touchedRoutes) {
-    if (/archive\/:project|doc-title/.test(route)) continue;
+    if (/archive\/:project|prune|doc-title/.test(route)) continue; // about the archive, below
     const r = await call(method, route.replace(':project', 'latin').replace(':cardId', ID).replace(':columnId', 'own'), method === 'POST' && route.startsWith('repair') ? {} : body); // repair checks mtime first
     eq([r.status, r.data?.code, r.data?.error?.includes(plans.latin), readFileSync(plans.latin).equals(LATIN)], [422, 'file-not-utf8', true, true], `not UTF-8: ${method} ${route}`);
   }
@@ -398,6 +419,7 @@ try {
     ['the-archive', await call('GET', 'archive/latinarchive')],
     ['archive', await call('POST', 'cards/latinarchive/b%3A1/archive', {})],
     ['archive in a batch', await call('POST', 'apply/latinarchive', { ops: [{ op: 'archive', id: 'b:1' }] })],
+    ['prune', await call('POST', 'prune/latinarchive', {})],
     ['the archive\'s heading', await call('POST', 'doc-title/latinarchive', { title: 'X', file: 'archive' })],
   ] as const) eq([r.status, r.data?.code, readFileSync(archive('latinarchive')).equals(LATIN_ARCHIVE), readFileSync(plans.latinarchive, 'utf8') === PLAN], [422, 'file-not-utf8', true, true], `not UTF-8: ${what}`);
   {
@@ -409,7 +431,7 @@ try {
 
   // The archive is a link to the plan, or a folder: the card never disappears, and the
   // response says that a change is saved when it is.
-  for (const [n, code, says] of [['totheplan', 'file-is-link', 'ARCHIVE.md is a link to PLAN.md'], ['folder', 'file-is-folder', 'ARCHIVE.md is a folder']]) {
+  for (const [n, code, says] of [['totheplan', 'file-is-link', 'PLAN-ARCHIVE.md is a link to PLAN.md'], ['folder', 'file-is-folder', 'PLAN-ARCHIVE.md is a folder']]) {
     for (const [what, r] of [
       ['archive', await call('POST', `cards/${n}/b%3A1/archive`, {})],
       ['archive in a batch', await call('POST', `apply/${n}`, { ops: [{ op: 'archive', id: 'b:1' }] })],
@@ -432,7 +454,7 @@ try {
     // Done gets too full: the change is saved, no card disappears, and the response says why.
     const r = await call('PATCH', 'cards/archivelink/b%3A1', { column: 'done' });
     const after = readFileSync(plans.archivelink, 'utf8').split('## Done')[1];
-    eq([r.status, r.data.archived, r.data.notices?.length, r.data.notices?.[0].includes('ARCHIVE.md is a link to'), after.match(/^- \*\*Id:/gm)?.length], [200, [], 1, true, 12], 'archive link: a move to a full Done');
+    eq([r.status, r.data.archived, r.data.notices?.length, r.data.notices?.[0].includes('PLAN-ARCHIVE.md is a link to'), after.match(/^- \*\*Id:/gm)?.length], [200, [], 1, true, 12], 'archive link: a move to a full Done');
     const b = (await call('GET', 'board/archivelink')).data;
     const put = await call('PUT', 'board/archivelink', { mtime: b.mtime, columns: b.columns.map((k: any) => ({ id: k.id, cards: k.cards.map((c: any) => ({ id: c.id })) })) });
     eq([put.status, put.data.notices?.length], [200, 1], 'archive link: a drag');

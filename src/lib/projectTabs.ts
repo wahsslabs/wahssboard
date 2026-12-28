@@ -94,10 +94,24 @@ function simplify(text: string): string {
   return text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
 }
 
+// The project menu, in the order of the language: Ö is last in Swedish and an O in German.
+export function sortProjects<P extends { name: string }>(projects: P[], localeTag: string): P[] {
+  return [...projects].sort((a, b) => a.name.localeCompare(b.name, localeTag));
+}
+
 // Matches part of the name, without regard to case and accents ("ko" finds "Körschema").
 export function searchProjects<P extends { name: string }>(projects: P[], query: string): P[] {
   const wanted = simplify(query.trim());
   return wanted ? projects.filter(p => simplify(p.name).includes(wanted)) : projects;
+}
+
+// The two groups of the sheet on a touch screen: the pinned projects and the others as they
+// come in `sorted`. A new tab goes first in the row, and the pinned ones have the opposite order:
+// the newest is last, next to the others.
+export function groupProjects<P extends { name: string }>(sorted: P[], order: string[], hidden: Set<string>): { pinned: P[]; others: P[] } {
+  const pinned = sorted.filter(p => isPinned(hidden, p.name)).sort((a, b) => order.indexOf(b.name) - order.indexOf(a.name));
+  const others = sorted.filter(p => !isPinned(hidden, p.name));
+  return { pinned, others };
 }
 
 // How many tabs are cut off or outside the visible part of the row.

@@ -2,21 +2,25 @@
 // that both do the same. What only index.ts has comes in `deps`, since importing it would
 // be a cycle.
 
-import { writeProjectFile } from './project-file.ts';
+import { replaceProjectFile } from './project-file.ts';
 import { parsePlan, serializePlan, newCardRaw, ID_KEY, mintCardId } from './parser.ts';
 import { findTitleTags, titleTagsMessage } from './html-sanitize.ts';
 import { newText } from './card-changes.ts';
 import {
   defaultInsertPos, defaultAddPlacement, sectionInsertPos, listSectionTitles,
-  VALID_TYPES, VALID_PRIORITIES, VALID_SIZES, VALID_ASSIGNED,
+  VALID_TYPES, VALID_PRIORITIES, VALID_SIZES,
   isValidPlannedDate, normalizeColumnId, stripStatusEmojiFromTitle, localDateString, defaultTargetColumn,
 } from './board-rules.ts';
 import { canonicalFieldValue } from './fields.ts';
+import { assigneeId, unknownAssignee } from './team.ts';
 import { positionTypeError, stringTypeError, headerTitlePrefixError } from './write-fields.ts';
+import { takenBy } from './patch-core.ts';
 
 import type { Stats } from 'node:fs';
 import type { Card, Column, Plan } from './parser.ts';
+import type { ReadVersion } from './project-file.ts';
 import type { ReqLike } from './card-history.ts';
+import type { Taken } from './patch-core.ts';
 import { message, orList, SIZES_TEXT } from './messages.ts';
 import type { Coded } from './messages.ts';
 
@@ -56,6 +60,8 @@ export interface CreateOpts {
   req: ReqLike;
   deps: CreateDeps;
   deferWrite?: boolean;
+  /** The file that `parsed` is from. The caller that writes itself does not need it here. */
+  was?: ReadVersion;
 }
 
 // A card to put in the parsed plan so that `serializePlan` writes it. The fields that the
@@ -104,9 +110,9 @@ function optionalString(v: any, fieldName: string): { ok: true; value: string | 
 
 // Never throws for invalid input: the caller turns the result into an answer.
 export function createCardCore(opts: CreateOpts & { deferWrite: true }): CoreFail | CreateDeferred;
-export function createCardCore(opts: CreateOpts & { deferWrite?: false }): CoreFail | CreateWritten;
+export function createCardCore(opts: CreateOpts & { deferWrite?: false; was: ReadVersion; }): CoreFail | CreateWritten;
 export function createCardCore({
-  path, projectName, parsed, body, req, deps, deferWrite = false,
+  path, projectName, parsed, body, req, deps, deferWrite = false, was,
 }: CreateOpts): CoreFail | CreateDeferred | CreateWritten {
   const {
     autoArchiveOverflow, appendEvent, writerFromReq, finishWrite,
@@ -167,8 +173,9 @@ export function createCardCore({
   const aRes = optionalString(body.assigned, 'assigned');
   if (!aRes.ok) return aRes;
   if (aRes.value) {
-    const a = canonicalFieldValue('Assigned', aRes.value);
-    if (a === null) return { ok: false, status: 400, error: `unknown assignee '${aRes.value}'. It should be ${orList(VALID_ASSIGNED)}` };
+    // An id or a name from the team. The id is stored.
+    const a = assigneeId(parsed.team, aRes.value);
+    if (a === null) return { ok: false, status: 400, notFound: true, error: unknownAssignee(parsed.team, aRes.value) };
     assigned = a;
   }
 
@@ -302,7 +309,7 @@ export function createCardCore({
       created: { id: createdInOut.id, column: targetColumnId, position: requested },
     };
   }
-  writeProjectFile(path, out);
+  replaceProjectFile(path, out, was ?? null);
 
   // Protected from the archiving below.
   const preSweepId = createdInOut.id;
@@ -340,7 +347,8 @@ export function createCardCore({
 // Shared by `POST /api/headers` and the `header` op of a batch. The caller writes `out`.
 // `body.position` counts from 0. Without it the heading goes last. A heading has no text
 // and no fields but its Id line.
-export type HeaderCreated = { ok: true; out: string; headerId: string; column: string; title: string; };
+// `taken` is the cards that ended up under it, for `takenNotice` (patch-core.ts).
+export type HeaderCreated = { ok: true; out: string; headerId: string; column: string; title: string; taken: Taken | null; };
 export function createHeaderCore({ parsed, projectName, body, columnNotFoundMsg }: { parsed: Plan; projectName: string; body: Record<string, any>; columnNotFoundMsg: CreateDeps['columnNotFoundMsg']; }): CoreFail | HeaderCreated {
   const targetColumnId = typeof body.column === 'string' ? normalizeColumnId(body.column) : body.column;
   const title = typeof body.title === 'string' ? stripStatusEmojiFromTitle(body.title) : '';
@@ -362,6 +370,7 @@ export function createHeaderCore({ parsed, projectName, body, columnNotFoundMsg 
     ? Math.min(body.position, targetCol.cards.length)
     : targetCol.cards.length;
 
+  const before = parsed.columns.map(c => ({ ...c, cards: [...c.cards] }));
   const headerId = mintCardId();
   // The blank line at the end separates it from the next card.
   const newRaw = `### ${title}\n- **${ID_KEY}:** ${headerId}\n`;
@@ -376,5 +385,6 @@ export function createHeaderCore({ parsed, projectName, body, columnNotFoundMsg 
     isHeader: true,
   }));
   const newState = parsed.columns.map(c => ({ id: c.id, cards: c.cards.map(card => ({ id: card.id })) }));
-  return { ok: true, out: serializePlan(parsed, newState), headerId, column: targetColumnId, title };
+  const out = serializePlan(parsed, newState);
+  return { ok: true, out, headerId, column: targetColumnId, title, taken: takenBy(before, parsePlan(out).columns, headerId) };
 }

@@ -8,15 +8,19 @@
 //   S3  an empty optional column is switched off and on
 //   S4  adding a column that PLAN.md does not have writes it to the file and shows it, also
 //       when an old ui-state has it as hidden
-//   S5  390 px touch screen: the button is an icon only and the menu fits in the window
+//   S5  390 px touch screen: the button is an icon only, the menu fits in the window, and it
+//       stays when the keyboard opens and closes. A dialog lies above the keyboard
 //   S6  the theme: following the system live, forcing dark or light, reaching another device,
 //       and applying before the app has started so that a reload does not flash the wrong theme
+//   S7  the name in the header: what is typed shows at once, there and in the tab of the browser,
+//       reaches another device and a reload, and an empty field leaves only the icon
 
 /* global document, window */
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { startRig, loadChromium, eq, truthy, finish, until, boxOf } from './rig.ts';
+import sv from '../../src/i18n/sv.json' with { type: 'json' };
 
 const cardLines = (name) => [
   `### ${name}`, `Description ${name}.`, '- **Type:** task', '- **Added:** 2026-08-01', `- **Id:** ${randomUUID()}`, '',
@@ -193,8 +197,37 @@ try {
   await menu.waitFor({ state: 'visible', timeout: 5000 });
   const m = await boxOf(menu);
   eq(Math.round(m.width), 264, 'S5: the menu is 264 wide');
+  const phoneName = menu.locator('[data-fidelity="settings-board-name"]');
+  await phoneName.fill('Skrivet i telefonen');
+  truthy(await until(() => uiState().boardName === 'Skrivet i telefonen', 5000), 'S5: the name in the header can be changed on a phone');
+  truthy(await menu.getByText(sv.settings.boardNameHint).isVisible(), 'S5: ...and the menu says that a computer shows it');
+  await phoneName.fill('Wahssboard');
+  truthy(await until(() => uiState().boardName === 'Wahssboard', 5000), 'S5: ...and changed back');
   truthy(m.x >= 0 && m.x + m.width <= 390, `S5: the menu fits in the window (x ${Math.round(m.x)}-${Math.round(m.x + m.width)})`);
   eq(await mpage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'S5: no horizontal overflow');
+  // The keyboard of a phone moves the page up, and down again when it closes.
+  const teamField = menu.locator('.settings-name').first();
+  await teamField.tap();
+  const agentField = menu.locator('.settings-name').nth(1);
+  await agentField.tap();
+  const f = await boxOf(agentField);
+  truthy(f.y > 0 && f.y + f.height < 844 / 2, `S5: the field that is typed in lies above the keyboard (${Math.round(f.y)}-${Math.round(f.y + f.height)})`);
+  await teamField.tap();
+  const moved = () => mpage.evaluate(() => { document.dispatchEvent(new Event('scroll')); });
+  await moved();
+  await teamField.pressSequentially('Pelle');
+  eq([await menu.count(), await teamField.inputValue()], [1, 'Pelle'], 'S5: the menu stays when the keyboard opens, and a name can be typed');
+  await teamField.press('Enter');
+  await moved();
+  truthy(await until(() => /Pelle/.test(disk()), 5000), 'S5: the name is saved in the file');
+  eq(await menu.count(), 1, 'S5: the menu stays when the keyboard closes');
+  await menuRow(mpage, sv.settings.newColumn).tap();
+  const dialog = mpage.locator('[data-fidelity="column-dialog"]');
+  await dialog.waitFor({ state: 'visible', timeout: 5000 });
+  const KEYBOARD = 844 / 2;  // Its upper edge on an iPhone is a little below the middle.
+  const d = await boxOf(dialog);
+  truthy(d.y >= 0 && d.y + d.height < KEYBOARD, `S5: a dialog with a field lies above the keyboard (${Math.round(d.y)}-${Math.round(d.y + d.height)})`);
+  await dialog.getByRole('button', { name: sv.common.cancel }).tap();
   await mob.close();
 
   // S6. Light and dark are measured on the page's background (the token --bg).
@@ -255,6 +288,40 @@ try {
   eq(await theme(), ['light', LIGHT], 'S6: the first device (light system) is light');
   await tctx2.close();
   await tctx.close();
+
+  // S7
+  const nctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), nctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const [first, second] = [await nctx.newPage(), await nctx2.newPage()];
+  for (const p of [first, second]) {
+    p.on('pageerror', e => errors.push(String(e)));
+    await p.goto(`${rig.url}/#project=${PROJECT}`);
+    await p.locator('[data-fidelity="column"]').first().waitFor({ state: 'visible', timeout: 15000 });
+  }
+  const header = p => p.locator('[data-fidelity="app-title"]');
+  eq([await header(first).innerText(), await first.title()], ['Wahssboard', `${PROJECT} · Wahssboard`], 'S7: the name of the product at first');
+  await openMenu(first);
+  const nameField = first.getByLabel(sv.settings.boardName);
+  await nameField.fill('');
+  await nameField.pressSequentially('Acme  Labs ');
+  eq([await header(first).innerText(), await first.title(), await nameField.inputValue()], ['Acme Labs', `${PROJECT} · Acme Labs`, 'Acme  Labs '], 'S7: the header follows what is typed, and the field keeps it');
+  await first.setViewportSize({ width: 500, height: 800 });
+  await nameField.fill('W'.repeat(45));
+  const wide = await boxOf(header(first));
+  truthy(wide.width <= 176, `S7: a long name leaves room for the project in a narrow window (${Math.round(wide.width)} px)`);
+  eq((await header(first).innerText()).length, 40, 'S7: at most 40 characters');
+  await first.setViewportSize({ width: 1280, height: 800 });
+  await nameField.fill('Acme  Labs ');
+  truthy(await until(() => uiState().boardName === 'Acme Labs', 5000), 'S7: saved on the server');
+  truthy(await until(async () => (await header(second).innerText()) === 'Acme Labs', 6000), 'S7: the other device shows it');
+  await first.reload();
+  await header(first).waitFor();
+  eq(await header(first).innerText(), 'Acme Labs', 'S7: … and so does a reload');
+  await openMenu(first);
+  await nameField.fill('');
+  eq(Math.round((await boxOf(header(first))).width), 1, 'S7: an empty field leaves only the icon');
+  eq([await header(first).textContent(), await first.title()], ['Wahssboard', `${PROJECT} · Wahssboard`], 'S7: … and the page still has a name for a screen reader and the tab');
+  truthy(await until(() => uiState().boardName === '', 5000), 'S7: the empty name is saved as a choice');
+  await nctx.close(); await nctx2.close();
 
   eq(errors, [], 'no page errors');
 } finally {

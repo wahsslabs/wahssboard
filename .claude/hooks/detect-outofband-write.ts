@@ -8,7 +8,7 @@
 // (`serverMtime` in GET /api/projects). So a `git checkout` or `git pull` that changes the
 // file is reported too. The next write through the server clears it.
 //
-// Only PLAN.md. ARCHIVE.md is written so seldom that a warning about it would stay for long,
+// Only PLAN.md. The archive is written so seldom that a warning about it would stay for long,
 // and it is only history.
 //
 // The write has already happened, so the hook cannot stop it, only make it known at once. It

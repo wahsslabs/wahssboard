@@ -1,6 +1,6 @@
 // From the value of a field to its label. The values (high, story, human …) are data: they
-// are in PLAN.md and are sent as they are. Only the label is translated. The agents' labels
-// are names (lib/agents.ts).
+// are in PLAN.md and are sent as they are. Only the label is translated. Who a card is assigned
+// to is in lib/assigned.ts.
 import { englishValue } from './fieldValues.ts';
 import { t, type Key } from './i18n.ts';
 
@@ -15,8 +15,6 @@ const TYPE: { value: string; key: Key }[] = [
   { value: 'task', key: 'type.task' },
   { value: 'bug', key: 'type.bug' },
 ];
-
-export const HUMAN_LABEL_KEY: Key = 'assigned.human';
 
 const options = (list: { value: string; key: Key }[]) => list.map(o => ({ value: o.value, label: t(o.key) }));
 export const priorityOptions = () => options(PRIORITY);

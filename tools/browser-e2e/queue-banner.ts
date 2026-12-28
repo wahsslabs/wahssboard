@@ -118,7 +118,7 @@ try {
   eq(await entries.count(), 1, 'S2: only the failed one, not the two written in S1');
   const text2 = (await banner.innerText()).replace(/\s+/g, ' ');
   truthy(/Chat/.test(text2), `S2: it says who (Chat): ${text2}`);
-  truthy(/Lägg till "Queued C"/.test(text2), 'S2: what (the operation and the card\'s title)');
+  truthy(/Lägg till ”Queued C”/.test(text2), 'S2: what (the operation and the card\'s title)');
   truthy(/Pausen gick ut innan commiten blev klar/.test(text2), 'S2: why');
   truthy(/Gör om den/.test(text2), 'S2: what the user should do');
   eq(/Queued [AB]/.test(text2), false, 'S2: the written entry is not mentioned');
@@ -184,11 +184,11 @@ try {
   eq((await banner.innerText()).includes('Already written'), false, 'S4: an entry with status written never shows');
   const lines = await entries.allInnerTexts();
   const r1 = lines[0].replace(/\s+/g, ' '), r2 = lines[1].replace(/\s+/g, ' '), r3 = lines[2].replace(/\s+/g, ' ');
-  truthy(/Chat/.test(r1) && /Ändra "Alfa"/.test(r1), `S4: the card's title is looked up on the board (${r1})`);
+  truthy(/Chat/.test(r1) && /Ändra ”Alfa”/.test(r1), `S4: the card's title is looked up on the board (${r1})`);
   truthy(/kan ha landat/.test(r1) && /Kontrollera kortet/.test(r1), 'S4: unknown says it may have landed and asks the user to check the card');
   eq(await entries.nth(0).getAttribute('data-status'), 'unknown', 'S4: the row has status unknown');
-  truthy(/Code/.test(r2) && /Arkivera "Alfa"/.test(r2) && /Servern startades om medan skrivningen låg i kön/.test(r2), `S4: restart says the server was restarted (${r2})`);
-  truthy(/Flytta "stray-id"/.test(r3) && /the card is locked by someone else/.test(r3), `S4: an unknown card shows the start of its id and the server's own error (${r3})`);
+  truthy(/Code/.test(r2) && /Arkivera ”Alfa”/.test(r2) && /Servern startades om medan skrivningen låg i kön/.test(r2), `S4: restart says the server was restarted (${r2})`);
+  truthy(/Flytta ”stray-id”/.test(r3) && /the card is locked by someone else/.test(r3), `S4: an unknown card shows the start of its id and the server's own error (${r3})`);
   await page.unroute(`**/api/board/${enc(rig.projectName)}`);
   // Dismiss the injected entries so that S5 measures its own.
   await page.locator('[data-fidelity="queue-banner-dismiss-all"]').click();

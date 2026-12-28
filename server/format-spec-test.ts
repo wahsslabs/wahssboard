@@ -1,4 +1,4 @@
-// Proves docs/format.md, the description of PLAN.md and ARCHIVE.md for people
+// Proves docs/format.md, the description of PLAN.md and PLAN-ARCHIVE.md for people
 // outside the project. What the page says must be what the code does.
 //
 //   1. Every example in the page has an expectation here, written by hand, and
@@ -276,7 +276,7 @@ try {
   const project = (name: string, plan: string, archive?: string) => {
     mkdirSync(join(dir, name));
     writeFileSync(join(dir, name, 'PLAN.md'), plan);
-    if (archive) writeFileSync(join(dir, name, 'ARCHIVE.md'), archive);
+    if (archive) writeFileSync(join(dir, name, 'PLAN-ARCHIVE.md'), archive);
     return { name, path: join(dir, name, 'PLAN.md') };
   };
   const now = new Date();
@@ -319,11 +319,11 @@ try {
   eq(file('trim') === before, true, 'server: reading never changes the file');
   await call('PATCH', 'cards/trim/b%3A1', { column: 'done', position: 99 });
   eq(titles('trim', 'done'), ['Kept heading', ...Array.from({ length: 10 }, (_, i) => `Done ${i + 1}`), 'Move me'], 'archive: Done keeps ten cards, the heading, and the card that was moved');
-  const archived = file('trim', 'ARCHIVE.md');
+  const archived = file('trim', 'PLAN-ARCHIVE.md');
   eq(parseArchiveHeadings(archived).map(h => h.text), [month, 'Done 11', 'Done 12', '2030-03', 'Choose the alarm sound', '2030-02', 'Start and stop'], 'archive: the newest month and card first');
   eq(archived.includes('### Done 12\n- **Id:** d:12\n- **Type:** task\n'), true, 'archive: the lines are moved as they are');
   await call('POST', 'cards/trim/b%3A2/archive', {});
-  const noted = parseArchiveHeadings(file('trim', 'ARCHIVE.md'))[1].text;
+  const noted = parseArchiveHeadings(file('trim', 'PLAN-ARCHIVE.md'))[1].text;
   eq([noted.startsWith('Drop me ('), noted.includes('Backlog')], [true, true], 'archive: a card from another column than Done gets a note');
 
   // The same order from every way into the archive, and above what is there.
@@ -334,7 +334,7 @@ try {
     'two-batch': await call('POST', 'apply/two-batch', { ops: [{ op: 'move', id: 'b:1', column: 'done' }] }),
   };
   for (const [name, r] of Object.entries(answers)) {
-    eq([r.status, r.data.archived?.map((a: any) => a.title), parseArchiveHeadings(file(name, 'ARCHIVE.md')).map(h => h.text)],
+    eq([r.status, r.data.archived?.map((a: any) => a.title), parseArchiveHeadings(file(name, 'PLAN-ARCHIVE.md')).map(h => h.text)],
       [200, ['Done 11', 'Done 12', 'Done 13'], [month, 'Done 11', 'Done 12', 'Done 13', 'Archived before', '2020-01', 'Old']], `archive: ${name}, the newest card first`);
   }
 

@@ -14,7 +14,9 @@
 //       first project
 //   S6  two devices: a pin on one shows on the other live, and unpinning the project the other
 //       has open does not move it away
-//   S7  390 px touch screen: no tab row, the switcher opens a sheet without pins
+//   S7  390 px touch screen: no tab row, the switcher opens a sheet with a pin for each project.
+//       The pinned ones are a group of their own, the newest last, and a pin that is
+//       tapped moves its row at once
 //   S8  the keyboard in the menu
 //   S9  the pin in the menu keeps the menu open and the project unchanged; the list is
 //       alphabetical whatever the tab order
@@ -24,6 +26,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { startRig, loadChromium, eq, truthy, finish, until, boxOf } from './rig.ts';
+import sv from '../../src/i18n/sv.json' with { type: 'json' };
 
 const plan = (name) => [
   `# ${name} – Plan`, '', '---', '',
@@ -279,9 +282,15 @@ try {
   const sheet = mpage.locator('[data-fidelity="pm-panel"]');
   await sheet.waitFor({ state: 'visible', timeout: 5000 });
   eq(await switcher.getAttribute('aria-expanded'), 'true', 'S7: the switcher says the sheet is open');
-  eq(await sheet.locator('.pm-pin').count(), 0, 'S7: the sheet has no pins');
+  const names = async () => (await sheet.locator('.pm-name').allInnerTexts()).map(s => s.trim());
+  const ALL = ['Alfa', 'Bravo', 'Cesar', 'David', 'Erik'];
+  const grouped = () => { const off = unpinned(), order = uiState().projectOrder as string[]; return [...order.filter(n => ALL.includes(n) && !off.includes(n)).reverse(), ...off]; };
+  eq(await sheet.locator('.pm-pin').count(), 5, 'S7: each project has a pin');
   eq(await mpage.locator('[data-fidelity="pm-foot"]').count(), 0, 'S7: the sheet has no footer');
-  eq((await sheet.locator('.pm-name').allInnerTexts()).map(s => s.trim()), ['Alfa', 'Bravo', 'Cesar', 'David', 'Erik'], 'S7: the sheet lists every project');
+  truthy(unpinned().length > 0 && unpinned().length < 5, `S7: setup, both kinds exist (${unpinned()})`);
+  const beforePin = grouped();
+  eq(await names(), beforePin, 'S7: the pinned ones first, the newest last, then the others alphabetically');
+  eq(await sheet.locator('.pm-group').allTextContents(), [sv.projects.pinnedGroup, sv.projects.othersGroup], 'S7: both groups have a heading');
   // The sheet lies at the bottom across the full width, once it has slid in.
   truthy(await until(async () => {
     const b = await sheet.boundingBox();
@@ -289,6 +298,21 @@ try {
   }, 3000), 'S7: the sheet lies at the bottom across the full width');
   const rowHeightPhone = (await boxOf(sheet.locator('.pm-row-main').first())).height;
   truthy(rowHeightPhone >= 44, `S7: the rows are at least 44 high (${Math.round(rowHeightPhone)})`);
+  const last = beforePin[4], lastPin = row(mpage, last).locator('.pm-pin');
+  const pinBox = await boxOf(lastPin);
+  eq([Math.round(pinBox.width), Math.round(pinBox.height)], [44, 44], 'S7: the pin is 44 x 44');
+  await lastPin.tap();
+  eq(await until(() => !unpinned().includes(last), 5000), true, 'S7: a tap on the pin is saved for every device');
+  const pinnedBefore = beforePin.length - 1 - unpinned().length;
+  const afterPin = [...beforePin.slice(0, pinnedBefore), last, ...beforePin.slice(pinnedBefore, 4)];
+  eq([await sheet.count(), await names(), await lastPin.getAttribute('aria-pressed')], [1, afterPin, 'true'], 'S7: the sheet stays, and the row moves at once to the end of the pinned ones');
+  await mpage.locator('.pm-backdrop').tap({ position: { x: 20, y: 20 } });
+  await switcher.tap();
+  await sheet.waitFor({ state: 'visible', timeout: 5000 });
+  eq(await names(), grouped(), 'S7: the order is the same the next time');
+  await row(mpage, last).locator('.pm-pin').tap();
+  eq(await until(() => unpinned().includes(last), 5000), true, 'S7: a second tap unpins');
+  eq(await names(), beforePin, 'S7: ...and the row goes back to its place among the others');
   await row(mpage, 'David').locator('.pm-row-main').tap();
   truthy(await inProject(mpage, 'David'), 'S7: a tap on a row changes project (also an unpinned one)');
   eq(await sheet.count(), 0, 'S7: the sheet closes');

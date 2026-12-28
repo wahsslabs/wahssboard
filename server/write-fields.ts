@@ -61,11 +61,16 @@ export const WRITE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   // PATCH /api/columns/:project/:columnId renames an own column.
   'columns.rename': ['name', 'mtime'],
 
+  // POST /api/team/:project adds a person or an agent (team-ops.ts), and PATCH
+  // /api/team/:project/:id changes the name. The id never changes.
+  'team.create': ['kind', 'name', 'id', 'mtime'],
+  'team.rename': ['name', 'mtime'],
+
   // POST /api/pause/:project (`wahss pause`). `holder` owns the pause, and the same holder
   // extends it.
   'pause.create': ['ttlSeconds', 'holder'],
 
-  // POST /api/doc-title/:project, the title of PLAN.md or ARCHIVE.md. `file` is 'plan'
+  // POST /api/doc-title/:project, the title of PLAN.md or the archive. `file` is 'plan'
   // (default) or 'archive'.
   'doc.title': ['title', 'file', 'mtime'],
 
@@ -89,6 +94,10 @@ export const WRITE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   // POST /api/repair/:project (`wahss repair`). Without `write: true` it is a preview. With
   // it, `mtime` from the preview is required, also from the CLI.
   'repair': ['write', 'mtime'],
+
+  // POST /api/prune/:project (`wahss prune-archive --write`). No fields: how much is removed is
+  // not a choice.
+  'prune': [],
 
   // POST /api/lock and PUT /api/lock/:lockId/refresh.
   'lock.create': ['project', 'cardId', 'locker', 'reason', 'ttlSeconds'],
@@ -128,6 +137,21 @@ export function unknownWriteFields(endpoint: string, body: any): string[] {
   const allowed = WRITE_FIELDS[endpoint];
   if (!allowed || !body || typeof body !== 'object') return [];
   return Object.keys(body).filter(k => !allowed.includes(k));
+}
+
+// Names that only point something out. Nothing is lost when an endpoint does not read them, and a
+// program may send a card back with its `id` and `markdownKey`.
+const POINTERS = ['id', 'project', 'cardId', 'markdownKey', 'commentKey', 'itemKey'];
+// `body` and `index` are the names in a batch (apply.ts).
+const KNOWN_FIELDS = new Set([...Object.values(WRITE_FIELDS).flat(), 'body', 'index']);
+
+// The fields in `body` that ask for something that this endpoint does not do, though another
+// one does. Refused for EVERY client: `markdown` on a new card was dropped, and the answer said
+// that the card was created. A field that nobody knows is only refused for the CLI (index.ts).
+// `null`, "" and `false` ask for nothing.
+export function misplacedWriteFields(endpoint: string, body: any): string[] {
+  return unknownWriteFields(endpoint, body)
+    .filter(k => KNOWN_FIELDS.has(k) && !POINTERS.includes(k) && body[k] !== null && body[k] !== '' && body[k] !== false);
 }
 
 // ── Checks of the type, where a wrong type would SILENTLY do something else ──

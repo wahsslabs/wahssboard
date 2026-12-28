@@ -76,6 +76,13 @@ export function filterCardsKeepingParentHeaders<C extends FilterCard>(cards: C[]
   return cards.filter(c => matchedIds.has(c.id));
 }
 
+// A place in the column as it is drawn, as a place among ALL its cards: right after the drawn card
+// above. A filter hides cards, and the same number would then be somewhere else.
+export function placeAmongAll(shown: { id: string }[], all: { id: string }[], position: number): number {
+  const above = shown[position - 1];
+  return above ? all.findIndex(c => c.id === above.id) + 1 || all.length : 0;
+}
+
 // Waiting and Later are shown to the LEFT of Backlog: cards from there are usually dragged
 // to Backlog or Doing. This is only the display. The order in the file, which saving and
 // dragging use, is not changed.

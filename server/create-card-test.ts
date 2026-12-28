@@ -6,12 +6,16 @@ import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { parsePlan } from './parser.ts';
-import { createCardCore, createHeaderCore } from './create-card.ts';
+import { createCardCore as createIn, createHeaderCore } from './create-card.ts';
+import { readProjectVersion } from './project-file.ts';
 import type { CreateDeps } from './create-card.ts';
 import { patchCardCore } from './patch-core.ts';
 import { ALLOWED_HTML_TAGS } from './html-sanitize.ts';
 import { parseArchiveHeadings, localDateString } from './board-rules.ts';
 import { message } from './messages.ts';
+
+// The plan is on the disk here, and is read right before the card is created.
+const createCardCore = (opts: any): any => createIn({ was: readProjectVersion(opts.path), ...opts });
 
 let failed = 0, passed = 0;
 function eq(got, expected, label) {
@@ -403,7 +407,7 @@ function truthy(v, label) {
   // ── A description is never read back as structure ──
   // The body is written on one line right below the title. If it starts with something the
   // parser reads as structure (`### `, `## `, `- **Key:**`, `---`), it would split the card,
-  // become a column, set a field or disappear, and in ARCHIVE.md become a month. So the first
+  // become a column, set a field or disappear, and in PLAN-ARCHIVE.md become a month. So the first
   // character is written as an entity and read back as it was. Tested through the cores that
   // every way of writing shares, and read by the parser.
   {
@@ -475,7 +479,7 @@ function truthy(v, label) {
       eq(r.ok && lineBelow(r.out, 'New'), lineOnDisk, `${label} create ${J(body)}: the line on disk`);
       // The archive's reader takes every `## x` as a month and every `###` as a card.
       eq(r.ok && parseArchiveHeadings(rawCard(r.out, 'New')), [{ type: 'card', text: 'New' }],
-        `${label} create ${J(body)}: in ARCHIVE.md the card is a single heading`);
+        `${label} create ${J(body)}: in PLAN-ARCHIVE.md the card is a single heading`);
     };
 
     // [what is sent, what the board and show display, the line on disk]

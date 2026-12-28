@@ -4,6 +4,10 @@ A small orchard with a farm shop. Cards are written by two people and one agent.
 
 Last tidied: 2031-03-02
 
+- **Person human:** Robin
+- **Person kim-berg:** Kim Berg
+- **Agent grok:** Grok 4.1
+
 ## Backlog
 
 ### Water for the north field
@@ -36,6 +40,7 @@ Two hives by the hedge. Ask the beekeeper in the village first.
 - **Value:** low
 - **Size:** XL
 - **Type:** story
+- **Assigned:** Kim Berg
 - **Added:** 2031-01-30
 - **Id:** 9a4d6f18-3c2b-4e7d-b5a0-8c7e6d5f4b32
 
@@ -72,6 +77,7 @@ The date is built from <code>getYear()</code>. Fix it &amp; print ten receipts a
 ### Permit for the road sign
 Sent 2031-02-01. They promised an answer within eight weeks.
 - **Type:** task
+- **Assigned:** grok
 - **Added:** 2031-02-01
 - **Planned:** 2031-03-29
 - **Id:** 4f3e2d1c-0b9a-4887-9665-5443322110ff

@@ -1,12 +1,14 @@
 // Confirms that a section heading with cards under it is deleted. Only the heading goes
-// away, the cards stay, and the dialog says so. Esc and a click outside cancel. The delete
-// button has focus, so Enter confirms.
+// away. The dialog says that the cards stay, and which heading they end up under. Esc and a
+// click outside cancel. The delete button has focus, so Enter confirms.
 import { useEffect, useRef } from 'react';
 import Sheet from './Sheet.tsx';
 import { t, tn } from '../lib/i18n.ts';
 
-export default function HeaderDeleteDialog({ title, count, onConfirm, onCancel }: {
-  title: string; count: number; onConfirm: () => void; onCancel: () => void;
+export default function HeaderDeleteDialog({ title, count, above, onConfirm, onCancel }: {
+  title: string; count: number;
+  // The heading above, or null when there is none.
+  above: string | null; onConfirm: () => void; onCancel: () => void;
 }) {
   const confirmRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { confirmRef.current?.focus(); }, []);
@@ -22,7 +24,10 @@ export default function HeaderDeleteDialog({ title, count, onConfirm, onCancel }
   return (
     <Sheet role="alertdialog" label={heading} maxWidth={460} onClose={onCancel} fidelity="header-delete-dialog">
       <div className="px-3.5 py-2.5 text-[13px] font-semibold border-b border-soft">{heading}</div>
-      <div data-fidelity="header-delete-text" className="px-3.5 pt-3.5 pb-1 text-[13px] ink-muted">{tn('headerDelete.body', count)}</div>
+      <div className="px-3.5 pt-3.5 pb-1 text-[13px] ink-muted wrap-anywhere">
+        <span data-fidelity="header-delete-text">{tn('headerDelete.body', count)}</span>{' '}
+        <span data-fidelity="header-delete-where">{above === null ? tn('headerDelete.toTop', count) : tn('headerDelete.toHeader', count, { header: above })}</span>
+      </div>
       <div className="flex flex-wrap justify-end gap-2 px-3.5 pt-3 pb-3.5">
         <button
           type="button"

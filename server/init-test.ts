@@ -169,10 +169,32 @@ async function core() {
   }
 
   // Done has more cards than it keeps: init says that they will be moved at the next change.
-  for (const [n, count, says] of [['k-done-11', 11, ['Done has 11 cards and keeps 10. The rest move to ARCHIVE.md']], ['k-done-10', 10, null]] as const) {
+  for (const [n, count, says] of [['k-done-11', 11, ['Done has 11 cards and keeps 10. The rest move to PLAN-ARCHIVE.md']], ['k-done-10', 10, null]] as const) {
     const m = planI(n, `## Backlog\n\n## Done\n\n${'### Card\nx\n\n'.repeat(count)}`);
     const x = await s.wahss(m, 'init');
-    eq([x.code, x.err.match(/Done has \d+ cards.*?ARCHIVE\.md/)], [0, says], `init: ${count} cards in Done (${x.err})`);
+    eq([x.code, x.err.match(/Done has \d+ cards.*?PLAN-ARCHIVE\.md/)], [0, says], `init: ${count} cards in Done (${x.err})`);
+  }
+  // The steps in README.md with a plan written by hand, to a card that has been moved. The
+  // command is taken from what init prints.
+  {
+    const text = '# Mine\n\n## Backlog\n\n### Export to CSV\nThe list as the user sees it.\n- **Type:** story\n\n### Next up\n\n### Has an id\nx\n- **Id:** 0b0c3a52-6f0e-4d0e-9d0a-5a4c1f0e7a11\n\n## Doing\n\n## Done\n';
+    const m = planI('k-no-ids', text);
+    const ids = (e: string) => e.split('\n').filter(l => /valid id/.test(l));
+    const x = await s.wahss(m, 'init');
+    eq([x.code, plan(m) === text, ids(x.err).length], [0, true, 1], `init, cards without an id: registered, unchanged, and says so once (${x.err})`);
+    truthy(ids(x.err)[0]?.startsWith('wahss: 2 card(s) and heading(s) have no valid id'), `init, cards without an id: how many (${x.err})`);
+    const early = await s.wahss(m, 'move', 'export-to-csv', 'doing');
+    eq([early.code, plan(m) === text], [1, true], 'init, cards without an id: CONTROL the move is refused until they have one');
+    const dry = await s.wahss(m, 'repair');
+    truthy(dry.out.includes('Found 2 ids to repair'), `init, cards without an id: wahss repair finds as many (${dry.out})`);
+    const command = /with: wahss (.+)$/.exec(ids(x.err)[0] ?? '')?.[1].split(' ') ?? ['no command'];
+    const repaired = await s.wahss(m, ...command);
+    eq([repaired.code, plan(m)?.match(/^- \*\*Id:\*\*/gm)?.length], [0, 3], `init, cards without an id: the command in the text adds them (${command.join(' ')}: ${repaired.err})`);
+    const moved = await s.wahss(m, 'move', 'export-to-csv', 'doing');
+    eq([moved.code, (plan(m)?.indexOf('### Export to CSV') ?? -1) > (plan(m)?.indexOf('## Doing') ?? 0)], [0, true], `init, cards without an id: then the card can be moved (${moved.err})`);
+    const n = planI('k-all-ids', plan(m) as string);
+    const y = await s.wahss(n, 'init');
+    eq([y.code, ids(y.err)], [0, []], 'init: CONTROL nothing about ids when every card has one');
   }
   await s.stop();
 
@@ -357,7 +379,7 @@ async function everything() {
     const newRepo = (...parts: string[]) => { const m = folder(...parts); git(m, 'init', '-q'); git(m, 'commit', '-qm', 'x', '--allow-empty'); return m; };
     const outer = newRepo('collection');
     const inner = newRepo('collection', 'app');
-    const [plan, archive] = ['PLAN.md', 'ARCHIVE.md'].map(f => join(outer, f));
+    const [plan, archive] = ['PLAN.md', 'PLAN-ARCHIVE.md'].map(f => join(outer, f));
     // The card lacks an id and has a Swedish field line, so repair --write has something to
     // write.
     writeFileSync(plan, '# Collection\n\n## Backlog\n\n### Old card\n- **Typ:** bug\n\n## Done\n');

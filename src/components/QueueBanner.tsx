@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Icon from './Icon.tsx';
-import { useAgentNames } from '../lib/useAgentNames.ts';
+import { useTeam } from '../lib/useTeam.ts';
 import {
   readDismissed, dismissIds, visibleFailures, writerLabel, describeOps, failureReason,
 } from '../lib/queueBanner.ts';
@@ -16,7 +16,7 @@ import { serverError } from '../lib/serverText.ts';
 
 // From GET /api/board.
 export default function QueueBanner({ queue, columns }: { queue: any; columns: { cards?: { id: string; title: string }[] }[] | null | undefined }) {
-  const agentNames = useAgentNames();
+  const team = useTeam();
   const [dismissed, setDismissed] = useState(readDismissed);
   const items = visibleFailures(queue, dismissed);
   if (items.length === 0) return null;
@@ -42,7 +42,7 @@ export default function QueueBanner({ queue, columns }: { queue: any; columns: {
           <Icon name="alert-triangle" size={13} className="shrink-0 mt-0.5 text-(--prio-medium)" />
           <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
             <div>
-              <strong className="font-semibold">{writerLabel(e.writer, agentNames)}</strong>
+              <strong className="font-semibold">{writerLabel(e.writer, team)}</strong>
               {' – '}
               {describeOps(e.ops, titleOf)}
               {e.finishedAt ? <span className="ink-muted"> · {clockTime(e.finishedAt)}</span> : null}

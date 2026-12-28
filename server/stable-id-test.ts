@@ -248,8 +248,9 @@ try {
     const before = plan();
     const r = await call('PATCH', `/api/cards/S/${enc('2026-08-01:handwritten-card')}`, { title: 'New name' });
     eq(r.status, 400, 'renaming a handwritten card without an Id → 400');
-    truthy(/Id/.test(r.data?.error || '') && /wahss repair --write/.test(r.data?.error || ''),
-      'the error says that Id is missing and points to the repair');
+    truthy(/has no id of its own/.test(r.data?.error || '') && /wahss repair --write/.test(r.data?.error || ''),
+      'the error says that the id is missing and points to the repair');
+    eq(/2026-08-01:/.test(r.data?.error || ''), false, 'the error shows no internal id');
     truthy(!/migrate-ids/.test(r.data?.error || ''), '...not to a script that writes past the server');
     eq(plan(), before, '...and nothing was written');
 

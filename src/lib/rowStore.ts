@@ -44,6 +44,14 @@ export function getRows(cardId: string | null | undefined): Rows {
   return rows;
 }
 
+/** The card has a new id, from a repair. */
+export function moveRows(from: string, to: string) {
+  const rows = getRows(from);
+  if (Object.keys(rows).length === 0) return;
+  updateRows(to, () => rows);
+  updateRows(from, () => EMPTY);
+}
+
 export function updateRows(cardId: string | null | undefined, fn: (rows: Rows) => Rows) {
   if (!cardId) return;
   const before = getRows(cardId), next = fn(before);

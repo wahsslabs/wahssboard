@@ -206,7 +206,7 @@ export function giveLock(token: number, lockId: string | null) {
 // back to where this save started when it failed. Otherwise the later save is compared with
 // a value the file never got. When this one failed, a field that a later save carries is
 // not given to the listeners: the later save owns it now.
-export function settle(token: number, ok: boolean, card: any = null, error: { status?: number; message?: string; clash?: boolean } | null = null) {
+export function settle(token: number, ok: boolean, card: any = null, error: { status?: number; message?: string; clash?: boolean; body?: any } | null = null) {
   const e = entries.find(x => x.token === token);
   if (!e) return;
   if (ok) entries = entries.filter(x => x !== e);
@@ -238,7 +238,7 @@ export function settle(token: number, ok: boolean, card: any = null, error: { st
   } else {
     for (const cb of failedListeners) {
       try {
-        cb({ project: e.project, cardId: e.cardId, updates: e.updates, status: error?.status ?? null, message: error?.message || '', ...(sent && { sent }), ...(error?.clash && { clash: true }) });
+        cb({ project: e.project, cardId: e.cardId, updates: e.updates, status: error?.status ?? null, message: error?.message || '', code: error?.body?.code, ...(sent && { sent }), ...(error?.clash && { clash: true }) });
       } catch { /* ignored */ }
     }
   }

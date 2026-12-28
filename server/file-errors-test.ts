@@ -1,4 +1,4 @@
-// The answers from the server when a PLAN.md or ARCHIVE.md cannot be read, and the error when
+// The answers from the server when a PLAN.md or PLAN-ARCHIVE.md cannot be read, and the error when
 // the file is replaced while it is being opened (project-file.ts). The other refusals are in
 // project-file-test.ts.
 import { spawn } from 'node:child_process';
@@ -50,17 +50,17 @@ try {
     for (const n of names) {
       mkdirSync(join(dir, n));
       writeFileSync(file(n), PLAN);
-      writeFileSync(file(n, 'ARCHIVE.md'), '# P\n\n### Old\n');
+      writeFileSync(file(n, 'PLAN-ARCHIVE.md'), '# P\n\n### Old\n');
     }
     // A Done that is one card too full, and whose oldest card does not fit in the archive.
     const doneCards = Array.from({ length: 11 }, (_, i) => `\n### ${i === 10 ? 'TIGHT' : 'Card'}\nText.\n- **Id:** d:${i}\n- **Type:** task\n`).join('');
     for (const n of ['errors', 'odd', 'bug']) {
       writeFileSync(file(n), PLAN + doneCards);
-      rmSync(file(n, 'ARCHIVE.md'));
+      rmSync(file(n, 'PLAN-ARCHIVE.md'));
     }
     // One that is two cards too full, and only the oldest fits in the archive.
     writeFileSync(file('partly'), `${PLAN}${doneCards}\n### Oldest\nText.\n- **Id:** d:11\n- **Type:** task\n`);
-    rmSync(file('partly', 'ARCHIVE.md'));
+    rmSync(file('partly', 'PLAN-ARCHIVE.md'));
     // Errors from the system in the server's own writes, by what is in the text. When the archive
     // does not fit, nothing after it does.
     const preload = join(dir, 'errors.mjs');
@@ -78,7 +78,7 @@ syncBuiltinESMExports();`);
     const registry = join(dir, 'config.json');
     writeFileSync(registry, JSON.stringify({ projects: names.map(n => ({ name: n, path: file(n) })) }));
     chmodSync(file('plan'), 0o000);
-    chmodSync(file('archive', 'ARCHIVE.md'), 0o000);
+    chmodSync(file('archive', 'PLAN-ARCHIVE.md'), 0o000);
     const port = await new Promise<number>(r => {
       const s = createServer();
       s.listen(0, '127.0.0.1', () => { const n = (s.address() as AddressInfo).port; s.close(() => r(n)); });
@@ -122,13 +122,13 @@ syncBuiltinESMExports();`);
     }
     {
       const r = await ask('cards/partly/b:1', 'PATCH', { column: 'done' });
-      const [after, archive] = [readFileSync(file('partly'), 'utf8'), readFileSync(file('partly', 'ARCHIVE.md'), 'utf8')];
+      const [after, archive] = [readFileSync(file('partly'), 'utf8'), readFileSync(file('partly', 'PLAN-ARCHIVE.md'), 'utf8')];
       eq([r.status, r.data?.archived?.map((c: { id: string; }) => c.id), r.data?.notices?.length, after.match(/Id:\*\* d:/g)?.length, after.includes('d:10'), after.includes('d:11'), archive.includes('d:11')], [200, ['d:11'], 1, 11, true, false, true], 'an error at the second card for the archive: only the first one leaves the plan');
     }
     for (const [name, project, why, inLog] of [
-      ['an unknown error in the archive', 'odd', /the log of the server says why$/, /odd\/ARCHIVE\.md: .*EIO: \/secret/],
+      ['an unknown error in the archive', 'odd', /the log of the server says why$/, /odd\/PLAN\.md: .*EIO: \/secret/],
       // Last: nothing fits after it.
-      ['no room for the archive', 'errors', /no room left on the disk$/, /errors\/ARCHIVE\.md: .*ENOSPC: \/secret/],
+      ['no room for the archive', 'errors', /no room left on the disk$/, /errors\/PLAN\.md: .*ENOSPC: \/secret/],
     ] as const) {
       const r = await ask(`cards/${project}/b:1`, 'PATCH', { column: 'done' });
       const after = readFileSync(file(project), 'utf8');
@@ -161,7 +161,7 @@ syncBuiltinESMExports();`);
     ] as [string, string, object?][]) await refused(method, path, body, file('plan'));
     for (const [method, path, body] of [
       ['GET', 'archive/archive'], ['POST', 'cards/archive/b%3A1/archive', {}], ['POST', 'apply/archive', { ops: [{ op: 'archive', id: 'b:1' }] }],
-    ] as [string, string, object?][]) await refused(method, path, body, file('archive', 'ARCHIVE.md'));
+    ] as [string, string, object?][]) await refused(method, path, body, file('archive', 'PLAN-ARCHIVE.md'));
     eq(readFileSync(file('archive'), 'utf8'), PLAN, 'unreadable archive: the card stays in the plan');
   }
 } finally {

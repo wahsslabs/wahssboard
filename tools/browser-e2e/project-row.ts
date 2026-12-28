@@ -185,7 +185,8 @@ try {
     const sheet = await box(menu(page));
     eq([sheet.x, sheet.r, sheet.b], [0, 390, 844], `P2 ${n}: the sheet lies at the bottom across the full width`);
     eq((await projectNames(page)).length, n, `P2 ${n}: the sheet lists every project`);
-    eq(await menu(page).locator('.pm-pin, .pm-foot').count(), 0, `P2 ${n}: no pin and no text about pins`);
+    eq([await menu(page).locator('.pm-pin').count(), await menu(page).locator('.pm-foot, .pm-group').count()], [n === 1 ? 0 : n, 0], `P2 ${n}: a pin for each project, no text about tabs, and no groups when all are pinned`);
+    if (n > 1) { const pinBox = await box(menu(page).locator('.pm-pin').first()); eq([pinBox.h, pinBox.r - pinBox.x], [44, 44], `P2 ${n}: the pin is 44 x 44`); }
     eq(await menu(page).locator('.pm-add').count(), n === 1 ? 1 : 0, `P2 ${n}: how to add a project`);
     truthy((await box(menu(page).locator('.pm-row-main').first())).h >= 44, `P2 ${n}: the rows are at least 44 high`);
     if (n >= 13) {

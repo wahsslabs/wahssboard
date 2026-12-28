@@ -268,10 +268,10 @@ try {
       eq(b.columns.map(c => [c.id, c.cards.length]), [['backlog', 0], ['doing', 0], ['review', 0], ['done', 0]],
         'init: the board reads the new project with four empty columns');
 
-      // GET /api/archive for a project without ARCHIVE.md gives 404, not empty text: the CLI
+      // GET /api/archive for a project without PLAN-ARCHIVE.md gives 404, not empty text: the CLI
       // and the MCP server read 404 as "no archive".
       const withoutArchive = await fetch(`${url}/api/archive/${encodeURIComponent('New Project')}`);
-      eq([withoutArchive.status, existsSync(resolve(newDir, 'ARCHIVE.md'))], [404, false], 'archive-get: a project without ARCHIVE.md gives 404');
+      eq([withoutArchive.status, existsSync(resolve(newDir, 'PLAN-ARCHIVE.md'))], [404, false], 'archive-get: a project without PLAN-ARCHIVE.md gives 404');
 
       // A card is added the normal way, and after that init must never touch the file.
       const add = await runNoProject(url, ['add', 'First card', '--project', 'New Project']);
@@ -319,23 +319,6 @@ try {
     } finally {
       writeFileSync(configPath, orgConfig, 'utf8');
     }
-  }
-
-  // Agent names: GET /api/board passes on the optional top-level key `agents` from config.json
-  // untouched, and null when it is missing. Config is read on every call, so no restart is
-  // needed; it is restored after the assertions.
-  {
-    const orgConfig = readFileSync(configPath, 'utf8');
-    const agents = { code: 'Alex', chat: 'Kalle', unknown: 42 };
-    writeFileSync(configPath, JSON.stringify({ projects: [{ name: 'E2E', path: planPath }], agents }), 'utf8');
-    try {
-      const b = await (await fetch(`${url}/api/board/E2E`)).json();
-      eq(b.agents, agents, 'agents: GET /api/board carries agents from config.json untouched');
-    } finally {
-      writeFileSync(configPath, orgConfig, 'utf8');
-    }
-    const without = await (await fetch(`${url}/api/board/E2E`)).json();
-    eq('agents' in without ? without.agents : 'missing', null, 'agents: without the key in config the field is null');
   }
 
   // DNS rebinding: a page whose name has changed address to 127.0.0.1 sends its own name in
@@ -520,7 +503,7 @@ try {
   }
 
   // Auto-archiving is reported. Fill Done past its limit and check that the trimmed card is
-  // named on stderr, ends up in ARCHIVE.md, and leaves stdout (`id<TAB>title`) alone. The card
+  // named on stderr, ends up in PLAN-ARCHIVE.md, and leaves stdout (`id<TAB>title`) alone. The card
   // just created is protected from the sweep, so it takes a full Done plus one existing card
   // plus the new one before anything is archived.
   {
@@ -531,14 +514,14 @@ try {
     eq(r.out, `${id('twelfth-finished')}\tTwelfth finished\n`, 'e2e: stdout is not affected by the archive report');
     // The newest goes on top in Done, so the oldest is the bottom one, "Finished 1".
     let archive = '';
-    try { archive = readFileSync(resolve(projDir, 'ARCHIVE.md'), 'utf8'); } catch { /* reported below */ }
-    truthy(/### Finished 1\b/.test(archive), 'e2e: the card is preserved in ARCHIVE.md');
+    try { archive = readFileSync(resolve(projDir, 'PLAN-ARCHIVE.md'), 'utf8'); } catch { /* reported below */ }
+    truthy(/### Finished 1\b/.test(archive), 'e2e: the card is preserved in PLAN-ARCHIVE.md');
     eq((plan().match(/^### Finished \d+$/gm) || []).length, 10, 'e2e: Done was trimmed to its limit');
     // The server creates the archive here, so this is where a new archive file's header can be
     // measured. The exact header is required: "does not contain Last updated" would also
     // hold for a missing header or an empty file.
     truthy(archive.startsWith(newArchive('E2E') + '## '),
-      'e2e-archive: a new ARCHIVE.md gets a heading and intro, no timestamp line');
+      'e2e-archive: a new PLAN-ARCHIVE.md gets a heading and intro, no timestamp line');
   }
 
   // Terminal events: the auto-archiving above must show in both read paths, `wahss history`
@@ -592,11 +575,11 @@ try {
     truthy(/since/.test(invalidBody.error || ''), 'e2e-history: the error names the field');
   }
 
-  // An existing timestamp line in ARCHIVE.md must not be rewritten; older archives still carry
+  // An existing timestamp line in PLAN-ARCHIVE.md must not be rewritten; older archives still carry
   // one. It takes an archive that has the line: in the one created above, a `replace` that
   // brought the stamping back would match nothing and pass unnoticed.
   {
-    const archivePath = resolve(projDir, 'ARCHIVE.md');
+    const archivePath = resolve(projDir, 'PLAN-ARCHIVE.md');
     const STAMP = 'Last updated: 2019-03-04';
     const before = readFileSync(archivePath, 'utf8');
     // Put the line where older files have it: right after the H1, before the intro.
@@ -633,7 +616,7 @@ try {
     truthy(/^\S+\tdone\tMust survive\n$/.test(r.out),
       'e2e: move keeps its stdout, id<TAB>column<TAB>title, despite the sweep');
     truthy(/### Must survive/.test(plan()), 'e2e: the moved card is still in PLAN.md');
-    const arch = readFileSync(resolve(projDir, 'ARCHIVE.md'), 'utf8');
+    const arch = readFileSync(resolve(projDir, 'PLAN-ARCHIVE.md'), 'utf8');
     eq(/### Must survive/.test(arch), false, 'e2e: the moved card was not archived in the same request');
   }
 
@@ -1167,16 +1150,16 @@ try {
     truthy(b1Block.includes('- **Size:** S') && b1Block.includes('- **Value:** high'),
       'e2e-apply: edits through $ref before and after the rename were applied');
     truthy(!p.includes('Batch card two'), 'e2e-apply: the archived card is gone from the plan');
-    const archiveMd = readFileSync(resolve(projDir, 'ARCHIVE.md'), 'utf8');
+    const archiveMd = readFileSync(resolve(projDir, 'PLAN-ARCHIVE.md'), 'utf8');
     truthy(archiveMd.includes('Batch card two (archived from '),
-      'e2e-apply: the archived card is in ARCHIVE.md, marked with its source column');
+      'e2e-apply: the archived card is in PLAN-ARCHIVE.md, marked with its source column');
 
     // GET /api/archive returns the file byte for byte as text/markdown: clients read it as
     // text, not JSON.
     {
       const r = await fetch(`${url}/api/archive/E2E`);
       eq([r.status, (r.headers.get('content-type') || '').split(';')[0]], [200, 'text/markdown'], 'archive-get: 200 and text/markdown');
-      eq(await r.text(), readFileSync(resolve(projDir, 'ARCHIVE.md'), 'utf8'), 'archive-get: the body is the file byte for byte');
+      eq(await r.text(), readFileSync(resolve(projDir, 'PLAN-ARCHIVE.md'), 'utf8'), 'archive-get: the body is the file byte for byte');
       const unknown = await fetch(`${url}/api/archive/Nosuch`);
       eq(unknown.status, 404, 'archive-get: an unknown project gives 404');
     }
@@ -1849,12 +1832,12 @@ try {
     ], 'e2e-column-guard: GET /api/board announces exactly the optional columns with id, emoji and name');
   }
 
-  // ── A CRLF file and ARCHIVE.md ──
+  // ── A CRLF file and PLAN-ARCHIVE.md ──
   // `appendCardToArchive` looks for the month heading and the `---` separator with line feeds
   // around them. On raw CRLF text neither matches, and the card would land at the end under a
   // second month heading in a file with mixed line endings.
   {
-    const archivePath = resolve(projDir, 'ARCHIVE.md');
+    const archivePath = resolve(projDir, 'PLAN-ARCHIVE.md');
     const archiveBefore = readFileSync(archivePath, 'utf8');
     const monthHeading = /^## \d{4}-\d{2}$/gm;
     truthy((archiveBefore.match(monthHeading) || []).length === 1,
@@ -2424,7 +2407,7 @@ try {
       const t = readFileSync(gplan, 'utf8');
       return (t.slice(t.indexOf('## Done')).match(/^### .+$/gm) || []).map(l => l.slice(4));
     };
-    const gArchive = () => { try { return readFileSync(resolve(gproj, 'ARCHIVE.md'), 'utf8'); } catch { return ''; } };
+    const gArchive = () => { try { return readFileSync(resolve(gproj, 'PLAN-ARCHIVE.md'), 'utf8'); } catch { return ''; } };
     const putUi = patch => fetch(`${gurl}/api/ui-state`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ patch }),
     });
@@ -2452,8 +2435,8 @@ try {
       eq(doneTitles(), ['Limit five', 'Control', 'Old 1', 'Old 2', 'Old 3', 'Old 4'],
         'e2e-limit: Done = the protected new card and five more');
       eq((gArchive().match(/^### Old \d+$/gm) || []).sort(), ['### Old 5', '### Old 6', '### Old 7', '### Old 8'],
-        'e2e-limit: the four oldest are in ARCHIVE.md');
-      truthy(/archived "Old 8" to ARCHIVE\.md, because Done was full/.test(r.err),
+        'e2e-limit: the four oldest are in PLAN-ARCHIVE.md');
+      truthy(/archived "Old 8", because Done was full/.test(r.err),
         'e2e-limit: the CLI reports the archiving');
 
       // POST /api/apply: six in Done and a protected new one, so the oldest goes.
@@ -2862,7 +2845,8 @@ try {
     // A move to Doing, the only column where `applyMoveSideEffects` writes something
     // (Started). Elsewhere the file is the same with or without the exception for headings.
     const headingBeforeDoing = plan().split('\n').find(l => l.trim() === '### Movable section');
-    const d = await run(url, ['move', hid('movable-section'), 'doing', '--position', 'first', '--with-cards']);
+    // Last, since Doing has loose cards at the top.
+    const d = await run(url, ['move', hid('movable-section'), 'doing', '--position', 'last', '--with-cards']);
     eq(d.code, 0, 'e2e-section: moving a section to doing exits 0');
     const headingAfterDoing = plan().split('\n').find(l => l.trim() === '### Movable section');
     eq(headingAfterDoing, headingBeforeDoing,
@@ -2928,16 +2912,16 @@ try {
 
     // Within the same column: the heading must not move alone and leave its cards behind.
     {
-      const sc = await run(url, ['move', hid('movable-section'), 'waiting', '--position', 'first', '--with-cards']);
+      const sc = await run(url, ['move', hid('movable-section'), 'waiting', '--position', 'last', '--with-cards']);
       eq(sc.code, 0, 'e2e-section: repositioning within the column exits 0');
       const w = plan().slice(at('\n## Waiting\n'));
       const headingIdx = w.indexOf('### Movable section');
       const cardIdx = w.indexOf('### Section card one');
-      const anchorAt = w.indexOf('### Anchor first in waiting');
+      const waitingSection = w.indexOf('### Waiting-section');
       truthy(cardIdx > headingIdx,
         'e2e-section: within the column, the cards came along with the heading');
-      truthy(headingIdx < anchorAt,
-        'e2e-section: within the column, --position first put the section on top');
+      truthy(headingIdx > waitingSection && waitingSection >= 0,
+        'e2e-section: within the column, --position last put the section below the other one');
       // No unrelated card may end up between the heading and its first card.
       const middle = w.slice(headingIdx, cardIdx);
       eq((middle.match(/^### /gm) || []).length, 1,
@@ -3031,8 +3015,8 @@ try {
   // ── Moving a section without a position never takes over loose cards ──
   // The default for doing, review and done is the top. For a section that would make the loose
   // cards there part of it, silently. So the default lands before the first heading, or last
-  // in a column without headings; an explicit first still means first. Checked through the
-  // parser: a card is loose if no heading comes before it in the column.
+  // in a column without headings; an explicit first is refused (heading-cards-test.ts). Checked
+  // through the parser: a card is loose if no heading comes before it in the column.
   {
     const column = colId => parsePlan(readFileSync(planPath, 'utf8')).columns.find(c => c.id === colId).cards;
     const dissolved = (colId, title) => {
@@ -3071,12 +3055,12 @@ try {
         'e2e-default: the section landed right before the first heading');
     }
 
-    // (2) An explicit first in the same column does take the loose cards: the caller's choice.
+    // (2) An explicit first in the same column would take the loose cards, and is refused.
     await run(url, ['move', hid('def-section'), 'backlog', '--position', 'last', '--with-cards']);
     const f = await run(url, ['move', hid('def-section'), 'doing', '--position', 'first', '--with-cards']);
-    eq(f.code, 0, 'e2e-default: explicit --position first exits 0');
-    truthy(follows('doing', 'Def-section', 'Def-loose one') && follows('doing', 'Def-section', 'Def-loose two'),
-      'e2e-default: an explicit first makes the loose cards part of the section');
+    eq(f.code, 1, 'e2e-default: explicit --position first over loose cards exits 1');
+    truthy(dissolved('doing', 'Def-loose one') && dissolved('doing', 'Def-loose two') && follows('backlog', 'Def-section', 'Def-section-card'),
+      'e2e-default: nothing has moved, and the loose cards are still loose');
 
     for (const t of ['def-loose-one', 'def-loose-two', 'def-section-card']) await run(url, ['delete', id(t)]);
     await run(url, ['delete', hid('def-section')]);
@@ -3116,9 +3100,21 @@ try {
       && at('### Stays one') < at('### Stays two'),
       'e2e-alone: CONTROL the fixture has two cards under the heading');
 
+    // A heading that has cards may not take over others, so these moves go to places where it
+    // takes none. The same moves to the top, where there are cards, are refused.
+    const refused = (code: number | null, error: string, expected: number, before: string, what: string) => {
+      eq(code, expected, `e2e-alone: ${what} over other cards is refused`);
+      truthy(/has cards of its own, and would take over/.test(error), `e2e-alone: ...and says why (${error})`);
+      eq(plan(), before, 'e2e-alone: ...and the file is untouched');
+    };
+    const loneFirst = plan();
+    const first = await runNoProject(url,
+      ['move', hid('lone-move'), 'review', '--position', 'first', '--project', 'E2E']);
+    refused(first.code, first.err, 1, loneFirst, 'moving it to another column');
+
     const backlogBefore = at('\n## Backlog\n');
     const r = await runNoProject(url,
-      ['move', hid('lone-move'), 'review', '--position', 'first', '--project', 'E2E']);
+      ['move', hid('lone-move'), 'review', '--position', 'last', '--project', 'E2E']);
     eq(r.code, 0, 'e2e-alone: moving a heading without --with-cards exits 0');
 
     const reviewPos = at('\n## Review\n');
@@ -3135,12 +3131,16 @@ try {
     truthy(/--with-cards/.test(r.err),
       'e2e-alone: ...and points to the flag that takes them along');
 
-    // Counter-check: with the flag there is no such notice.
+    // Counter-check: with the flag there is no such notice. The heading needs a card for that.
+    await run(url, ['add', 'Comes along', '--column', 'review', '--section', 'Lone-move']);
     const withDate = await runNoProject(url,
       ['move', hid('lone-move'), 'backlog', '--position', 'last', '--project', 'E2E', '--with-cards']);
     eq(withDate.code, 0, 'e2e-alone: CONTROL moving the group back exits 0');
     truthy(!/did NOT move/.test(withDate.err),
       'e2e-alone: no notice about cards left behind when --with-cards was given');
+    truthy(at('### Comes along') > at('### Lone-move') && at('### Comes along') < at('\n## Review\n'),
+      'e2e-alone: CONTROL the card came along');
+    await run(url, ['delete', id('comes-along')]);
 
     // Within the same column without the flag. Only here do before and after differ, so only
     // here does it show if the notice counts from the state before the move.
@@ -3156,7 +3156,17 @@ try {
         'e2e-alone: CONTROL the same-column fixture is set up as intended');
 
       // Move Same-column up past Neighbour heading. Its two cards stay and end up under Neighbour heading.
-      const sc = await run(url, ['move', hid('same-column'), 'review', '--position', 'first']);
+      // The place right above Neighbour heading, where no cards are taken.
+      const review = () => parsePlan(plan()).columns.find(c => c.id === 'review')!.cards.map(c => c.id);
+      const above = String(review().indexOf(hid('neighbour-heading')) + 1);
+      const beforeSame = plan();
+      const top = await run(url, ['move', hid('same-column'), 'review', '--position', 'first']);
+      refused(top.code, top.err, 1, beforeSame, 'moving it within the column');
+      // A heading that is there already is never refused, also when it has cards.
+      const still = await run(url, ['move', hid('same-column'), 'review', '--position', String(review().indexOf(hid('same-column')) + 1)]);
+      eq([still.code, /did NOT move|take over/.test(still.err), plan() === beforeSame], [0, false, true],
+        'e2e-alone: a no-op move of a heading with cards exits 0 and changes nothing');
+      const sc = await run(url, ['move', hid('same-column'), 'review', '--position', above]);
       eq(sc.code, 0, 'e2e-alone: moving a heading within the column without the flag exits 0');
       truthy(at('### Same-column') < at('### Neighbour heading'),
         'e2e-alone: the heading moved up within the column');
@@ -3169,10 +3179,10 @@ try {
       truthy(/Now under "Neighbour heading"/.test(sc.err),
         'e2e-alone: ...and names the heading they really ended up under');
 
-      // No-op: the heading is already first. The file does not change, so there is nothing to
+      // No-op: the heading is already there. The file does not change, so there is nothing to
       // report.
       const before = plan();
-      const noop = await run(url, ['move', hid('same-column'), 'review', '--position', 'first']);
+      const noop = await run(url, ['move', hid('same-column'), 'review', '--position', above]);
       eq(noop.code, 0, 'e2e-alone: a no-op move exits 0');
       eq(plan(), before, 'e2e-alone: CONTROL the no-op left the file byte-identical');
       truthy(!/did NOT move/.test(noop.err),
@@ -3191,7 +3201,10 @@ try {
       // (a) with a card under it, to another column
       await run(url, ['header', 'add', 'Old name', '--column', 'backlog', '--position', 'last']);
       await run(url, ['add', 'Name card', '--column', 'backlog', '--section', 'Old name']);
-      const r1 = await run(url, ['edit', hid('old-name'), '--title', 'New name', '--column', 'review', '--position', 'first']);
+      const beforeName = plan();
+      const r0 = await run(url, ['edit', hid('old-name'), '--title', 'New name', '--column', 'review', '--position', 'first']);
+      refused(r0.code, r0.err, 1, beforeName, 'renaming and moving it');
+      const r1 = await run(url, ['edit', hid('old-name'), '--title', 'New name', '--column', 'review', '--position', 'last']);
       eq(r1.code, 0, 'e2e-alone: renaming and moving a heading to another column exits 0');
       truthy(plan().includes('### New name'), 'e2e-alone: ...and the heading got its new name');
       // The card stayed: the notice reports one card, not two, since the heading itself never
@@ -3245,6 +3258,12 @@ try {
       writeFileSync(applyF, JSON.stringify({ ops: [
         { op: 'move', id: hid('batch-section'), column: 'review', position: 'first', withCards: true },
       ] }), 'utf8');
+      // Review has cards without a heading at the top. Refused until they have one.
+      const beforeBatch = plan();
+      const loose = await run(url, ['apply', applyF]);
+      eq([loose.code, /cards at the top of review have no heading/.test(loose.err), plan() === beforeBatch], [1, true, true],
+        'e2e-alone: CONTROL over cards without a heading the ops file is refused, and the file is untouched');
+      await run(url, ['header', 'add', 'Top of review', '--column', 'review', '--position', 'first']);
       const b = await run(url, ['apply', applyF]);
       eq(b.code, 0, 'e2e-alone: withCards in an ops file is accepted');
       const rev = at('\n## Review\n');
@@ -3254,7 +3273,7 @@ try {
       // An edit operation can move a heading as well, and is the only way to rename and move
       // the group in one write.
       writeFileSync(applyF, JSON.stringify({ ops: [
-        { op: 'edit', id: hid('batch-section'), title: 'Batch section new', column: 'backlog', position: 'first', withCards: true },
+        { op: 'edit', id: hid('batch-section'), title: 'Batch section new', column: 'backlog', position: 'last', withCards: true },
       ] }), 'utf8');
       const e = await run(url, ['apply', applyF]);
       eq(e.code, 0, 'e2e-alone: withCards on an edit operation is accepted');
@@ -3269,6 +3288,7 @@ try {
 
       for (const dying of ['batch-section-card']) await run(url, ['delete', id(dying)]);
       await run(url, ['delete', hid('batch-section-new')]);
+      await run(url, ['delete', hid('top-of-review')]);
     }
 
     // `--with-cards` takes no value. `=false` would arrive as the string 'false', which is
@@ -3288,11 +3308,15 @@ try {
       await run(url, ['header', 'add', 'Truthy-test', '--column', 'backlog', '--position', 'last']);
       await run(url, ['add', 'Truthy-card', '--column', 'backlog', '--section', 'Truthy-test']);
       const backlogNow = at('\n## Backlog\n');
-      const res = await fetch(`${url}/api/cards/E2E/${encodeURIComponent(hid('truthy-test'))}`, {
+      const raw = (position: number) => fetch(`${url}/api/cards/E2E/${encodeURIComponent(hid('truthy-test'))}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'X-Wahss-Client': 'cli' },
-        body: JSON.stringify({ column: 'review', position: 0, withCards: 'false' }),
+        body: JSON.stringify({ column: 'review', position, withCards: 'false' }),
       });
+      const beforeRaw = plan();
+      const rawFirst = await raw(0);
+      refused(rawFirst.status, (await rawFirst.json() as any).error, 400, beforeRaw, 'a raw PATCH with withCards:"false"');
+      const res = await raw(99);
       eq(res.status, 200, 'e2e-alone: CONTROL a raw PATCH with withCards:"false" is accepted');
       const revNow = at('\n## Review\n');
       truthy(at('### Truthy-test') > revNow,
@@ -3598,6 +3622,7 @@ try {
     const viaOldSlug = await run(url, ['edit', slug, '--size', 'S']);
     eq(viaOldSlug.code, 1, 'e2e-id: edit with the old slug of a renamed card exits 1');
     eq(plan(), tooOld, 'e2e-id: ...and wrote nothing');
+    truthy(viaOldSlug.err.includes(`  ${alfa.id}\tId test renamed`), `e2e-id: ...but lists the card that has it in its id (${viaOldSlug.err})`);
     const viaNewSlug = await run(url, ['edit', 'id-test-renamed', '--size', 'S']);
     eq(viaNewSlug.code, 0, 'e2e-id: edit with the slug of the new title exits 0');
     truthy(viaNewSlug.err.includes(`using card ${alfa.id} for`), 'e2e-id: ...and is read as the card\'s unchanged id');
@@ -3609,6 +3634,70 @@ try {
 
     await run(url, ['delete', alfa.id]);
     await run(url, ['delete', beta.id]);
+
+    // A title longer than 40 characters. Every command that changes a card takes the whole
+    // title, also when another card begins in the same way.
+    {
+      const untouched = plan();
+      const START = 'e2e-long-the-export-keeps-the-order-of-t';
+      eq(START.length, 40, 'e2e-long: CONTROL the shared beginning is 40 characters');
+      const [one, two] = [`${START}he-columns-in-the-list`, `${START}he-columns-on-the-board`];
+      writeFileSync(planPath, untouched.replace('\n## Backlog\n', [
+        '', '## Backlog', '',
+        '### E2e long: the export keeps the order of the columns in the list', 'x', '- **Id:** 2026-08-01:long-1', '',
+        '### E2e long: the export keeps the order of the columns on the board', 'x', '- **Id:** 2026-08-01:long-2', '',
+      ].join('\n')), 'utf8');
+      const cardNow = async n => JSON.parse((await run(url, ['show', `2026-08-01:long-${n}`, '--json'])).out);
+      const columnOf = async n => JSON.parse((await run(url, ['list', '--json'])).out).find(k => k.cards.some(c => c.id === `2026-08-01:long-${n}`))?.id;
+      const seeded = plan();
+      for (const raw of [START, `${START}he`, START.slice(0, 30)]) {
+        const x = await run(url, ['move', raw, 'doing']);
+        eq([x.code, plan() === seeded], [1, true], `e2e-long: move ${raw}: exit 1, nothing was written`);
+      }
+      const moved = await run(url, ['move', two, 'doing']);
+      eq([moved.code, await columnOf(2), await columnOf(1)], [0, 'doing', 'backlog'], `e2e-long: move with the whole title moves that card and not the other (${moved.err})`);
+      for (const args of [['edit', one, '--size', 'S'], ['comment', one, 'A comment'], ['checklist', one, 'A step'], ['begin', one], ['end', one]]) {
+        const x = await run(url, args);
+        eq([x.code, (await cardNow(2)).size ?? null], [0, null], `e2e-long: ${args[0]} takes the whole title (${x.err})`);
+      }
+      const changed = await cardNow(1);
+      eq([changed.size, changed.comments?.length, changed.checklist?.length], ['S', 1, 1], 'e2e-long: the changes are on the card with that title');
+      const shown = await run(url, ['show', two, '--json']);
+      eq(JSON.parse(shown.out || '{}').id, '2026-08-01:long-2', 'e2e-long: show with the whole title');
+      eq((await run(url, ['archive', two])).code, 0, 'e2e-long: archive takes the whole title');
+      const beforeOnly = plan();
+      const only = await run(url, ['delete', START]);
+      eq([only.code, plan() === beforeOnly], [1, true], 'e2e-long: the first 40 characters are not enough, also when one card has them');
+      truthy(only.err.includes('  2026-08-01:long-1\tE2e long: the export keeps the order of the columns in the list'), `e2e-long: the error lists the card that begins so, with id and title (${only.err})`);
+
+      // The title of the first card is exactly 40 characters, and the second begins in the same
+      // way. A command that is repeated when the first is gone must never reach the second.
+      const title = 'E2e twice exactly forty characters title';
+      const raw = 'e2e-twice-exactly-forty-characters-title';
+      const nextTitle = `${title} and then some more`;
+      const NEXT = `### ${nextTitle}\nx\n- **Id:** 2026-08-01:next\n`;
+      eq([raw.length, parserTesting.slugifyTitle(title), parserTesting.slugifyTitle(nextTitle)], [40, raw, raw], 'e2e-twice: CONTROL the text is the whole title of the first card, and the first 40 characters of the next');
+      const seed = () => writeFileSync(planPath, untouched.replace('\n## Backlog\n', `\n## Backlog\n\n### ${title}\nx\n- **Id:** 2026-08-01:first\n\n${NEXT}\n`), 'utf8');
+      const nextUntouched = () => plan().includes(NEXT) && plan().indexOf(NEXT) < plan().indexOf('\n## Doing');
+      const changes = [['archive', raw], ['delete', raw], ['move', raw, 'doing'], ['edit', raw, '--title', 'E2e twice renamed'], ['comment', raw, 'No']];
+      for (const first of changes) {
+        seed();
+        const x = await run(url, first);
+        eq([x.code, x.err.includes('using card 2026-08-01:first for'), nextUntouched()], [0, true, true], `e2e-twice: ${first[0]} reaches the first card (${x.err})`);
+        const stays = first[0] === 'move' || first[0] === 'comment';
+        const y = await run(url, first);
+        eq([y.code, nextUntouched()], [stays ? 0 : 1, true], `e2e-twice: ${first[0]} again leaves the next card alone (${y.err})`);
+        if (stays) continue;
+        truthy(y.err.includes(`  2026-08-01:next\t${nextTitle}`), `e2e-twice: ${first[0]} again lists the next card with id and title (${y.err})`);
+        if (first[0] !== 'archive') continue;
+        // The first card is in PLAN-ARCHIVE.md now.
+        for (const other of changes) {
+          const z = await run(url, other);
+          eq([z.code, nextUntouched()], [1, true], `e2e-twice: ${other[0]} with the title of an archived card leaves the next one alone`);
+        }
+      }
+      writeFileSync(planPath, untouched, 'utf8');
+    }
 
     // A UUID can be read by a unique prefix too, like a date id.
     await run(url, ['add', 'Id test uuid card', '--column', 'backlog']);
@@ -3647,7 +3736,7 @@ try {
   // Only the first line changes; the rest of the file stays byte-identical. Restored
   // afterwards, since the timestamp block below compares the header with the fixture.
   {
-    const archive = resolve(projDir, 'ARCHIVE.md');
+    const archive = resolve(projDir, 'PLAN-ARCHIVE.md');
     const planBefore = plan();
     const archiveBefore = readFileSync(archive, 'utf8');
     const rest = (t) => t.slice(t.indexOf('\n'));
@@ -3662,16 +3751,16 @@ try {
 
     const a = await run(url, ['doc-title', 'E2E renamed – Archive', '--archive']);
     eq(a.code, 0, 'e2e-doctitle: --archive exits 0');
-    truthy(readFileSync(archive, 'utf8').startsWith('# E2E renamed – Archive\n'), 'e2e-doctitle: the first line of ARCHIVE.md is changed');
-    eq(rest(readFileSync(archive, 'utf8')), rest(archiveBefore), 'e2e-doctitle: the rest of ARCHIVE.md is byte-identical');
+    truthy(readFileSync(archive, 'utf8').startsWith('# E2E renamed – Archive\n'), 'e2e-doctitle: the first line of PLAN-ARCHIVE.md is changed');
+    eq(rest(readFileSync(archive, 'utf8')), rest(archiveBefore), 'e2e-doctitle: the rest of PLAN-ARCHIVE.md is byte-identical');
 
-    // The mtime check compares with the target file: for file:'archive', ARCHIVE.md's mtime
+    // The mtime check compares with the target file: for file:'archive', PLAN-ARCHIVE.md's mtime
     // goes through and PLAN.md's gives 409.
     const postTitle = (body) => fetch(`${url}/api/doc-title/E2E`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
     const rightMtime = await postTitle({ title: 'E2E mtime – Archive', file: 'archive', mtime: statSync(archive).mtimeMs });
-    eq(rightMtime.status, 200, 'e2e-doctitle: file:archive with ARCHIVE.md\'s mtime goes through');
+    eq(rightMtime.status, 200, 'e2e-doctitle: file:archive with PLAN-ARCHIVE.md\'s mtime goes through');
     const wrongMtime = await postTitle({ title: 'E2E wrong – Archive', file: 'archive', mtime: statSync(planPath).mtimeMs - 60000 });
     eq(wrongMtime.status, 409, 'e2e-doctitle: file:archive with another file\'s mtime gives 409');
     truthy(!readFileSync(archive, 'utf8').startsWith('# E2E wrong'), 'e2e-doctitle: the 409 wrote nothing');

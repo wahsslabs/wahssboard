@@ -1,59 +1,67 @@
-// Who can be assigned a card. One list, from which the panel, the filter and the settings
-// get theirs.
-//
-// The values must be the same as VALID_ASSIGNED in server/board-rules.ts. That module is
-// not imported, because it would bring all the rules into the bundle.
-// server/client-state-test.ts fails if the two differ.
-import { DEFAULT_AGENT_NAMES } from './agents.ts';
+// Who can be assigned a card. One list, the people and agents of the project (lib/team.ts), from
+// which the panel, the filter and the settings get theirs.
+import { NO_NAMES, BUILT_IN_IDS, nameOf, type Team } from './team.ts';
 import { englishValue } from './fieldValues.ts';
 import { t } from './i18n.ts';
-import { HUMAN_LABEL_KEY } from './fieldLabels.ts';
 
-// `agent` is the id whose configured name is the label (lib/agents.ts).
-export const ASSIGNED = [
-  { value: 'human',    icon: 'user' },
-  { value: 'code',     icon: 'bot',            agent: 'code' },
-  { value: 'chat',     icon: 'message-circle', agent: 'chat' },
-  { value: 'design',   icon: 'palette',        agent: 'design' }
-];
-
-export const ASSIGNED_VALUES = ASSIGNED.map(a => a.value);
+// The same as VALID_ASSIGNED in server/fields.ts. server/client-state-test.ts fails if they differ.
+export const ASSIGNED_VALUES = BUILT_IN_IDS;
 
 // The filter's value for cards without an assignee. It is never a value on a card.
 export const ASSIGNED_NONE_FILTER = 'ingen';
 
-export function assignedOptions(names: Record<string, string> = DEFAULT_AGENT_NAMES) {
-  return ASSIGNED.map(a => ({
-    value: a.value,
-    icon: a.icon,
-    label: a.agent ? (names[a.agent] || (DEFAULT_AGENT_NAMES as Record<string, string>)[a.agent]) : t(HUMAN_LABEL_KEY),
-  }));
+export function assignedOptions(team: Team = NO_NAMES) {
+  return [...team.values()].map(m => ({ value: m.id, icon: m.icon, label: nameOf(m) }));
 }
 
 // Null when the value is empty or unknown.
-export function assignedEntry(value: string | null | undefined, names: Record<string, string> = DEFAULT_AGENT_NAMES) {
+export function assignedEntry(value: string | null | undefined, team: Team = NO_NAMES) {
   if (!value) return null;
-  const v = englishValue(value);
-  return assignedOptions(names).find(o => o.value === v) || null;
+  const m = team.get(englishValue(value));
+  return m ? { value: m.id, icon: m.icon, label: nameOf(m) } : null;
 }
+
+/** The front of a card. Only the icon as long as it tells who it is: the name is shown too when
+    somebody else in the list has the same icon. An unknown value has no icon and is shown as it is
+    written. */
+export function assignedOnCard(value: string | null | undefined, team: Team): { icon: string | null; label: string; showName: boolean } | null {
+  if (!value?.trim()) return null;
+  const entry = assignedEntry(value, team);
+  if (!entry) return { icon: null, label: value.trim(), showName: true };
+  const alike = [...team.values()].filter(m => m.icon === entry.icon).length;
+  return { icon: entry.icon, label: entry.label, showName: alike > 1 };
+}
+
+/** The assignee of a new card. The setting is one for all projects: somebody who is not in this
+    one becomes `code`, since the server refuses a card for somebody it does not know. */
+export const assignedForNew = (value: string, team: Team) => (value === '' || team.has(value) ? value : 'code');
 
 // Empty: nobody is set.
-export function assignedPanelOptions(names?: Record<string, string>) {
-  return [{ value: '', label: t('assigned.unassigned') }, ...assignedOptions(names)];
+export function assignedPanelOptions(team?: Team) {
+  return [{ value: '', label: t('assigned.unassigned') }, ...assignedOptions(team)];
 }
 
-// Empty: the filter is off.
-export function assignedFilterOptions(names?: Record<string, string>) {
-  return [
+// Empty: the filter is off. `onCards` are the values on the board. The ones that are not in the list
+// come last, and so does `chosen`: somebody can be removed while the filter is on them.
+export function assignedFilterOptions(team?: Team, onCards: Iterable<string | null | undefined> = [], chosen = '') {
+  const options = [
     { value: '', label: t('filter.assignedAll') },
-    ...assignedOptions(names),
+    ...assignedOptions(team),
     { value: ASSIGNED_NONE_FILTER, label: t('assigned.unassigned') }
   ];
+  const seen = new Set(options.map(o => o.value));
+  for (const text of [...onCards, chosen]) {
+    const value = englishValue(text);
+    if (seen.has(value)) continue;
+    seen.add(value);
+    options.push({ value, label: text!.trim() });
+  }
+  return options;
 }
 
 // Empty: new cards get no assignee.
-export function assignedDefaultOptions(names?: Record<string, string>) {
-  return [{ value: '', label: t('assigned.none') }, ...assignedOptions(names)];
+export function assignedDefaultOptions(team?: Team) {
+  return [{ value: '', label: t('assigned.none') }, ...assignedOptions(team)];
 }
 
 // For the test that compares the values. The labels are those from when the module was

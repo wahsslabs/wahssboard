@@ -1,6 +1,6 @@
 // The write history per card (card-history.ts): a move from the CLI, a move in the UI, what
 // archiving removes, and that the log is a file of its own that never touches PLAN.md or
-// ARCHIVE.md. Plain node, run by `npm test`.
+// PLAN-ARCHIVE.md. Plain node, run by `npm test`.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -114,7 +114,7 @@ truthy(evts.some(e => e.project === 'Demo' && e.cardId === 'CARD-B'),
 // Its default path is in the server's own logs folder, never in a project.
 import { DEFAULT_LOG_PATH } from './card-history.ts';
 truthy(DEFAULT_LOG_PATH.replace(/\\/g, '/').endsWith('/logs/card-history.jsonl'),
-  '(4) format: the log is logs/card-history.jsonl of the server (not in PLAN.md or ARCHIVE.md)');
+  '(4) format: the log is logs/card-history.jsonl of the server (not in PLAN.md or PLAN-ARCHIVE.md)');
 // Every line can be parsed on its own.
 truthy(readEvents(LOG).every(e => typeof e === 'object'),
   '(4) format: every line is JSON on its own');

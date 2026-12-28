@@ -16,6 +16,8 @@ if (major < minMajor || (major === minMajor && minor < minMinor)) {
   process.exit(1);
 }
 
+await import('../server/visible-output.ts');
+
 const [command, ...rest] = process.argv.slice(2);
 
 // `wahss start --port 5005` would otherwise start on the usual port without a word.

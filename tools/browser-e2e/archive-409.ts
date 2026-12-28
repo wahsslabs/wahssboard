@@ -82,8 +82,8 @@ try {
   const archiveAfter = existsSync(archivePath) ? readFileSync(archivePath, 'utf8') : '';
 
   eq(dialogs[0], 'Arkivera ”The card to archive”?', 'archive409: the text of the archive confirmation');
-  truthy(archiveAfter.includes('The card to archive'), 'archive409: the card is in ARCHIVE.md');
-  truthy(archiveAfter.includes(PANEL_TEXT), 'archive409: ARCHIVE.md has the panel\'s text, not the one from disk');
+  truthy(archiveAfter.includes('The card to archive'), 'archive409: the card is in PLAN-ARCHIVE.md');
+  truthy(archiveAfter.includes(PANEL_TEXT), 'archive409: PLAN-ARCHIVE.md has the panel\'s text, not the one from disk');
   truthy(!archiveAfter.includes('EXTERN TEXT'), 'archive409: the external text was overwritten by the panel\'s ("Keep mine")');
   truthy(!planAfter.includes('The card to archive'), 'archive409: the card is gone from PLAN.md');
   // The browser logs the 409 we provoke as a resource error. Only that one is allowed: a
@@ -125,7 +125,7 @@ try {
   truthy(planEfter2.includes('The card NOT to archive'),
     'archive409/take-server: the card is still in PLAN.md');
   truthy(!archiveAfter2.includes('The card NOT to archive'),
-    'archive409/take-server: the card did not end up in ARCHIVE.md');
+    'archive409/take-server: the card did not end up in PLAN-ARCHIVE.md');
   // The editor syncs its DOM only when told to, so a text replaced in state alone leaves the
   // discarded one visible.
   truthy(await editor2.innerText().then(t => t.includes('OUTSIDE TEXT NUMBER TWO')),

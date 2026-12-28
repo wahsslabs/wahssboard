@@ -1,0 +1,231 @@
+<!doctype html>
+<!-- The page that film.ts draws the film on, 1920 by 1080. The style sheet of the built board comes
+     first and gives the colours and the fonts. Everything that differs from frame to frame is set by
+     draw(), and only from the number of the frame, so a frame always looks the same. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="{{css}}">
+<style>
+html, body { margin: 0; overflow: hidden; }
+body { width: 1920px; height: 1080px; position: relative; background: var(--bg); color: var(--ink); font-family: 'Inter Variable', sans-serif; }
+/* isolation: the parts of a scene stay under the next one. */
+.scene { isolation: isolate; position: absolute; inset: 0; overflow: hidden; background: var(--surface-2); }
+.crop { position: absolute; overflow: hidden; }
+.crop > img { position: absolute; max-width: none; }
+.terminal { box-sizing: border-box; padding: 24px 32px; background: {{termBg}}; color: {{termInk}}; font: 500 44px/1.4 'Geist Mono Variable', monospace; white-space: pre-wrap; }
+.file { position: absolute; left: 0; top: 0; width: 933px; height: 928px; border-right: 3px solid var(--border-strong); background: var(--card); overflow: hidden; font: 400 44px/57px 'Geist Mono Variable', monospace; }
+.file-name { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: 89px; padding-left: 40px; background: var(--card); border-bottom: 3px solid var(--border); font: 600 40px/89px 'Inter Variable', sans-serif; color: var(--ink-muted); }
+.lines, .marked-lines { position: absolute; left: 24px; width: 888px; }
+.line { box-sizing: border-box; padding: 0 16px; min-height: 57px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.line.new { min-height: 0; overflow: hidden; }
+.marked-lines { z-index: 1; border-radius: 16px; background: linear-gradient(color-mix(in srgb, var(--accent) 12%, transparent) 0 0), var(--card); }
+.ring { position: absolute; border-radius: 24px; outline: 6px solid var(--accent); outline-offset: 3px; }
+.marked-lines .ring { inset: 0; border-radius: 16px; outline-offset: 0; }
+.from { position: absolute; box-sizing: border-box; border: 6px dashed var(--ink-muted); border-radius: 24px; }
+.sprite { border-radius: 24px; box-shadow: 0 3px 6px rgba(0,0,0,0.06), 0 3px 3px rgba(0,0,0,0.04); }
+.cursor { position: absolute; width: 72px; height: 84px; }
+#caption { position: absolute; left: 0; right: 0; bottom: 0; height: 152px; box-sizing: border-box; border-top: 3px solid var(--border-strong); background: var(--bg); }
+#caption > div { position: absolute; left: 40px; line-height: 149px; font-size: 60px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
+#caption > .caption-install { left: 144px; }
+#install { background: var(--bg); }
+#install .name { position: absolute; left: 144px; top: 278px; display: flex; align-items: center; gap: 32px; font-size: 112px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+#install .name svg { color: var(--accent); width: 120px; height: 120px; }
+#install .command { position: absolute; left: 144px; right: 144px; top: 470px; padding: 40px 48px; border-radius: 24px; background: {{termBg}}; color: {{termInk}}; font: 400 72px/1.4 'Geist Mono Variable', monospace; }
+</style>
+</head>
+<body>
+<div id="scenes"></div>
+<div id="caption"></div>
+<script>
+const { scenes, fps, fade, commentAt, stills, file, moves, read, drag, logo } = {{data}};
+const make = (parent, cls, html = '') => { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; parent.append(el); return el; };
+// A column and the space beside it. The next column begins there.
+const ONE = 972, TWO = 1908;
+const place = (el, x, y, w, h) => Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+const text = (parent, cls, value) => { const el = make(parent, cls); el.textContent = value; return el; };
+// The part of a still that starts at (sx, sy), shown at (x, y). All in the pixels of the film.
+function crop(parent, still, sx, sy, x, y, w, h, cls = '') {
+  const el = make(parent, `crop ${cls}`);
+  place(el, x, y, w, h);
+  const img = new Image();
+  img.decoding = 'sync';
+  img.src = stills[still].file;
+  Object.assign(img.style, { left: `${-sx}px`, top: `${-sy}px`, width: `${stills[still].width}px` });
+  el.append(img);
+  return el;
+}
+
+// Every change goes through set(), so that two frames with the same values are drawn once.
+let values;
+const set = (el, name, value) => { el.style[name] = value; values.push(value); };
+const show = (el, on) => set(el, 'visibility', on ? 'inherit' : 'hidden');
+// Whole pixels: otherwise a frame depends a little on the one that the browser drew before it.
+const at = (el, x, y) => set(el, 'transform', `translate(${Math.round(x)}px, ${Math.round(y)}px)`);
+// From 0 to 1 between two times, slow at both ends.
+const ease = (t, from, to) => { const p = Math.min(1, Math.max(0, (t - from) / (to - from))); return p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2; };
+const CURSOR = '<svg viewBox="0 0 24 28" width="72" height="84"><path d="M4 2v20l5.2-4.8 3.4 7.8 3.6-1.6-3.4-7.6h7.2z" fill="#18181B" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+// The tip of the arrow is at (4, 2) in the drawing.
+const pointAt = (el, x, y) => at(el, x - 12, y - 6);
+
+function filePane(parent) {
+  const pane = make(parent, 'file');
+  text(pane, 'file-name', 'PLAN.md');
+  const lines = make(pane, 'lines'), marked = make(pane, 'marked-lines');
+  const above = file.above.map(l => text(lines, 'line', l));
+  const gap = make(lines, '');
+  const between = file.between.map(l => text(lines, 'line', l));
+  const landing = make(lines, '');
+  for (const l of file.below) text(lines, 'line', l);
+  const block = file.marked.map(l => text(marked, l.isNew ? 'line new' : 'line', l.text));
+  const added = block.filter((_, i) => file.marked[i].isNew);
+  const ring = make(marked, 'ring');
+  const top = 89 + 24;
+  const full = added.map(el => { el.style.height = 'auto'; return el.offsetHeight; });
+  // The empty line after a card goes with it.
+  const size = marked.offsetHeight + 57, grows = full.reduce((a, b) => a + b, 0);
+  const from = above.reduce((sum, el) => sum + el.offsetHeight, 0);
+  const way = between.reduce((sum, el) => sum + el.offsetHeight, 0);
+  marked.style.top = `${top + from}px`;
+  // p: how far the lines have come on their way to Doing. grown: the lines that the move adds.
+  return (p, grown, ringOn = 1) => {
+    set(gap, 'height', `${Math.round(((size - grows) * (1 - p)))}px`);
+    set(landing, 'height', `${Math.round(((size - grows) * p + grows * grown))}px`);
+    set(lines, 'top', `${Math.round((top - way * p))}px`);
+    added.forEach((el, i) => { set(el, 'height', `${Math.round((full[i] * grown))}px`); set(el, 'opacity', grown.toFixed(3)); });
+    set(ring, 'opacity', ringOn.toFixed(3));
+  };
+}
+
+// The card moves from one column to the next. Everything is cut from stills of the real board; the
+// ring and the dashed box, which shows where the card was, are the only things that are added.
+function mover(parent, move, y) {
+  const height = 928 - y;
+  const box = make(parent, 'crop');
+  place(box, 0, y, TWO, height);
+  const still = name => crop(box, name, move.x, move.y, 0, 0, TWO, height);
+  const before = move.before.map(still);
+  const empty = still(move.empty);
+  const under = move.to.y + move.to.h + 12;
+  const rest = crop(box, move.after, move.x + move.to.x - 12, move.y + under, move.to.x - 12, under, move.to.w + 24, height);
+  const after = still(move.after);
+  // The heads of the columns, with the numbers from before the move. They change when the card lands.
+  const heads = crop(box, move.before.at(-1), move.x, move.y, 0, 0, TWO, move.from.y - 20);
+  const slot = make(box, 'from');
+  place(slot, move.from.x, move.from.y, move.from.w, move.from.h);
+  const ring = make(box, 'ring');
+  place(ring, 0, 0, move.to.w, move.to.h);
+  const sprite = crop(box, move.after, move.x + move.to.x, move.y + move.to.y, 0, 0, move.to.w, move.to.h, 'sprite');
+  // step: which of the stills from before the move.
+  return (p, ringOn, step = 0) => {
+    before.forEach((el, i) => show(el, p === 0 && i === step));
+    show(empty, p > 0 && p < 1);
+    show(rest, p > 0 && p < 1);
+    at(rest, 0, -move.step * (1 - Math.min(1, p * 1.6)));
+    show(after, p === 1);
+    show(heads, p > 0 && p < 1);
+    show(slot, p > 0);
+    show(sprite, p > 0 && p < 1);
+    const x = move.from.x + (move.to.x - move.from.x) * p, top = move.from.y + (move.to.y - move.from.y) * p;
+    at(sprite, x, top);
+    at(ring, x, top);
+    set(ring, 'opacity', ringOn.toFixed(3));
+  };
+}
+
+function terminal(parent, commands) {
+  const el = make(parent, 'terminal');
+  const lines = commands.map(c => text(el, '', `$ ${c.command}`));
+  const height = el.offsetHeight;
+  return { height, draw: t => lines.forEach((line, i) => set(line, 'opacity', (commands[i].at ? ease(t, commands[i].at, commands[i].at + 0.2) : 1).toFixed(3))) };
+}
+
+const root = document.getElementById('scenes'), bar = document.getElementById('caption');
+const build = {
+  file(el) {
+    const pane = filePane(el);
+    crop(el, 'start', 0, 0, 936, 0, 984, file.headerHeight);
+    crop(el, 'start', 0, file.boardTop, 936, file.headerHeight, ONE, 928);
+    const ring = make(el, 'ring');
+    place(ring, 936 + file.card.x, file.headerHeight + file.card.y - file.boardTop, file.card.w, file.card.h);
+    return t => { const on = ease(t, 0.3, 0.6); pane(0, 0, on); set(ring, 'opacity', on.toFixed(3)); };
+  },
+  agent(el, scene) {
+    const term = terminal(el, scene.commands), board = mover(el, moves[0], term.height);
+    return t => { term.draw(t); board(ease(t, 0.6, 1.4), 1); };
+  },
+  lines(el) {
+    const pane = filePane(el);
+    crop(el, moves[0].settled, moves[0].x + moves[0].to.x - moves[0].from.x, moves[0].y, 936, 0, ONE, 928);
+    const ring = make(el, 'ring');
+    place(ring, 936 + moves[0].from.x, moves[0].to.y, moves[0].to.w, moves[0].to.h);
+    return t => pane(ease(t, 0.4, 2), ease(t, 2, 2.3));
+  },
+  report(el, scene) {
+    const term = terminal(el, scene.commands), board = mover(el, moves[1], term.height), move = scene.commands[1].at;
+    return t => { term.draw(t); board(ease(t, move + 0.3, move + 1.1), 1, t < 0.5 ? 0 : 1); };
+  },
+  read(el) {
+    const board = crop(el, 'review', read.x, 0, 0, 0, 1920, 928);
+    const panel = crop(el, 'panel', read.x, 0, 0, 0, 1920, 928);
+    const cursor = make(el, 'cursor', CURSOR);
+    return t => {
+      show(board, true);
+      set(panel, 'opacity', ease(t, commentAt - 0.1, commentAt).toFixed(3));
+      const p = ease(t, 0, 0.3);
+      pointAt(cursor, read.cursor.x + 200 * (1 - p), read.cursor.y + 260 * (1 - p));
+      set(cursor, 'opacity', (1 - ease(t, 0.8, 1.1)).toFixed(3));
+    };
+  },
+  approve(el) {
+    const shots = drag.shots.map(name => crop(el, name, 0, 0, 0, 0, 1920, 928));
+    const cursor = make(el, 'cursor', CURSOR);
+    const start = 0.5, first = Math.round(start * fps);
+    return t => {
+      const frame = Math.round(t * fps) - first;
+      const i = Math.min(shots.length - 1, Math.max(0, frame));
+      shots.forEach((shot, n) => show(shot, n === i));
+      const p = ease(t, 0, 0.4), point = drag.points[Math.min(i, drag.points.length - 1)];
+      pointAt(cursor, point.x + 200 * (1 - p), point.y + 260 * (1 - p));
+      set(cursor, 'opacity', (1 - ease(t, start + shots.length / fps + 0.4, start + shots.length / fps + 0.7)).toFixed(3));
+    };
+  },
+  install(el, scene) {
+    make(el, 'name', `${logo}<span>Wahssboard</span>`);
+    text(el, 'command', `$ ${scene.commands[0].command}`);
+    return () => {};
+  },
+};
+let drawn;
+/** Builds the scenes. The fonts come first, because the places are measured. */
+window.ready = async () => {
+  await Promise.all(['500 44px "Geist Mono Variable"', '600 60px "Inter Variable"'].map(font => document.fonts.load(font)));
+  drawn = scenes.map(scene => {
+    const el = make(root, 'scene');
+    el.id = scene.id;
+    const caption = text(bar, `caption-${scene.id}`, scene.caption);
+    return { scene, el, caption, draw: build[scene.id](el, scene) };
+  });
+  // decode() fails for this many large pictures. They are decoded when they are drawn.
+  await Promise.all([...document.images].map(img => img.complete || new Promise((done, fail) => { img.onload = done; img.onerror = () => fail(new Error(img.src)); })));
+};
+
+/** Sets everything for a frame and returns the values, as one text. */
+window.draw = n => {
+  values = [];
+  const t = n / fps;
+  drawn.forEach(({ scene, el, caption, draw }, i) => {
+    const next = scenes[i + 1], local = t - scene.start;
+    const seen = local >= 0 && (!next || t < next.start + fade);
+    set(el, 'display', seen ? 'block' : 'none');
+    // The first scene is there from the first frame. A scene goes in over the one before it, and the
+    // text of the old one is gone before the new one comes.
+    set(el, 'opacity', (i === 0 ? 1 : ease(local, 0, fade)).toFixed(3));
+    set(caption, 'opacity', seen ? (Math.min(i === 0 ? 1 : ease(local, fade / 2, fade), next ? 1 - ease(t, next.start, next.start + fade / 2) : 1)).toFixed(3) : '0');
+    if (seen) draw(local);
+  });
+  return values.join();
+};
+</script>
+</body>
+</html>

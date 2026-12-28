@@ -8,8 +8,9 @@ import { t, tn, rich, type Key } from '../lib/i18n.ts';
 // click shows what would change, the second writes. Errors in the structure are not shown
 // here, since they are never repaired automatically.
 //
-// A card that is open in the panel has its old id, so the button is off until the panel is
-// closed.
+// On the board the button is off while a card is open in the panel. The panel shows the same
+// banner below an error that a repair solves, with its lock (`lockId`), and then goes on with the
+// card under its new id.
 
 const KIND_LABELS: Record<string, Key> = { missing: 'repair.missing', empty: 'repair.empty', malformed: 'repair.malformed', duplicate: 'repair.duplicate' };
 
@@ -19,8 +20,9 @@ type RepairReport = {
   changes: { oldId: string; isHeader: boolean; title: string; column: string; kind: string }[];
 };
 
-export default function RepairBanner({ projectName, idIssues, panelOpen, onRepaired }: {
-  projectName: string; idIssues: number; panelOpen: boolean; onRepaired: () => void;
+export default function RepairBanner({ projectName, idIssues, panelOpen = false, lockId, onRepaired }: {
+  projectName: string; idIssues: number; panelOpen?: boolean; lockId?: () => string | null;
+  onRepaired: (changes: { oldId: string; newId: string }[]) => void;
 }) {
   // Closed for exactly this number: if it changes the banner comes back.
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
@@ -38,9 +40,9 @@ export default function RepairBanner({ projectName, idIssues, panelOpen, onRepai
   async function fix() {
     setBusy(true); setError(null);
     try {
-      await repairIds(projectName, report!.mtime);
+      const { changes } = await repairIds(projectName, report!.mtime, lockId?.());
       setReport(null);
-      onRepaired();
+      onRepaired(changes);
     } catch (e: any) {
       // 409: the file has changed since the dry run.
       if (e.status === 409) { setReport(null); setError(t('repair.changedSince')); }
@@ -59,7 +61,7 @@ export default function RepairBanner({ projectName, idIssues, panelOpen, onRepai
       <div className="flex items-center gap-2">
         <Icon name="alert-triangle" size={13} className="shrink-0 text-(--prio-medium)" />
         <span className="min-w-0 flex-1">
-          {tn('repair.summary', idIssues)}
+          {tn('repair.summary', report?.changes.length || idIssues)}
         </span>
         {!report && (
           <button type="button" className={btn} disabled={busy} onClick={show}>

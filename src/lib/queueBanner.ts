@@ -9,7 +9,7 @@
 // a closed entry can never hide another. Without storage the closing lasts until the page
 // is reloaded.
 
-import { DEFAULT_AGENT_NAMES, agentName } from './agents.ts';
+import { NO_NAMES, agentName, type Team } from './team.ts';
 import { t, type Key } from './i18n.ts';
 import { serverError } from './serverText.ts';
 
@@ -47,8 +47,8 @@ export function visibleFailures(queue: any, dismissed: Set<string>): any[] {
 
 // `writer` comes from the client that wrote (chat, code, cowork). An unknown one becomes
 // "An agent".
-export function writerLabel(writer: string | null | undefined, names: Record<string, string> = DEFAULT_AGENT_NAMES) {
-  return agentName(names, writer, { capital: true });
+export function writerLabel(writer: string | null | undefined, team: Team = NO_NAMES) {
+  return agentName(team, writer, { capital: true });
 }
 
 // Each operation has two sentences: with the card's title and without.

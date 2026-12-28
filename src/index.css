@@ -381,6 +381,14 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
   font-size: 12px;
   color: var(--ink);
 }
+/* A long label in another language must not push the list out of the menu. */
+.settings-row .toolbar-select { flex-shrink: 1; min-width: 0; }
+.settings-board-name { width: 132px; }
+@media (pointer: coarse) { .settings-menu.typed-in { max-height: 38dvh; } }
+/* A name in the settings. The text is written, so it has the size of the rows. */
+.settings-row .settings-name { flex: 0 1 132px; font-size: 12px; }
+.settings-name::placeholder { color: var(--ink-muted); opacity: 1; }
+.settings-name[aria-invalid] { border-color: var(--prio-high); }
 .settings-hint { padding: 0 12px 8px; margin-top: -2px; font-size: 10px; line-height: 1.4; color: var(--ink-muted); }
 /* The foot of the Done column. */
 .column-foot { flex-shrink: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px 10px; border-top: 1px solid var(--border); font-size: 11px; line-height: 1.4; color: var(--ink-muted); }
@@ -680,6 +688,9 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
 /* 44 px to press and larger text. No focus ring, since one points. */
 .pm-sheet .pm-row-main { padding: 12px 12px; min-height: 44px; }
 .pm-sheet .pm-name { font-size: 15px; }
+.pm-sheet .pm-pin { width: 44px; height: 44px; margin-right: 0; }
+.pm-group { margin: 0; padding: 10px 12px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); }
+.pm-row + .pm-group { margin-top: 6px; border-top: 1px solid var(--border); padding-top: 12px; }
 .pm-sheet .pm-row:focus-within { background: none; box-shadow: none; }
 .pm-sheet .pm-scroll:not(:focus-within) .pm-row.focused { box-shadow: none; }
 /* With the search field the sheet keeps its height, so that the field stands still
@@ -964,8 +975,10 @@ textarea,
     scroll-snap-align: start;
   }
   /* The first column after the collapsed ones does not snap: its place is so near the start
-     that the row would stop there with the strip out of sight. */
-  .cols-scroll > .cols-spine + .cols-column {
+     that the row would stop there with the strip out of sight. The same for the last column
+     before the ones collapsed to the right, on a narrow phone. */
+  .cols-scroll > .cols-spine + .cols-column,
+  .cols-scroll > .cols-column:has(+ .cols-spine) {
     scroll-snap-align: none;
   }
 }
@@ -1028,6 +1041,14 @@ input[type="date"]::-webkit-date-and-time-value {
 }
 
 } /* end of @layer base */
+
+/* The dialogs (Sheet.tsx). One with a field lies above the keyboard of a touch screen. */
+.sheet { padding-bottom: env(safe-area-inset-bottom); }
+@media (pointer: coarse) {
+  .sheet-backdrop.typing { align-items: flex-start; padding: calc(env(safe-area-inset-top) + 56px) 12px 0; }
+  .sheet-backdrop.typing > .sheet { border-radius: 16px; padding-bottom: 0; }
+  .sheet-backdrop.typing .sheet-handle { display: none; }
+}
 
 /* On a touch screen every field has at least 16 px, otherwise iOS zooms in on focus.
    OUTSIDE @layer base on purpose: a rule without a layer wins over Tailwind's
@@ -1151,6 +1172,45 @@ textarea.panel-input { height: auto; min-height: 60px; padding: 8px 12px; line-h
 textarea.markdown-edit {
   background: var(--card); padding: 10px 12px; min-height: 120px;
   font-size: 14px; line-height: 1.5;
+}
+
+/* The large panel, in the middle of the screen (lib/panelSize.ts). The same elements in
+   the same order as at the side, only placed in two columns: the title and the text to
+   the left, the rest to the right in 368 px, which is the width it has at the side. A
+   narrower window shows the panel at the side. No transform, since it would move
+   everything with `position: fixed` in the panel. */
+@media (min-width: 1024px) {
+  .panel.panel-large {
+    --panel-top: max(24px, env(safe-area-inset-top, 0px));
+    --panel-bottom: max(24px, env(safe-area-inset-bottom, 0px));
+    top: var(--panel-top); bottom: var(--panel-bottom); left: 0; right: 0;
+    width: 960px; max-width: calc(100% - 64px); margin-inline: auto; padding-block: 0 !important;
+    border: 1px solid var(--border); border-radius: 12px;
+  }
+  /* No row gap: an empty row would still have one. */
+  .panel-large .body.flow {
+    display: grid; grid-template-columns: minmax(0, 1fr) 368px;
+    grid-template-rows: auto auto auto 1fr; column-gap: 24px; row-gap: 0; align-items: start; padding-block: 14px;
+  }
+  .panel-large .panel-notes { display: flex; flex-direction: column; gap: 11px; grid-area: 1 / 1 / auto / -1; margin-bottom: 11px; }
+  .panel-large .panel-heading { grid-area: 2 / 1; margin-bottom: 11px; }
+  .panel-large .panel-fields { grid-area: 2 / 2; margin-bottom: 11px; }
+  .panel-large .panel-fields + .panel-fields { grid-area: 3 / 2; }
+  .panel-large .panel-text { display: block; grid-area: 3 / 1 / -1 / auto; }
+  .panel-large .panel-side { display: flex; flex-direction: column; gap: 11px; grid-area: 4 / 2; }
+  .panel-large .panel-notes:empty { display: none; }
+  .panel-large .body.flow .html-editor-toolbar { top: -14px; }
+  /* The text fills the panel. What is taken away is the panel's borders, header and
+     footer, the padding of the body, the title and the row above the text. */
+  .panel-large .panel-text > div > div { margin-top: 0; }
+  .panel-large .body.flow :is(.html-editor, textarea.markdown-edit) {
+    min-height: calc(100dvh - var(--panel-top) - var(--panel-bottom) - var(--panel-rest));
+  }
+  .panel-large .body.flow .html-editor { --panel-rest: 243px; }
+  .panel-large .body.flow textarea.markdown-edit { --panel-rest: 271px; }
+  /* In the footer, whose row is 34 px high. The body does not position its content, so the
+     buttons do not scroll with it. */
+  .panel-large .panel-actions { position: absolute; left: 16px; bottom: 14px; padding: 0; border: 0; }
 }
 
 /* The clash banner: the other text in a box of its own. */

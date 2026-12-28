@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A PreToolUse hook for Claude Code: stops Edit and Write on PLAN.md and ARCHIVE.md while the
+// A PreToolUse hook for Claude Code: stops Edit and Write on PLAN.md and its archive while the
 // Wahssboard server is running, so that the agent uses `wahss` instead.
 //
 // Everything else is let through: another file, a server that does not answer, broken input,
@@ -8,7 +8,10 @@
 // Exit 0 allows the tool. Exit 2 stops it, and the agent reads stderr.
 
 const WAHSS_URL = process.env.WAHSS_URL || 'http://127.0.0.1:5004';
-const PING_TIMEOUT_MS = 500;
+// Only the tests set it: on a busy machine 500 ms is not enough, and the hook then lets the edit
+// through, which a test cannot tell from a hook that does not stop it.
+const TIMEOUT_OVERRIDE = Number(process.env.WAHSS_HOOK_TIMEOUT_MS);
+const PING_TIMEOUT_MS = TIMEOUT_OVERRIDE > 0 ? TIMEOUT_OVERRIDE : 500;
 
 async function readStdin() {
   let buf = '';
@@ -43,7 +46,7 @@ async function main() {
 
   // Before the request, so that an edit of any other file costs nothing.
   const filePath = event?.tool_input?.file_path || '';
-  if (!/(^|\/)(PLAN|ARCHIVE)\.md$/.test(filePath)) return;
+  if (!/(^|\/)(PLAN|PLAN-ARCHIVE|ARCHIVE)\.md$/.test(filePath)) return;
 
   if (!(await serverIsUp())) return;
 

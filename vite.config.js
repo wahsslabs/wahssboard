@@ -1,12 +1,19 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { withCsp } from './tools/csp.ts';
+import en from './src/i18n/en.json' with { type: 'json' };
 
 // Only in the build: the development server puts scripts of its own in the page.
 const csp = { name: 'wahss-csp', apply: 'build', transformIndexHtml: { order: 'post', handler: withCsp } };
 
+// The languages of the board, for the script in index.html that runs before the app.
+const languages = {
+  name: 'wahss-languages',
+  transformIndexHtml: { order: 'pre', handler: html => html.replace('%LANGUAGES%', Object.keys(en.language).filter(l => l !== 'system').join("', '")) },
+};
+
 export default defineConfig({
-  plugins: [react(), csp],
+  plugins: [react(), languages, csp],
   // Relative, so that the board works at "/" and also behind a proxy at "/wahssboard/".
   base: './',
   // Only this computer: the proxy leads to your own board, and it has no login. The Host header goes

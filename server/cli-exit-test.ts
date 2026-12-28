@@ -1503,7 +1503,14 @@ try {
     r = await cli('show', 'same-start');
     truthy(r.code === 1 && /2 cards in the archive/.test(r.err) && /Same start one/.test(r.err) && /Same start two/.test(r.err), 'show: several archived cards are listed, also one without an id');
     r = await cli('show', 'nowhere');
-    eq([r.code, r.err].join('|'), '1|wahss: there is no card with the id "x"\n', 'show: CONTROL a card that is nowhere gets the ordinary error');
+    eq([r.code, r.err].join('|'), '1|wahss: there is no card with the id "x". An older card can be in git. This finds exactly this text, and upper and lower case matter. In the folder of the project: git log --oneline -S \'nowhere\' -- PLAN-ARCHIVE.md ARCHIVE.md\n', 'show: CONTROL a card that is nowhere gets the ordinary error, and where an older one can be');
+    // git finds only what is in the file, so other words than that get no command with them.
+    const command = async (...args: string[]) => /-S '(.*)' -- PLAN-ARCHIVE\.md ARCHIVE\.md\n$/.exec((await cli(...args)).err)?.[1];
+    eq(JSON.stringify([await command('show', 'kort-g-3'), await command('search', 'card', 'zebra', '--archive')]), JSON.stringify([undefined, undefined]), 'git advice: a title with hyphens and several words get no command');
+    const how = (await cli('show', 'kort-g-3')).err;
+    truthy(/Search the archive for its id, or for words in quotation marks exactly as they are in the card, and wahss shows the git command that finds it\.\n$/.test(how) && !how.includes('git log'), 'git advice: ...but how to get one');
+    const usable = ['2030-01-01:kort-g', '7c8d9e0f-1a2b', '7c8d', 'Zebra', 'Kort G 3'];
+    eq(JSON.stringify([...await Promise.all(usable.map(a => command('show', a))), await command('search', 'zebra card', '--archive')]), JSON.stringify([...usable, 'zebra card']), 'git advice: an id, the beginning of one, a word and a phrase are in the command');
     r = await cli('edit', 'old-1', '--size', 'S');
     truthy(r.code === 1 && !/archive/.test(r.err), 'edit: CONTROL an archived card is not looked up for a change');
 
@@ -1540,7 +1547,7 @@ try {
     eq((await cli('edit', 'c1', '--size', 'S')).out, 'c1\tExport to CSV\n', 'edit: CONTROL without --column the line is as before');
     r = await cli('search', 'zebra');
     eq([r.code, r.out, r.err].join('|'), '0||wahss: no cards match "zebra". Add --archive to search the archive too\n', 'search: no match says so and mentions --archive');
-    eq((await cli('search', 'zebra', '--archive')).err, 'wahss: no cards match "zebra"\n', 'search --archive: no match, without the advice');
+    eq((await cli('search', 'zebra', '--archive')).err, 'wahss: no cards match "zebra"\nwahss: An older card can be in git. This finds exactly this text, and upper and lower case matter. In the folder of the project: git log --oneline -S \'zebra\' -- PLAN-ARCHIVE.md ARCHIVE.md\n', 'search --archive: no match, with the advice for git and not the one for --archive');
     eq((await cli('search', 'csv')).err, '', 'search: CONTROL a match prints nothing on stderr');
     boardStatus = 403;
     eq((await cli('search', 'zebra')).err, 'wahss: Foo could not be read (403), so it was not searched\n', 'search: a project that could not be read is not said to have no match');
@@ -1618,7 +1625,7 @@ try {
         const dry = r.err.indexOf('wahss: this was a check, nothing was saved\n');
         const notice = r.err.indexOf('the card body shrank drastically');
         truthy(dry === 0 && notice > dry, `check-cli: apply ${name}, "dry run, nothing was saved" comes first on stderr, before the notices`);
-        const wouldArchive = r.err.indexOf('wahss: a real run would archive "Old card" to ARCHIVE.md, because Done is full (id old)\n');
+        const wouldArchive = r.err.indexOf('wahss: a real run would archive "Old card", because Done is full (id old)\n');
         truthy(wouldArchive > dry && wouldArchive < notice,
           `check-cli: apply ${name}, wouldArchive is conditional, after the dry-run line`);
         eq(/^wahss: archived/m.test(r.err), false, `check-cli: apply ${name}, nothing about archived cards (the response has wouldArchive, not archived)`);

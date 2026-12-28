@@ -275,7 +275,7 @@ export function cardsToArchiveProtected<T extends { id: string }>(doneCards: T[]
   return cardsToArchive(candidates, limit);
 }
 
-// The months (`##`) and the titles of the cards (`###`, `####`) in ARCHIVE.md, for a list.
+// The months (`##`) and the titles of the cards (`###`, `####`) in the archive, for a list.
 export function parseArchiveHeadings(md: string | null | undefined): { type: 'section' | 'card'; text: string; }[] {
   const out: { type: 'section' | 'card'; text: string; }[] = [];
   // `\r\n` too: with the `\r` left no heading matches, and the list was empty.

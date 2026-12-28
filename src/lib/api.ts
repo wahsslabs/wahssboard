@@ -1,5 +1,6 @@
 // Relative, so that the board works both at "/" and behind a proxy with a path prefix,
 // without knowing the prefix.
+import type { TeamOp } from './team.ts';
 import { t } from './i18n.ts';
 import { serverError, serverText } from './serverText.ts';
 
@@ -24,15 +25,19 @@ const BASE = 'api';
 // borrows if its own mtime is in the chain. Otherwise it gets its 409, and a card write
 // then compares its fields with a fresh reading (`onConflict`). The chain is broken by any
 // write that
-// - carries no mtime (archive, delete, a checklist item, a comment), since it goes through
+// - carries no mtime (archive, delete, a checklist item, a comment, a name), since it goes through
 //   on top of whatever others have written, or
 // - carries a newer reading than the card write does (a retry after 409, a move from the
 //   panel, a repair). Borrowing without the proof writes over an agent's text and answers
 //   200.
 //
 // The chain is the default, so a new kind of write needs no entry anywhere. The exception
-// is `ALWAYS_BORROWS`: moves, new cards, headings and columns. They write no existing text,
-// and would otherwise fail visibly during a commit.
+// is `ALWAYS_BORROWS`: new cards, headings and columns. They write no existing text, and
+// would otherwise fail visibly during a commit.
+//
+// A drop on the board never borrows. It sends the order of ALL cards, and would put back
+// every card that an earlier write in the queue has moved. It gets its 409 and is placed on
+// a fresh board (dropAgain.ts).
 const pauseTiming = { pollMs: 2000, capMs: 31 * 60 * 1000 };
 const waitingByProject = new Map<string, number>(); // project → number of waiting writes
 const pauseListeners = new Set<(project: string, waiting: boolean) => void>();
@@ -102,7 +107,7 @@ function mtimeOf(opts: FetchOpts | undefined): number | null {
 
 // See the comment on the write pause above. A card write goes to ONE card
 // (`api/cards/P/<id>`) and therefore does not match the exception.
-const ALWAYS_BORROWS = /^api\/(board|cards|headers|columns)\/[^/]+$/;
+const ALWAYS_BORROWS = /^api\/(cards|headers|columns)\/[^/]+$/;
 function withOwnMtime(url: string, opts: FetchOpts | undefined, own: OwnMtime | null): FetchOpts | undefined {
   const mtime = mtimeOf(opts);
   if (!own || mtime === null || mtime >= own.to) return opts;
@@ -119,8 +124,8 @@ function ownAfter(own: OwnMtime | null, sent: number | null, to: number): OwnMti
   return { from, to };
 }
 
-async function sendWrite(url: string, opts: FetchOpts | undefined, project: string | null, q: WriteQueue | null): Promise<Response> {
-  const o = q && q.paused ? withOwnMtime(url, opts, q.own) : opts;
+async function sendWrite(url: string, opts: FetchOpts | undefined, project: string | null, q: WriteQueue | null, borrows = true): Promise<Response> {
+  const o = q && q.paused && borrows ? withOwnMtime(url, opts, q.own) : opts;
   let res = await fetch(url, o);
   const start = Date.now();
   let waiting = false;
@@ -159,10 +164,12 @@ async function sendWrite(url: string, opts: FetchOpts | undefined, project: stri
 // - onPauseConflict: only a 409 in a queue that has been paused. The columns use it:
 //   outside a pause the user should see the conflict and decide.
 //
-// Without a hook every 409 goes to the caller.
+// Without a hook every 409 goes to the caller, except for a write without an mtime: it was not
+// worked out from any reading. If another program saved the file while the server wrote, nothing
+// was saved, and it is sent once more.
 type Retry = { mtime: number; body?: Record<string, unknown> };
 export type ConflictHook = () => Promise<number | Retry | null> | number | Retry | null;
-type ConflictHooks = { onConflict?: ConflictHook; onPauseConflict?: ConflictHook };
+type ConflictHooks = { onConflict?: ConflictHook; onPauseConflict?: ConflictHook; borrows?: boolean };
 async function fetchJson(url: string, opts?: FetchOpts, hooks: ConflictHooks = {}): Promise<any> {
   const method = (opts && opts.method) || 'GET';
   const project = method === 'GET' ? null : projectOf(url);
@@ -174,12 +181,14 @@ async function fetchJson(url: string, opts?: FetchOpts, hooks: ConflictHooks = {
     writeQueues.set(project, q);
     q.pending++;
     const mine = q.tail.then(async () => {
-      let r = await sendWrite(url, opts, project, q);
+      let r = await sendWrite(url, opts, project, q, hooks.borrows);
       const hook = hooks.onConflict ?? (q.paused ? hooks.onPauseConflict : undefined);
       if (r.status === 409 && typeof hook === 'function' && await isStaleRead(r)) {
         let newOpts = null;
         try { newOpts = withMtime(opts, await hook()); } catch { /* the hook found nothing out: give up */ }
-        if (newOpts) r = await sendWrite(url, newOpts, project, q);
+        if (newOpts) r = await sendWrite(url, newOpts, project, q, hooks.borrows);
+      } else if (r.status === 409 && !hook && mtimeOf(opts) === null && !opts?.signal?.aborted && await isStaleRead(r)) {
+        r = await sendWrite(url, opts, project, q, hooks.borrows);
       }
       return r;
     });
@@ -221,12 +230,13 @@ export function restartServer() {
   });
 }
 
-export function saveBoard(name: string, payload: unknown) {
+// With a hook the write never borrows (see the write pause above).
+export function saveBoard(name: string, payload: unknown, onConflict?: ConflictHook) {
   return fetchJson(`${BASE}/board/${encodeURIComponent(name)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
-  });
+  }, { onConflict, borrows: !onConflict });
 }
 
 // lockId is the panel's own lock on the card. Without it the server stops the panel's own
@@ -266,7 +276,7 @@ export function archiveCard(project: string, cardId: string, lockId?: string | n
   });
 }
 
-// Deletes the card from PLAN.md without moving it to ARCHIVE.md. Works for section headings
+// Deletes the card from PLAN.md without moving it to the archive. Works for section headings
 // too.
 export function deleteCard(project: string, cardId: string, lockId?: string | null) {
   return fetchJson(`${BASE}/cards/${encodeURIComponent(project)}/${encodeURIComponent(cardId)}`, {
@@ -315,6 +325,29 @@ export function deleteColumn(project: string, columnId: string, { signal }: Colu
   });
 }
 
+// Several operations in one write, all or none. With a hook the write never borrows (see the write
+// pause above): the operations were worked out on another board than the one it would then apply to.
+export function applyOps(project: string, body: { ops: Record<string, unknown>[]; mtime: number }, { signal, onConflict }: { signal?: AbortSignal; onConflict?: ConflictHook } = {}) {
+  return fetchJson(`${BASE}/apply/${encodeURIComponent(project)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal
+  }, { onConflict, borrows: !onConflict });
+}
+
+// The people and agents of the project. No mtime: the server checks the change against the file as it
+// is, and a name does not depend on anything else in it.
+export function changeTeam(project: string, op: TeamOp, signal?: AbortSignal) {
+  const who = op.action === 'add' ? '' : `/${encodeURIComponent(op.member.id)}`;
+  const body = op.action === 'add' ? { kind: op.kind, name: op.name, ...(op.id && { id: op.id }) } : op.action === 'rename' ? { name: op.name } : null;
+  return fetchJson(`${BASE}/team/${encodeURIComponent(project)}${who}`, {
+    method: { add: 'POST', rename: 'PATCH', delete: 'DELETE' }[op.action],
+    ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    signal
+  });
+}
+
 export function getArchive(name: string): Promise<string> {
   return fetch(`${BASE}/archive/${encodeURIComponent(name)}`).then(async r => {
     if (!r.ok) throw new Error(serverText(await r.json().catch(() => null), t('error.archiveMissing')));
@@ -328,10 +361,10 @@ export function getRepair(project: string) {
   return fetchJson(`${BASE}/repair/${encodeURIComponent(project)}`);
 }
 
-export function repairIds(project: string, mtime: number) {
+export function repairIds(project: string, mtime: number, lockId?: string | null) {
   return fetchJson(`${BASE}/repair/${encodeURIComponent(project)}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...lockHeader(lockId) },
     body: JSON.stringify({ write: true, mtime })
   });
 }

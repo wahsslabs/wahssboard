@@ -34,13 +34,16 @@
         }
         document.documentElement.setAttribute('data-theme', theme);
 
-        // The saved choice, or else the first language of the browser. The same rule as
-        // resolveLanguage in src/lib/i18n.ts.
+        // The saved choice, or else the first language of the browser, or English. The same
+        // rule as resolveLanguage in src/lib/i18n.ts. The build puts the list of languages
+        // here (vite.config.js).
+        var languages = ['%LANGUAGES%'];
         var language = null;
         try { language = localStorage.getItem('wahss.language'); } catch (e) { /* no access */ }
-        if (language !== 'en' && language !== 'sv') {
+        if (languages.indexOf(language) < 0) {
           var first = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-          language = /^sv\b/i.test(first) ? 'sv' : 'en';
+          language = first.split('-')[0].toLowerCase();
+          if (languages.indexOf(language) < 0) language = 'en';
         }
         document.documentElement.lang = language;
       })();

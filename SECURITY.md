@@ -2,7 +2,7 @@
 
 ## Report a vulnerability
 
-Use GitHub's private reporting: open <https://github.com/mwahss/wahssboard/security> and choose **Report a vulnerability**. Please do not open a public issue about it.
+Use GitHub's private reporting: open <https://github.com/wahsslabs/wahssboard/security> and choose **Report a vulnerability**. Please do not open a public issue about it.
 
 Write what happens, how to repeat it and which version you have (`wahss --version`).
 
@@ -14,10 +14,10 @@ The server listens on 127.0.0.1 and has no sign-in. The computer and everyone wh
 
 - It answers only when the address in the request is `127.0.0.1`, `localhost` or a name that ends in `.ts.net`, so a page cannot reach it under a name of its own.
 - Every POST must be JSON, which a page on another site cannot send.
-- HTML in `PLAN.md` and `ARCHIVE.md` is reduced to a short list of tags without attributes before the board shows it. The page also has a Content Security Policy that lets it run only its own scripts.
-- `PLAN.md` and `ARCHIVE.md` must be ordinary files in the project folder. A symbolic link, a folder or a special file with that name is not read or written, wherever it leads.
+- HTML in `PLAN.md` and `PLAN-ARCHIVE.md` is reduced to a short list of tags without attributes before the board shows it. The page also has a Content Security Policy that lets it run only its own scripts.
+- `PLAN.md` and `PLAN-ARCHIVE.md` must be ordinary files in the project folder. A symbolic link, a folder or a special file with that name is not read or written, wherever it leads.
 
-A way around any of these is a vulnerability. So is a way for a card, a plan file or an API call to write outside the project's `PLAN.md` and `ARCHIVE.md`, or a way past the sign-in in [the remote process](docs/claude-ai.md).
+A way around any of these is a vulnerability. So is a way for a card, a plan file or an API call to write outside the project's `PLAN.md` and `PLAN-ARCHIVE.md`, or a way past the sign-in in [the remote process](docs/claude-ai.md).
 
 ## What is known and intended
 

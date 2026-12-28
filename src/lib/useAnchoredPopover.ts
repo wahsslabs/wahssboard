@@ -51,10 +51,12 @@ export function useAnchoredPopover({ open, onClose, anchorRef, align = 'left', w
 
   useLayoutEffect(() => {
     if (!open || !enabled) { setPos(null); return; }
+    let placed: DOMRect | null = null;
     function update() {
       const anchor = anchorRef.current;
       if (!anchor) return;
-      setPos(anchoredPosition(anchor.getBoundingClientRect(), {
+      placed = anchor.getBoundingClientRect();
+      setPos(anchoredPosition(placed, {
         align, width, viewportWidth: window.innerWidth,
         viewportHeight: flip ? window.innerHeight : undefined,
       }));
@@ -65,11 +67,20 @@ export function useAnchoredPopover({ open, onClose, anchorRef, align = 'left', w
     // still visible, the menu follows instead: pressing a button that is partly hidden
     // scrolls it into view AFTER the press, which would close the menu as it opens.
     function onScroll(e: Event) {
+      // The page itself never scrolls. A phone moves it when the keyboard opens and closes. The
+      // menu then stays with the field that is being typed in, and else follows its anchor.
+      if (e.target === document) {
+        const typing = document.activeElement;
+        if (!(typing instanceof HTMLInputElement && menuRef.current?.contains(typing))) update();
+        return;
+      }
       if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) return;
       if (ignoreScroll && e.target instanceof Element && e.target.matches(ignoreScroll)) return;
       const anchor = anchorRef.current;
       if (anchor && e.target instanceof Element && e.target.contains(anchor)) {
         const a = anchor.getBoundingClientRect(), area = e.target.getBoundingClientRect();
+        // The button of the large card panel is in the scrolling part but does not move.
+        if (placed && a.top === placed.top && a.left === placed.left) return;
         if (a.top >= area.top - 1 && a.bottom <= area.bottom + 1 && a.left >= area.left - 1 && a.right <= area.right + 1) { update(); return; }
       }
       onCloseRef.current();

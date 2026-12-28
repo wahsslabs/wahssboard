@@ -6,7 +6,7 @@
 // protocol on stdout, and one foreign line breaks it. The same goes for what is imported here.
 
 import { dirname, join, resolve } from 'node:path';
-import { slugifyTitle } from '../../server/parser.ts';
+import { couldBeId } from '../../server/team.ts';
 
 // The server when WAHSS_URL is not set.
 export const DEFAULT_BASE_URL = 'http://127.0.0.1:5004';
@@ -22,12 +22,25 @@ export function neverSent(e: any) {
 
 // Variables that agents set for the commands they run. Only ones that are documented or in
 // the source of the agent: Claude Code, Gemini CLI, Codex and Cursor. AI_AGENT is shared.
-export const AGENT_ENV = ['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT'];
+// WAHSS_AGENT is our own, for any agent: its id in the list of people and agents.
+export const AGENT_ENV = ['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT', 'WAHSS_AGENT'];
+// The ones that say which agent it is. Not CURSOR_AGENT: the documentation of Grok Build has it too.
+const AGENT_ID = new Map([['CODEX_THREAD_ID', 'codex'], ['GEMINI_CLI', 'gemini']]);
 
 // Does a person or an agent write this comment? The value of X-Wahss-Client.
 export function commentClient(stdinTTY: boolean | undefined, stdoutTTY: boolean | undefined, env: Record<string, string | undefined>): 'terminal' | 'cli' {
   if (!stdinTTY || !stdoutTTY) return 'cli';
   return AGENT_ENV.some(name => env[name]) ? 'cli' : 'terminal';
+}
+
+// Which agent writes: the value of X-Wahss-Agent. The server only uses it when the project has an
+// agent with that id. An agent that is started by another has the variables of both, and then
+// neither is sent. The same for a WAHSS_AGENT that is not in the form of an id.
+export function agentFromEnv(env: Record<string, string | undefined>): string | undefined {
+  const own = env.WAHSS_AGENT?.trim();
+  if (own) return couldBeId(own) ? own.toLowerCase() : undefined;
+  const set = AGENT_ENV.filter(name => env[name] && name !== 'AI_AGENT');
+  return set.length === 1 ? AGENT_ID.get(set[0]) : undefined;
 }
 
 // The launchd services that can run the server. `wahssboard` is the one in docs/autostart.md, and
@@ -54,22 +67,38 @@ export function isUnknownCard(status: number, data: any): boolean {
   return status === 404 && (data?.code === 'card-unknown' || /okänt card-id/.test(data?.error ?? ''));
 }
 
+// A title in lower case with hyphens, the whole of it. The same rule as slugifyTitle in
+// parser.ts, which cuts it to 40 characters for the derived ids. A test compares the two.
+export function wholeTitleSlug(title: string): string {
+  return title
+    .toLowerCase()
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 // A card by something other than its id. Reading takes the beginning of the id, or of the
-// title in lower case with hyphens. Writing takes only the whole title: a beginning could be
-// the whole id of an archived card, and the change would land on another card without a word.
+// title in lower case with hyphens, and a card whose whole title it is comes first.
+//
+// Writing takes only the whole title. With a beginning, the same text would come to mean another
+// card when the first one is archived, deleted or renamed: a command that is run twice would
+// then change both, without a word. The first 40 characters are also a beginning, although older
+// ids end with them. `near` has the cards that a refused write can list: they begin so, or have
+// the text in their id after the date.
+//
 // More than one match never gives an id.
 //
 // The title is the one the card has now, never one read from the id: an id may have been made
 // from an older title, and then another card can have that title today.
-export function matchCardRef(cards: { id: string; title: string; }[], raw: string, { write }: { write: boolean; }): { id: string | null; matches: string[]; } {
-  const hits = cards.filter(k => {
-    const slug = slugifyTitle(k.title);
-    return write ? slug === raw : k.id.startsWith(raw) || slug.startsWith(raw);
-  }).map(k => k.id);
+export function matchCardRef<C extends { id: string; title: string; }>(cards: C[], raw: string, { write }: { write: boolean; }): { id: string | null; matches: C[]; near: C[]; } {
+  const exact = cards.filter(k => wholeTitleSlug(k.title) === raw);
+  const begins = (k: C) => k.id.startsWith(raw) || wholeTitleSlug(k.title).startsWith(raw);
+  const hits = write || exact.length === 1 ? exact : cards.filter(begins);
   if (hits.length === 1) {
-    return { id: hits[0], matches: hits };
+    return { id: hits[0].id, matches: hits, near: [] };
   }
-  return { id: null, matches: hits };
+  const near = write && !hits.length ? cards.filter(k => begins(k) || k.id.slice(k.id.lastIndexOf(':') + 1) === raw) : [];
+  return { id: null, matches: hits, near };
 }
 
 // ── Which project, and where can an ops file be? ───────────────────────────

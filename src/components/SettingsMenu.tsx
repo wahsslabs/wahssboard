@@ -1,30 +1,50 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FocusEvent } from 'react';
 import { createPortal } from 'react-dom';
 import Icon, { columnIconName } from './Icon.tsx';
 import { columnHolds } from '../lib/hiddenColumns.ts';
 import { columnActions } from '../lib/columnForm.ts';
 import type { ColumnDialogTarget } from './ColumnDialog.tsx';
-import { assignedDefaultOptions } from '../lib/assigned.ts';
-import { useAgentNames } from '../lib/useAgentNames.ts';
+import TeamSettings from './TeamSettings.tsx';
+import type { TeamDialogTarget } from './TeamDialog.tsx';
+import type { TeamOp } from '../lib/team.ts';
+import { assignedDefaultOptions, assignedForNew } from '../lib/assigned.ts';
+import { useTeam } from '../lib/useTeam.ts';
 import { THEME_OPTIONS } from '../lib/theme.ts';
 import { useAnchoredPopover } from '../lib/useAnchoredPopover.ts';
 import { DONE_KEEP_CHOICES } from '../lib/doneKeep.ts';
-import { t, tn, LANGUAGE_SETTINGS, type Key, type LanguageSetting } from '../lib/i18n.ts';
+import { BOARD_NAME_MAX, normalizeBoardName } from '../lib/settings.ts';
+import { useMobileUx } from '../lib/useMobileUx.ts';
+import { t, tn, languageOptions } from '../lib/i18n.ts';
 
 const MENU_WIDTH = 264;
 
 // The short name of a column that is not in PLAN.md: the menu has little room.
 const shortLabel = (name: string) => name.split(' / ')[0].split(' (')[0];
 
-// The languages have their own names in every language.
-const LANGUAGE_LABELS: Record<LanguageSetting, Key> = {
-  system: 'language.system',
-  en: 'language.en',
-  sv: 'language.sv'
-};
+// The header follows what is typed. The field has the text as typed, since a space at the end is
+// not part of the name.
+function BoardNameRow({ name, onChange }: { name: string; onChange: (name: string) => void }) {
+  const [typed, setTyped] = useState(name);
+  const shown = normalizeBoardName(typed) === name ? typed : name;
+  return (
+    <label className="settings-row">
+      <span>{t('settings.boardName')}</span>
+      <input
+        type="text"
+        data-fidelity="settings-board-name"
+        className="toolbar-select settings-board-name"
+        value={shown}
+        maxLength={BOARD_NAME_MAX}
+        autoComplete="off"
+        placeholder={t('settings.boardNameNone')}
+        onChange={e => { setTyped(e.target.value); onChange(normalizeBoardName(e.target.value)); }}
+      />
+    </label>
+  );
+}
 
 // The settings: who a new card is assigned to, theme and language, how many cards Done
-// keeps, and the columns.
+// keeps, and for the project the names (TeamSettings.tsx) and the columns.
 //
 // TWO PORTALS, each for a reason:
 // 1. Board draws this component INTO the header (`headerActionsEl` in App.tsx), because the
@@ -40,15 +60,19 @@ const LANGUAGE_LABELS: Record<LanguageSetting, Key> = {
 // - A column with cards cannot be hidden. The list also reaches a hidden or collapsed
 //   column, which has no heading with a menu.
 // - `board` is null until it has loaded, and the columns are not shown until then.
-export default function SettingsMenu({ settings, onSettingsChange, doneKeep, onDoneKeepChange, board, hiddenColIds, onToggleColHidden, onAddColumn, onColumnDialog }: {
-  settings: { defaultAssigned: string; theme: string; language: string };
-  onSettingsChange: (patch: { defaultAssigned?: string; theme?: string; language?: string }) => void;
+export default function SettingsMenu({ settings, onSettingsChange, doneKeep, onDoneKeepChange, board, hiddenColIds, onToggleColHidden, onAddColumn, onColumnDialog, projectName, onTeamOp, onTeamDialog, onLateError }: {
+  settings: { defaultAssigned: string; theme: string; language: string; boardName: string };
+  onSettingsChange: (patch: { defaultAssigned?: string; theme?: string; language?: string; boardName?: string }) => void;
   doneKeep: number; onDoneKeepChange: (value: number) => Promise<void>;
   board: { columns: { id: string; name: string; custom?: boolean; cards?: unknown }[]; togglableColumns?: { id: string; name: string }[] } | null;
   hiddenColIds: Set<string>; onToggleColHidden: (columnId: string) => void; onAddColumn: (columnId: string) => void;
   onColumnDialog: (target: ColumnDialogTarget) => void;
+  projectName: string; onTeamOp: (op: TeamOp) => Promise<void>; onTeamDialog: (target: TeamDialogTarget) => void;
+  // For an error that comes after the menu has been closed.
+  onLateError: (message: string) => void;
 }) {
-  const agentNames = useAgentNames();
+  const team = useTeam();
+  const mobileUx = useMobileUx();
   const [open, setOpen] = useState(false);
   const [doneKeepError, setDoneKeepError] = useState('');
   function chooseDoneKeep(value: number) {
@@ -69,8 +93,22 @@ export default function SettingsMenu({ settings, onSettingsChange, doneKeep, onD
     if (menuRef.current?.contains(document.activeElement)) buttonRef.current?.focus({ preventScroll: true });
     setOpen(false);
   }
+  // On a touch screen the menu is short from the first field that is typed in (index.css), so that
+  // the field can be scrolled up from under the keyboard. It stays short until it closes: if it
+  // grew when the field is left, a tap on a button would miss, since the button moves.
+  function onFieldFocus(e: FocusEvent) {
+    const field = e.target, menu = menuRef.current;
+    if (!mobileUx || !menu || !(field instanceof HTMLInputElement) || field.type !== 'text') return;
+    menu.classList.add('typed-in');
+    const f = field.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    menu.scrollTop += f.top + f.height / 2 - (m.top + m.height / 2);
+  }
   const ready = open && !!pos;
   useEffect(() => { if (ready) menuRef.current?.focus({ preventScroll: true }); }, [ready]);
+  function openTeamDialog(target: TeamDialogTarget) {
+    setOpen(false);
+    onTeamDialog(target);
+  }
   function openDialog(target: ColumnDialogTarget) {
     setOpen(false);
     onColumnDialog(target);
@@ -113,6 +151,7 @@ export default function SettingsMenu({ settings, onSettingsChange, doneKeep, onD
           role="dialog"
           aria-label={t('settings.title')}
           tabIndex={-1}
+          onFocus={onFieldFocus}
           className="toolbar-menu settings-menu outline-hidden"
           style={{ position: 'fixed', left: pos.left, top: pos.top, right: 'auto', zIndex: 80 }}
         >
@@ -122,10 +161,10 @@ export default function SettingsMenu({ settings, onSettingsChange, doneKeep, onD
             <select
               data-fidelity="settings-default-assigned"
               className="toolbar-select"
-              value={settings.defaultAssigned}
+              value={assignedForNew(settings.defaultAssigned, team)}
               onChange={e => onSettingsChange({ defaultAssigned: e.target.value })}
             >
-              {assignedDefaultOptions(agentNames).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              {assignedDefaultOptions(team).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </label>
           <div className="toolbar-menu-head divided">Done</div>
@@ -162,9 +201,13 @@ export default function SettingsMenu({ settings, onSettingsChange, doneKeep, onD
               value={settings.language}
               onChange={e => onSettingsChange({ language: e.target.value })}
             >
-              {LANGUAGE_SETTINGS.map(value => <option key={value} value={value}>{t(LANGUAGE_LABELS[value])}</option>)}
+              {languageOptions().map(o => <option key={o.value} value={o.value} lang={o.lang}>{o.label}</option>)}
             </select>
           </label>
+          <BoardNameRow name={settings.boardName} onChange={boardName => onSettingsChange({ boardName })} />
+          {/* The header of a touch screen has no room for the name. */}
+          {mobileUx && <div className="settings-hint">{t('settings.boardNameHint')}</div>}
+          {board && <TeamSettings project={projectName} team={team} onSave={onTeamOp} onLateError={onLateError} onDialog={openTeamDialog} />}
           {board && <div className="toolbar-menu-head divided">{t('settings.extraColumns')}</div>}
           {togglableColumns.map(col => {
             // Counted as in colsToUnhide: a column that is always shown again must not have

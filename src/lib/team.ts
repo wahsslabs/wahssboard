@@ -1,0 +1,100 @@
+// The people and agents of the project, for everything on the board that names somebody: the
+// Assigned lists, the front of a card, the comments, the banners and "edited by …".
+//
+// `team` in GET /api/board has the ids and the names (server/team.ts reads them from PLAN.md).
+// Here they get an icon, and the built-in ones without a name their usual label. A Map and not an
+// object: a file can have any word as an assignee or an author, also `constructor`.
+//
+// The server only knows `me`, `code` (an agent that writes through the server) and `unknown` as
+// the last writer, so a write from Chat or Codex shows the name of code.
+//
+// No React here. The context that carries the team is in lib/useTeam.ts.
+import type { Member } from '../../server/team.ts';
+import { t, getLanguage } from './i18n.ts';
+import { serverError } from './serverText.ts';
+
+export type TeamMember = { id: string; kind: Member['kind']; name: string | null; icon: string; builtIn: boolean };
+export type Team = ReadonlyMap<string, TeamMember>;
+
+// `writer` in the board response. Anything but the two known values names nobody.
+export type LastWriter = 'me' | 'code' | 'unknown';
+export function lastWriterOf(writer: unknown): LastWriter {
+  return writer === 'me' || writer === 'code' ? writer : 'unknown';
+}
+
+const BUILT_IN: readonly Omit<TeamMember, 'name' | 'builtIn'>[] = [
+  { id: 'human', kind: 'person', icon: 'user' },
+  { id: 'code', kind: 'agent', icon: 'bot' },
+  { id: 'chat', kind: 'agent', icon: 'message-circle' },
+  { id: 'design', kind: 'agent', icon: 'palette' },
+];
+export const BUILT_IN_IDS = BUILT_IN.map(m => m.id);
+const ICON = { person: 'user', agent: 'bot' };
+
+/** People first, then agents, each in the order of the server. An older server sends no list. */
+export function readTeam(raw: unknown): Team {
+  const team = new Map<string, TeamMember>(BUILT_IN.map(m => [m.id, { ...m, name: null, builtIn: true }]));
+  for (const m of Array.isArray(raw) ? raw as Partial<Member>[] : []) {
+    if (!m || typeof m.id !== 'string' || !m.id || typeof m.name !== 'string' || !m.name) continue;
+    const known = team.get(m.id);
+    if (known) team.set(m.id, { ...known, name: m.name });
+    else if (m.kind === 'person' || m.kind === 'agent') team.set(m.id, { id: m.id, kind: m.kind, name: m.name, icon: ICON[m.kind], builtIn: false });
+  }
+  const all = [...team.values()];
+  return new Map([...all.filter(m => m.kind === 'person'), ...all.filter(m => m.kind === 'agent')].map(m => [m.id, m]));
+}
+export const NO_NAMES = readTeam(null);
+
+// The usual names of the agents, the same in every language.
+const USUAL = new Map([['code', 'Code'], ['chat', 'Chat'], ['cowork', 'Cowork'], ['design', 'Design']]);
+
+/** What the built-in one is called without a name of its own. */
+export const usualName = (id: string) => (id === 'human' ? t('assigned.human') : USUAL.get(id) ?? id);
+export const nameOf = (m: TeamMember) => m.name ?? usualName(m.id);
+
+/** The name of the agent that wrote. An id that is not an agent's gives "an agent".
+    `capital` is for a sentence that starts with the name. */
+export function agentName(team: Team, id: string | null | undefined, { capital = false }: { capital?: boolean; } = {}) {
+  const member = team.get(id ?? '');
+  const name = member?.kind === 'agent' ? nameOf(member)
+    // `terminal` is a person who uses `wahss`, not an agent with a name.
+    : id === 'terminal' ? t('agent.terminal') : USUAL.get(id ?? '');
+  if (name) return capital ? name.charAt(0).toUpperCase() + name.slice(1) : name;
+  return capital ? t('agent.unknownCapital') : t('agent.unknown');
+}
+
+// "Code's version". Swedish adds an s, but not after s, x or z. In the other languages the
+// owner is not an ending on the name, so the sentence there has the name as it is
+// (src/i18n/_context.json says so to the translator).
+export function genitive(name: string) {
+  if (getLanguage() === 'en') return `${name}’s`;
+  if (getLanguage() === 'sv') return /[sxz]$/i.test(name) ? name : `${name}s`;
+  return name;
+}
+
+/** A change of the list: `POST`, `PATCH` and `DELETE /api/team`. */
+export type TeamOp =
+  | { action: 'add'; kind: Member['kind']; name: string; id?: string }
+  | { action: 'rename'; member: TeamMember; name: string }
+  | { action: 'delete'; member: TeamMember };
+
+/** What a changed name means. null: nothing. An empty name on a built-in one takes its line away, so
+    that it has its usual name again. */
+export function renameOp(member: TeamMember, text: string): TeamOp | null {
+  const name = text.trim();
+  if (name === (member.name ?? '')) return null;
+  return !name && member.builtIn ? { action: 'delete', member } : { action: 'rename', member, name };
+}
+
+/** Why the change was refused, as a sentence. The server's texts start in lower case and have no
+    full stop. */
+export function teamErrorText(err: { status?: number; body?: any; message?: string }, team: Team): string {
+  if (err.status === undefined) return t('columnForm.noServer');
+  if (err.status === 423) return t('columnForm.stillPaused');
+  const params = err.body?.params;
+  // The server has only the id of a built-in one without a name.
+  const member = team.get(params?.id ?? '');
+  const text = serverError(member && params.who === params.id ? { ...err.body, params: { ...params, who: nameOf(member) } } : err.body);
+  if (typeof err.body?.code !== 'string' || !text) return t('error.withContext', { context: t('columnForm.failed'), message: text || err.message || String(err.status) });
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+}

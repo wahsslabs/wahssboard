@@ -123,7 +123,7 @@ try {
   // ── The registry is read on every call ──
   writeFileSync(a.register, p.json);
   eq(await s.names(), ['P'], 'a new line shows without a restart');
-  eq((await s.call('GET', '/api/board/P')).data.agents, { code: 'Code' }, 'agents is passed on untouched');
+  eq('agents' in (await s.call('GET', '/api/board/P')).data, false, 'names in the registry are not read: they are in PLAN.md');
   // As the CLI: then only last-server-writes.json is written, so that "gone" below tests the
   // right file and not last-ui-writes.json.
   eq((await s.call('POST', '/api/cards/P', { title: 'New', column: 'backlog' }, { 'X-Wahss-Client': 'cli' })).status, 200, 'a write with a working registry');
@@ -239,7 +239,7 @@ try {
     if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
   }
   const m = newProject('M');
-  writeFileSync(join(dir, 'M', 'ARCHIVE.md'), '# Archive\n\n## 2026-12\n\n#### One\n- **Id:** a-1\n');
+  writeFileSync(join(dir, 'M', 'PLAN-ARCHIVE.md'), '# Archive\n\n## 2026-12\n\n#### One\n- **Id:** a-1\n');
   const gate = (repo: string, file: string, home = g.home) => {
     const r = spawnSync('node', [join(repo, 'server', file)], { cwd: dir, env: cleanEnv(home), encoding: 'utf8' });
     return { code: r.status, out: r.stdout + r.stderr };

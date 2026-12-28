@@ -7,10 +7,10 @@
   "author": "Mikael Wahss",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mwahss/wahssboard.git"
+    "url": "git+https://github.com/wahsslabs/wahssboard.git"
   },
-  "homepage": "https://github.com/mwahss/wahssboard#readme",
-  "bugs": "https://github.com/mwahss/wahssboard/issues",
+  "homepage": "https://github.com/wahsslabs/wahssboard#readme",
+  "bugs": "https://github.com/wahsslabs/wahssboard/issues",
   "type": "module",
   "engines": {
     "node": ">=24.12"
@@ -26,8 +26,8 @@
     "start": "node server/index.ts",
     "preview": "vite preview",
     "test": "npm run test:fast && npm run test:heavy",
-    "test:fast": "node server/roundtrip-test.ts && node server/column-heading-test.ts && node server/unit-test.ts && node server/ui-state-test.ts && node server/flag-aliases-test.ts && node server/shared-id-test.ts && node server/file-errors-test.ts && node server/card-history-test.ts && node server/create-card-test.ts && node server/archive-file-test.ts && node server/project-file-test.ts && node server/card-raw-test.ts && node server/comments-test.ts && node server/checklist-test.ts && node server/search-test.ts && node server/test-plans-test.ts && node server/format-spec-test.ts && node server/docs-test.ts && node server/register-test.ts && node server/init-test.ts --core && node server/links-test.ts && node server/stable-id-test.ts && node server/repair-test.ts && node server/client-state-test.ts && node server/write-queue-test.ts && node server/i18n-test.ts && node server/english-test.ts && node server/render-test.ts && node server/linear-time-test.ts && node tools/typecheck-tests-test.ts",
-    "test:heavy": "node tools/run-parallel.ts server/e2e-write-test.ts server/cli-exit-test.ts server/mcp-test.ts server/mcp-remote-test.ts server/write-queue-e2e-test.ts server/column-e2e-test.ts server/init-test.ts tools/mutate/budget-test.ts",
+    "test:fast": "node server/roundtrip-test.ts && node server/column-heading-test.ts && node server/unit-test.ts && node server/ui-state-test.ts && node server/flag-aliases-test.ts && node server/shared-id-test.ts && node server/team-test.ts && node server/file-errors-test.ts && node server/card-history-test.ts && node server/create-card-test.ts && node server/archive-file-test.ts && node server/archive-prune-test.ts && node server/archive-race-test.ts && node server/project-file-test.ts && node server/plan-race-test.ts && node server/card-raw-test.ts && node server/comments-test.ts && node server/checklist-test.ts && node server/search-test.ts && node server/test-plans-test.ts && node server/format-spec-test.ts && node server/docs-test.ts && node server/register-test.ts && node server/init-test.ts --core && node server/links-test.ts && node server/stable-id-test.ts && node server/repair-test.ts && node server/client-state-test.ts && node server/write-queue-test.ts && node server/i18n-test.ts && node server/english-test.ts && node server/render-test.ts && node server/linear-time-test.ts && node tools/typecheck-tests-test.ts",
+    "test:heavy": "node tools/run-parallel.ts server/e2e-write-test.ts server/cli-exit-test.ts server/ignored-input-test.ts server/visible-output-test.ts server/mcp-test.ts server/mcp-remote-test.ts server/write-queue-e2e-test.ts server/column-e2e-test.ts server/team-e2e-test.ts server/heading-cards-test.ts server/init-test.ts tools/mutate/budget-test.ts",
     "lint": "tools/lint.sh",
     "typecheck": "node node_modules/typescript-7/bin/tsc -p tsconfig.json && node node_modules/typescript-7/bin/tsc -p tsconfig.strict.json && node node_modules/typescript-7/bin/tsc -p tsconfig.src.json && node tools/typecheck-tests.ts",
     "mutate:guards": "node tools/mutate/run.ts tools/mutate/guards.json",
@@ -35,6 +35,10 @@
     "test:mutate": "node tools/mutate/budget-test.ts",
     "package": "node tools/package/build.ts",
     "test:package": "node tools/package/test.ts",
+    "site": "node site/build.ts",
+    "test:site": "node site/test.ts",
+    "film": "npm run build && node tools/preview/film.ts",
+    "test:film": "node tools/preview/film-test.ts",
     "mcpb": "node tools/package/mcpb.ts",
     "test:mcpb": "node tools/package/mcpb-test.ts"
   },

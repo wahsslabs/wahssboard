@@ -98,9 +98,11 @@ try {
   await until(() => column('Doing').includes('Card B'), 6000);
   eq(column('Doing'), ['Card B'], 'R3: Move writes the card to Doing on disk');
   // The panel stays open after a move. Left open it would hold the card's lock into the next
-  // context.
+  // context, where the cards then are disabled until the lock runs out. Closing the context
+  // stops requests on their way, so the lock has to be gone first.
   await page.keyboard.press('Escape');
   await until(async () => (await panel(page).count()) === 0, 4000);
+  truthy(await until(async () => (await rig!.locks()).locks.length === 0, 20000), 'R3: a closed panel lets go of its lock');
   await ctx.close();
 
   const mob = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback, type SetStateAction } from 'react';
 import { listProjects } from './lib/api.ts';
 import { onShown } from './lib/onShown.ts';
+import { readAhead } from './lib/boardKeep.ts';
 import { fetchUiState, pushUiPatch, subscribeUiState, saveDoneKeep } from './lib/uiState.ts';
 import { normalizeDoneKeep, DONE_KEEP_DEFAULT } from './lib/doneKeep.ts';
 import {
-  readCachedSettings, writeCachedSettings, settingsFromUiState,
+  readCachedSettings, writeCachedSettings, APP_NAME, settingsFromUiState,
   readCachedLanguage, writeCachedLanguage
 } from './lib/settings.ts';
-import { t, rich, setLanguage, resolveLanguage, normalizeLanguageSetting, type LanguageSetting } from './lib/i18n.ts';
+import { t, rich, normalizeLanguageSetting, type LanguageSetting } from './lib/i18n.ts';
+import { useLanguage } from './lib/useLanguage.ts';
 import { applyTheme, SYSTEM_DARK_QUERY } from './lib/theme.ts';
 import { orderProjects, pin, unpin, projectToShow, projectInHash, HASH_PREFIX } from './lib/projectTabs.ts';
 import { useMobileUx } from './lib/useMobileUx.ts';
@@ -105,9 +107,12 @@ export default function App() {
     if (inMenu) (switchRef.current ?? (menuFromMore ? tabsMoreRef.current : null) ?? tabPlusRef.current?.querySelector('button'))?.focus();
   }
 
-  // Only opens: looking at a project does not pin it.
+  // Only opens: looking at a project does not pin it. The next project is read first, so that the
+  // page goes from cards to cards. Only the last choice counts.
+  const chosenRef = useRef<string | null>(null);
   function activateProject(name: string) {
-    setCurrent(name);
+    chosenRef.current = name;
+    void readAhead(name).then(() => { if (chosenRef.current === name) setCurrent(name); });
   }
 
   // The project gets a tab, first in the row.
@@ -142,22 +147,13 @@ export default function App() {
   // The settings follow the user between devices. The cache gives the first render the
   // right values.
   const [settings, setSettings] = useState(() => readCachedSettings(safeStorage()));
-  // Set while rendering, so that everything drawn after this line has the right language.
   const [cachedLanguage] = useState(() => readCachedLanguage(safeStorage()));
   const [languageSetting, setLanguageSetting] = useState<LanguageSetting>(cachedLanguage ?? 'system');
-  setLanguage(resolveLanguage(languageSetting, navigator.languages));
-  // The browser's language can change while the page is open.
-  const [, setBrowserLanguageChanges] = useState(0);
-  useEffect(() => {
-    const onChange = () => setBrowserLanguageChanges(n => n + 1);
-    window.addEventListener('languagechange', onChange);
-    return () => window.removeEventListener('languagechange', onChange);
-  }, []);
   function applyLanguageSetting(next: LanguageSetting) {
     setLanguageSetting(next);
     writeCachedLanguage(safeStorage(), next);
   }
-  function changeSettings(patch: { defaultAssigned?: string; theme?: string; language?: string }) {
+  function changeSettings(patch: { defaultAssigned?: string; theme?: string; language?: string; boardName?: string }) {
     const { language, ...rest } = patch;
     if (language !== undefined) {
       const next = normalizeLanguageSetting(language);
@@ -182,6 +178,9 @@ export default function App() {
   // Only the server's value, without a cache. Set when the server has accepted it. A
   // refused value goes on to the menu, which shows the error.
   const [doneKeep, setDoneKeep] = useState(DONE_KEEP_DEFAULT);
+  // Names from the settings that were refused after the menu had closed. Above the board and not in it,
+  // so that they are still there after a change of project.
+  const [nameErrors, setNameErrors] = useState<string[]>([]);
   async function changeDoneKeep(value: number) {
     await saveDoneKeep(value);
     setDoneKeep(value);
@@ -229,6 +228,7 @@ export default function App() {
     const off = onShown(refresh);
     // Back and forward in the browser.
     function onHash() {
+      chosenRef.current = null;
       setCurrentRaw(readHash());
     }
     window.addEventListener('hashchange', onHash);
@@ -322,8 +322,9 @@ export default function App() {
   // Makes the browser's history readable.
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    document.title = current ? `${current} · Wahssboard` : 'Wahssboard';
-  }, [current]);
+    const name = settings.boardName || APP_NAME;
+    document.title = current ? `${current} · ${name}` : name;
+  }, [current, settings.boardName]);
 
   // On a touch screen the project is changed with the switcher in the header.
   const mobileUx = useMobileUx();
@@ -342,7 +343,7 @@ export default function App() {
     const timer = setTimeout(() => setLanguageWaitOver(true), LANGUAGE_WAIT_MS);
     return () => clearTimeout(timer);
   }, []);
-  const languageKnown = cachedLanguage !== null || uiHydrated || languageWaitOver;
+  const language = useLanguage(languageSetting, cachedLanguage !== null || uiHydrated || languageWaitOver);
   useLayoutEffect(() => {
     const el = chromeEndRef.current;
     if (!el) return;
@@ -353,12 +354,12 @@ export default function App() {
     ro.observe(el);
     window.addEventListener('resize', measure);
     return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
-  }, [showTabs, current, languageKnown, projectsLoaded]);
+  }, [showTabs, current, language, projectsLoaded]);
 
+  if (!language) return null;
   // Only when no list has ever loaded: one failed refresh must not replace an open board,
   // where a panel may have unsaved text.
   if (error && projects.length === 0) return <div className="p-6 text-red-500 text-sm">{t('app.serverError', { message: error })}</div>;
-  if (!languageKnown) return null;
   // The number of projects decides whether there is a tab row. Draw nothing until it is
   // known, so that the content does not jump.
   if (!projectsLoaded) return null;
@@ -400,7 +401,7 @@ export default function App() {
         </svg>
         {/* The name of the open project, which opens the project menu. */}
         {!mobileUx && (
-          <h1 data-fidelity="app-title" className="text-[18px] font-bold tracking-tight shrink-0">Wahssboard</h1>
+          <h1 data-fidelity="app-title" className={settings.boardName ? 'text-[14px] font-medium ink-muted truncate max-w-[min(260px,35%)] shrink-0' : 'sr-only'}>{settings.boardName || APP_NAME}</h1>
         )}
         {!showTabs && (
           <button
@@ -428,7 +429,7 @@ export default function App() {
             projects={sortedProjects}
             current={current}
             hiddenProjects={hiddenProjects}
-            onSelect={setCurrent}
+            onSelect={activateProject}
             onReorder={saveProjectOrder}
             onPin={pinProject}
             onUnpin={unpinProject}
@@ -454,6 +455,17 @@ export default function App() {
         onPin={pinProject}
         onUnpin={unpinProject}
       />
+      {nameErrors.length > 0 && (
+        <div role="alert" data-fidelity="name-error" className="shrink-0 px-4 py-2 bg-red-100 dark:bg-red-900/30 border-b border-red-300 dark:border-red-700 text-sm flex items-center justify-between gap-3">
+          <span className="text-red-900 dark:text-red-200 flex items-center gap-1.5 min-w-0">
+            <Icon name="alert-triangle" size={14} />
+            <span className="min-w-0 wrap-anywhere whitespace-pre-line">{nameErrors.join('\n')}</span>
+          </span>
+          <button type="button" onClick={() => setNameErrors([])} className="text-xs ink-muted hover:underline">
+            {t('common.closeInline')}
+          </button>
+        </div>
+      )}
       <main className="flex-1 min-h-0 surface-2 overflow-hidden">
         {/* key={current} mounts Board anew for each project, so that no state leaks
             from one to the next. */}
@@ -466,6 +478,7 @@ export default function App() {
           onSettingsChange={changeSettings}
           doneKeep={doneKeep}
           onDoneKeepChange={changeDoneKeep}
+          onNameError={(project, message) => setNameErrors(prev => [...prev, t('team.notSaved', { project, message })])}
           headerActionsEl={headerActionsEl}
         />
       </main>

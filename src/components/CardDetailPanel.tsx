@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import HtmlEditor from './HtmlEditor.tsx';
 import MarkdownText from './MarkdownText.tsx';
 import CardComments from './CardComments.tsx';
 import CardChecklist from './CardChecklist.tsx';
+import { composing } from './FormDialog.tsx';
 import LooseTexts from './LooseTexts.tsx';
 import Icon, { columnIconName } from './Icon.tsx';
 import { getUiSessionId } from '../lib/sessionId.ts';
@@ -12,17 +13,20 @@ import { openNewCard, setFailure } from '../lib/newCardDrafts.ts';
 import { write, open, send, drop, sendable, newTextId, hasUnsent, onlyOnWay, onlyUnseen, looseTexts, toChange, slotKind, type Kind, type Rows, type Slot } from '../lib/rowEdits.ts';
 import { safeHtml } from '../lib/safeHtml.ts';
 import { cardKey } from '../lib/cardKey.ts';
+import { caretBox } from '../lib/caret.ts';
 import * as rowStore from '../lib/rowStore.ts';
 import { shown, setField, unsaved, clashes, keepMine, takeTheirs, afterSave, textField, isMarkdownCard, type Edits, type CardLike } from '../lib/cardEdits.ts';
 import * as pendingSaves from '../lib/pendingSaves.ts';
 import { closeCard } from '../lib/cardSave.ts';
 import type { ItemChange } from '../lib/pendingSaves.ts';
 import { askForLock, writeWithLock } from '../lib/cardLock.ts';
+import { readPanelLarge, savePanelLarge } from '../lib/panelSize.ts';
+import RepairBanner from './RepairBanner.tsx';
 import MoveMenu from './MoveMenu.tsx';
 import { cardSlotLabel, type CardSlot } from '../lib/sectionMoveLayout.ts';
 import { assignedPanelOptions } from '../lib/assigned.ts';
-import { agentName, genitive } from '../lib/agents.ts';
-import { useAgentNames } from '../lib/useAgentNames.ts';
+import { agentName, genitive, type Team } from '../lib/team.ts';
+import { useTeam } from '../lib/useTeam.ts';
 import { t, locale, type Key } from '../lib/i18n.ts';
 import { priorityOptions, typeOptions, withUnknownOption } from '../lib/fieldLabels.ts';
 
@@ -40,15 +44,17 @@ const fieldLabel = (field: string) => {
   return found ? t(found.key) : field;
 };
 
+const TAB_STOPS = ['a[href]', 'button', 'input', 'select', 'textarea', '[contenteditable="true"]', '[tabindex="0"]'].join();
+
 // The panel where a card is changed (`mode` 'edit') or created ('create'). It is opened for
 // a new card from the plus in a column heading. Dragging on the board is off while the
 // panel is open.
 
 // `by` is a writer as the server names it. `me` is the user's own other DEVICE and must not
 // be named as an agent.
-function pendingWriterLabel(by: string, names: Record<string, string>) {
+function pendingWriterLabel(by: string, team: Team) {
   if (by === 'me') return t('panel.otherDevice');
-  return agentName(names, by, { capital: true });
+  return agentName(team, by, { capital: true });
 }
 
 // A lock taken by a panel starts with `ui-`, one id per tab (lib/sessionId.ts). If such a
@@ -58,9 +64,12 @@ function lockedByOwnDevice(conflict: { locker?: string } | null) {
   return String(conflict?.locker || '').startsWith('ui-');
 }
 
+// What the panel had when a repair gave the card a new id: the form, and the draft that it offered.
+export type Resumed = { edits: Edits; offer: { edits: Edits; savedAt: number } | null };
+
 /** Creating needs onCreate. Editing needs onSave, onArchive and onDelete, and for
    moving onMove and getMoveLayout. */
-export default function CardDetailPanel({ mode = 'edit', card, columnName, columnId, projectName, readOnly, onClose, onSave, onCreate, onArchive, onDelete, onDirtyChange, onMove = undefined, getMoveLayout = undefined, onItem = undefined, gone = false, defaultAssigned = '' }: {
+export default function CardDetailPanel({ mode = 'edit', card, columnName, columnId, projectName, readOnly, onClose, onSave, onCreate, onArchive, onDelete, onDirtyChange, onMove = undefined, getMoveLayout = undefined, onItem = undefined, gone = false, resume = null, idIssues = 0, onRepaired = undefined, defaultAssigned = '' }: {
     mode?: string; card?: any; columnName?: string; columnId?: string | null;
     projectName: string; readOnly?: boolean; onClose: () => void;
     // `sent` is the changes to save (cardEdits.unsaved). `lockId` is a promise while the
@@ -76,13 +85,17 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
     // The card is no longer in the file, and `card` is the last known one. The panel stays
     // open as long as it has something unsaved, so that it can be copied.
     gone?: boolean;
+    // The card got a new id while it was open: go on with what was in the form.
+    resume?: Resumed | null;
+    idIssues?: number;
+    onRepaired?: (changes: { oldId: string; newId: string }[], form: Resumed) => Promise<boolean>;
     onMove?: (cardId: string, dest: any, lockId: string | null, force: boolean) => Promise<any>;
     getMoveLayout?: (cardId: string) => any[];
     defaultAssigned?: string;
   }) {
   const isCreate = mode === 'create';
-  const agentNames = useAgentNames();
-  const codeName = agentName(agentNames, 'code');
+  const team = useTeam();
+  const codeName = agentName(team, 'code');
 
   // ── The form: a list of changes (lib/cardEdits.ts) ──
   //
@@ -108,10 +121,10 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
   fileRef.current = isCreate ? blank : card;
   const seen = (): CardLike => (isCreate ? fileRef.current : pendingSaves.overlayCard(fileRef.current, projectName));
   const base = seen();
-  const [edits, setEditsState] = useState<Edits>({});
+  const [edits, setEditsState] = useState<Edits>(() => unsaved(resume?.edits ?? {}, base));
   // Late answers read the changes from here and the card from `seen()`, not from the render
   // they were made in. Only one function writes the changes, and it writes the ref first.
-  const editsRef = useRef<Edits>({});
+  const editsRef = useRef<Edits>(edits);
   function writeEdits(next: (prev: Edits) => Edits) {
     editsRef.current = next(editsRef.current);
     setEditsState(editsRef.current);
@@ -184,8 +197,9 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
   const draftId: string | undefined = card?.id && cardKey(projectName, card.id);
   const [offer, setOfferState] = useState<{ edits: Edits; savedAt: number } | null>(() => {
     if (newCard) return newCard.offered;
-    const draft = readDraft(draftId);
-    const offered = unsaved(draftEdits(draft, base), base);
+    // The stored draft has the form in it too, and only the rest is still a question.
+    const draft = resume ? resume.offer : readDraft(draftId);
+    const offered = unsaved(resume ? resume.offer?.edits ?? {} : draftEdits(draft, base), base);
     return Object.keys(offered).length > 0 ? { edits: offered, savedAt: typeof draft?.savedAt === 'number' ? draft.savedAt : Date.now() } : null;
   });
   const offerRef = useRef(offer);
@@ -203,7 +217,11 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
   // alone.
   const knownDraftRef = useRef<number | null | undefined>(undefined);
   if (knownDraftRef.current === undefined) knownDraftRef.current = draftTime(draftId);
+  // The draft has moved to the card's new id. Written again under the old one, it could be offered
+  // to another card, since such an id comes from the place in the file.
+  const movedRef = useRef(false);
   function persist() {
+    if (movedRef.current) return;
     if (newCard) { newCard.write(editsRef.current); return; }
     if (!draftId) return;
     knownDraftRef.current = persistDraft(draftId, seen(), {
@@ -250,7 +268,9 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
   useEffect(() => subscribePauseWait((proj, waiting) => {
     if (proj === projectName) setPauseWait(waiting);
   }), [projectName]);
-  const [error, setError] = useState<string | null>(null);
+  const [{ error, code: errorCode }, setErrorState] = useState<{ error: string | null; code?: string }>({ error: null });
+  // The server's text about an unknown card has its id, which says nothing here.
+  const setError = (text: string | null, code?: string) => setErrorState({ error: code === 'card-unknown' ? t('panel.goneTitle') : text, code });
   // What the user wanted to do must survive the banner about a clash. Otherwise "Keep mine"
   // would only save, and an archiving that the user has already confirmed would never
   // happen. Set when Archive or Move saves first. Cleared when it is done, on any other
@@ -387,7 +407,7 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
     if (ev.sent) writeEdits(prev => afterSave(prev, ev.sent, false));
     // A clash has its banner. Everything else is shown as an error, also a 409 without a
     // clash, when the file changed twice in a row.
-    if (!ev.clash) setError(ev.message || t('error.saveFailed'));
+    if (!ev.clash) setError(ev.message || t('error.saveFailed'), ev.code);
   }), [projectName, card?.id]);
 
   // Esc closes. Cmd/Ctrl+Enter saves, not Cmd+S, which is strikethrough in the editor. The
@@ -410,6 +430,67 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
   // board.
   const asideRef = useRef<HTMLElement>(null);
   const scrollContentRef = useRef<HTMLDivElement>(null);
+
+  // Focus goes into the panel, or a keyboard and a screen reader would stay on the board
+  // behind it. To the panel itself: in a field, iOS would open the keyboard. A new card has
+  // focus in its title. When the panel closes, focus goes back to what opened it.
+  const openerRef = useRef(document.activeElement);
+  useEffect(() => {
+    const [panel, opener] = [asideRef.current, openerRef.current];
+    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+    return () => {
+      const free = !document.activeElement || document.activeElement === document.body;
+      if (free && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
+
+  // What had focus is off while saving, and the browser drops the focus. If the panel is still
+  // there afterwards, after an error, it gets it back.
+  useEffect(() => {
+    if (!saving && document.activeElement === document.body) asideRef.current?.focus({ preventScroll: true });
+  }, [saving]);
+
+  // Tab stays in the panel. The Move menu is drawn elsewhere, and Tab closes it.
+  function keepTabInside(e: ReactKeyboardEvent) {
+    const panel = asideRef.current;
+    if (e.key !== 'Tab' || !panel?.contains(e.target as Node)) return;
+    const stops = [...panel.querySelectorAll<HTMLElement>(TAB_STOPS)]
+      .filter(el => !el.matches(':disabled') && el.tabIndex >= 0 && el.getClientRects().length > 0);
+    const [first, last, at] = [stops[0], stops[stops.length - 1], document.activeElement];
+    if (!first) return;
+    if (e.shiftKey && (at === first || at === panel)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+  }
+
+  // At the side or large in the middle of the screen (lib/panelSize.ts). The elements are
+  // the same in the same order, and only the CSS differs (`.panel-large` in index.css). What
+  // is written, the caret and the undo history are therefore not touched.
+  const [large, setLarge] = useState(readPanelLarge);
+  function toggleLarge() {
+    savePanelLarge(!large);
+    setLarge(!large);
+    // The menu is placed at a button that moves.
+    setMoveMenuOpen(false);
+  }
+  // The field that is being written in can end up outside the visible part.
+  const drawnLarge = useRef(large);
+  useLayoutEffect(() => {
+    if (drawnLarge.current === large) return;
+    drawnLarge.current = large;
+    const area = scrollContentRef.current, field = document.activeElement;
+    if (!area || !(field instanceof HTMLElement) || !area.contains(field)) return;
+    const at = caretBox(field), view = area.getBoundingClientRect();
+    if (at.height > view.height || (at.top >= view.top && at.bottom <= view.bottom)) return;
+    area.scrollTop += at.top - view.top - (view.height - at.height) / 2;
+  }, [large]);
+  // The second press of a double click on the button lands on the backdrop, since the panel
+  // has moved. It must not close the panel.
+  const justToggledRef = useRef(false);
+  function onBackdrop(e: { detail: number }) {
+    const second = justToggledRef.current && e.detail > 1;
+    justToggledRef.current = false;
+    if (!second) tryClose();
+  }
   useEffect(() => {
     document.documentElement.classList.add('panel-open');
 
@@ -678,7 +759,7 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
       if (conflictRef.current) conflictRef.current.focus();
       return false;
     }
-    setError((e && e.message) || fallback);
+    setError((e && e.message) || fallback, e?.body?.code);
     return true;
   }
 
@@ -914,7 +995,7 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
         save.finish();
         if (!save.isCurrent()) return;
         setSaving(false);
-        setError(e.message || t('error.delete'));
+        setError(e.message || t('error.delete'), e.body?.code);
       });
   }
 
@@ -928,7 +1009,7 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
         data-fidelity="panel-backdrop"
         className="fixed inset-0 bg-[rgba(0,0,0,0.3)] z-75"
         style={{ touchAction: 'none' }}
-        onClick={tryClose}
+        onClick={onBackdrop}
         onTouchMove={e => e.preventDefault()}
       />
       {/* dvh follows Safari's address bar, and the safe area insets keep the panel
@@ -936,9 +1017,14 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
       <aside
         ref={asideRef}
         data-fidelity="panel"
-        className="panel fixed z-80 surface shadow-2xl flex flex-col overflow-x-hidden
+        role="dialog"
+        aria-modal="true"
+        aria-label={isCreate ? t('panel.newCard') : `${t('common.edit')}: ${card.title}`}
+        tabIndex={-1}
+        onKeyDown={keepTabInside}
+        className={`panel ${large ? 'panel-large' : ''} outline-hidden fixed z-80 surface shadow-2xl flex flex-col overflow-x-hidden
                    inset-0
-                   sm:inset-auto sm:top-0 sm:right-0 sm:bottom-0 sm:left-auto sm:w-[400px] sm:border-l sm:border-t-0 border-t border-soft"
+                   sm:inset-auto sm:top-0 sm:right-0 sm:bottom-0 sm:left-auto sm:w-[400px] sm:border-l sm:border-t-0 border-t border-soft`}
         style={{
           paddingTop: 'env(safe-area-inset-top, 0)',
           paddingBottom: 'env(safe-area-inset-bottom, 0)'
@@ -965,13 +1051,27 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
               </span>
             )}
           </div>
-          <button
-            onClick={tryClose}
-            className="ink-muted hover:opacity-70 p-1 flex items-center justify-center"
-            aria-label={t('common.close')}
-          >
-            <Icon name="x" size={18} />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* The width is the same as in index.css → .panel-large. */}
+            <button
+              type="button"
+              data-fidelity="panel-size"
+              onMouseDown={e => e.preventDefault()} // keeps focus and the caret in the field
+              onClick={() => { justToggledRef.current = true; toggleLarge(); }}
+              className="ink-muted hover:opacity-70 w-[26px] h-[26px] hidden min-[1024px]:flex items-center justify-center"
+              aria-label={t(large ? 'panel.shrink' : 'panel.enlarge')}
+              title={t(large ? 'panel.shrink' : 'panel.enlarge')}
+            >
+              <Icon name={large ? 'minimize-2' : 'maximize-2'} size={16} />
+            </button>
+            <button
+              onClick={tryClose}
+              className="ink-muted hover:opacity-70 p-1 flex items-center justify-center"
+              aria-label={t('common.close')}
+            >
+              <Icon name="x" size={18} />
+            </button>
+          </div>
         </header>
 
         {/* ONE scrolling area: the text grows with its content, and the checklist and
@@ -980,6 +1080,9 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
           {/* On a closed card every field and button is off. So are those of a new card
               that is being written: what is on the screen is what is saved. */}
           <fieldset disabled={closing || (isCreate && saving)} className="contents">
+          {/* The groups `panel-*` are only used by the large panel. At the side they have no
+              box of their own. */}
+          <div className="panel-notes contents">
           {gone && !saving && (
             <div
               data-testid="panel-banner-gone"
@@ -1074,7 +1177,7 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
             >
               <div className="flex items-center gap-1.5 font-semibold mb-1">
                 <Icon name="pencil" size={13} />
-                <span data-fidelity="panel-banner-pending-text">{t('panel.pendingWriter', { name: pendingWriterLabel(pendingWriter.by, agentNames) })}</span>
+                <span data-fidelity="panel-banner-pending-text">{t('panel.pendingWriter', { name: pendingWriterLabel(pendingWriter.by, team) })}</span>
               </div>
               <div className="opacity-80">
                 {t('panel.pendingBody')}
@@ -1093,7 +1196,7 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
                 <span data-fidelity="panel-banner-locked-text">
                   {lockedByOwnDevice(lockBlocked.conflict)
                     ? t('panel.lockedOwn')
-                    : t('panel.lockedAgent', { name: agentName(agentNames, 'code', { capital: true }) })}
+                    : t('panel.lockedAgent', { name: agentName(team, 'code', { capital: true }) })}
                 </span>
               </div>
               <div className="mb-2 opacity-80">
@@ -1147,13 +1250,41 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
               <span>{error}</span>
             </div>
           )}
+          {/* The card needs an id of its own first. */}
+          {error && onRepaired && (errorCode === 'id-would-change' || errorCode === 'card-id-shared') && (
+            <div className="shrink-0 rounded-lg border border-soft overflow-hidden">
+              <RepairBanner
+                projectName={projectName}
+                idIssues={Math.max(idIssues, 1)}
+                lockId={() => lockIdRef.current}
+                onRepaired={async changes => {
+                  persist();
+                  movedRef.current = true;
+                  const done = await onRepaired(changes, {
+                    edits: { ...pendingSaves.pendingEdits(projectName, card.id), ...editsRef.current }, offer: offerRef.current,
+                  });
+                  // Of two cards with the same id, one keeps it, and its panel just goes on.
+                  movedRef.current = done && changes.some(c => c.oldId === card.id);
+                  if (done && !movedRef.current) setError(null);
+                }}
+              />
+            </div>
+          )}
+          </div>
 
-          <div className="shrink-0">
-            <label className="block text-xs ink-muted mb-1">{t('panel.title')}</label>
+          <div className="panel-heading shrink-0">
+            <label htmlFor="panel-title-field" className="block text-xs ink-muted mb-1">{t('panel.title')}</label>
             <input
+              id="panel-title-field"
               type="text"
               value={title}
               onChange={e => change('title', e.target.value)}
+              // With Cmd or Ctrl the listener on window saves.
+              onKeyDown={e => {
+                if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || composing(e.nativeEvent)) return;
+                e.preventDefault();
+                handleSave();
+              }}
               disabled={readOnly}
               // At least 16 px, otherwise iOS Safari zooms in on focus.
               data-fidelity="panel-field-input"
@@ -1165,10 +1296,11 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
           </div>
 
           {/* A native date field gives exactly the format that the server wants. */}
-          <div className="shrink-0 grid grid-cols-2 gap-3">
+          <div className="panel-fields shrink-0 grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs ink-muted mb-1">{t('panel.value')}</label>
+              <label htmlFor="panel-value-field" className="block text-xs ink-muted mb-1">{t('panel.value')}</label>
               <select
+                id="panel-value-field"
                 value={priority}
                 onChange={e => change('priority', e.target.value)}
                 disabled={readOnly}
@@ -1180,8 +1312,9 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
               </select>
             </div>
             <div>
-              <label className="block text-xs ink-muted mb-1">{t('panel.type')}</label>
+              <label htmlFor="panel-type-field" className="block text-xs ink-muted mb-1">{t('panel.type')}</label>
               <select
+                id="panel-type-field"
                 value={type}
                 onChange={e => change('type', e.target.value)}
                 disabled={readOnly}
@@ -1193,16 +1326,17 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
               </select>
             </div>
           </div>
-          <div className="shrink-0 grid grid-cols-2 gap-3">
+          <div className="panel-fields shrink-0 grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs ink-muted mb-1">{t('panel.assigned')}</label>
+              <label htmlFor="panel-assigned-field" className="block text-xs ink-muted mb-1">{t('panel.assigned')}</label>
               <select
+                id="panel-assigned-field"
                 value={assigned}
                 onChange={e => change('assigned', e.target.value)}
                 disabled={readOnly}
                 className="w-full h-9 px-2 surface-2 border border-soft rounded-sm text-base"
               >
-                {withUnknownOption(assignedPanelOptions(agentNames), assigned).map(o => (
+                {withUnknownOption(assignedPanelOptions(team), assigned).map(o => (
                   <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>
                 ))}
               </select>
@@ -1238,6 +1372,7 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
           </div>
 
           {/* See `textKind`. */}
+          <div className="panel-text contents">
           {textKind === 'markdown' ? (
             <MarkdownText
               text={(base?.markdown as string | null) || ''}
@@ -1259,7 +1394,9 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
               />
             </div>
           )}
+          </div>
 
+          <div className="panel-side contents">
           {/* Shown also when the card is gone from the file, so that unsent text can
               be copied. */}
           {!isCreate && !markdownCard && (
@@ -1277,7 +1414,7 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
           {!isCreate && !card?.isHeader && (
             <CardComments
               comments={Array.isArray(base?.comments) ? base.comments : []}
-              names={agentNames}
+              team={team}
               disabled={readOnly}
               onChange={sendItem}
               {...rowProps}
@@ -1293,10 +1430,12 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
               {card?.done && <div>{t('panel.done', { date: card.done })}</div>}
             </div>
           )}
+          </div>
 
-          {/* What can be done with the whole card. */}
+          {/* What can be done with the whole card. The large panel shows it in the footer,
+              still with the same buttons. */}
           {!readOnly && !isCreate && !gone && (
-            <div className="shrink-0 pt-2 border-t border-soft flex items-center justify-start gap-2">
+            <div className="panel-actions shrink-0 pt-2 border-t border-soft flex flex-wrap items-center justify-start gap-2">
               {onMove && getMoveLayout && (
                 <button
                   ref={moveButtonRef}

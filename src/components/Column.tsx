@@ -2,10 +2,11 @@ import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject }
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, type SortingStrategy } from '@dnd-kit/sortable';
 import Card from './Card.tsx';
-import type { HeaderUpdate, HeaderDelete, MoveSection, SectionMoveLayout } from './Card.tsx';
+import type { HeaderUpdate, HeaderDelete, HeadingAbove, MoveSection, SectionMoveLayout } from './Card.tsx';
 import Icon, { columnIconName } from './Icon.tsx';
 import ColumnMenu from './ColumnMenu.tsx';
 import type { ColumnHolds } from '../lib/hiddenColumns.ts';
+import { collapsesToRight } from '../lib/columnRow.ts';
 import { t } from '../lib/i18n.ts';
 
 // Without a position the server chooses the place.
@@ -136,14 +137,14 @@ function InsertSlot({ onCreateCard, onCreateHeader, disabled, isCreatingHere, ma
 }
 
 // `lockedByCardId`: cardId → who holds the lock, without our own.
-export default function Column({ column, onSelectCard, onCreateCard, onCreateHeader, onHeaderUpdate, onHeaderDelete, isDragTarget, dragDisabled, flashCardId, lockedByCardId, pendingByCardId, createInColumn, createPosition, onMoveSection, getSectionMoveLayout, getSectionCardCount = null, sortStrategy = verticalListSortingStrategy, extraCount = 0, headerDragDisabled = false, onCollapse, onExpand, onRename = null, onDelete = null, holds = null, foot = null }: {
+export default function Column({ column, onSelectCard, onCreateCard, onCreateHeader, onHeaderUpdate, onHeaderDelete, isDragTarget, dragDisabled, flashCardId, lockedByCardId, pendingByCardId, createInColumn, createPosition, onMoveSection, getSectionMoveLayout, getHeadingAbove, getSectionCardCount = null, sortStrategy = verticalListSortingStrategy, extraCount = 0, headerDragDisabled = false, onCollapse, onExpand, onRename = null, onDelete = null, holds = null, foot = null }: {
   column: BoardColumn; onSelectCard: (cardId: string) => void;
   onCreateCard?: CreateCard; onCreateHeader?: CreateHeader;
   onHeaderUpdate?: HeaderUpdate; onHeaderDelete?: HeaderDelete;
   isDragTarget: boolean; dragDisabled: boolean; flashCardId: string | null;
   lockedByCardId: Map<string, string> | null; pendingByCardId: Map<string, string> | null;
   createInColumn: string | null; createPosition: number | null;
-  onMoveSection?: MoveSection; getSectionMoveLayout?: SectionMoveLayout;
+  onMoveSection?: MoveSection; getSectionMoveLayout?: SectionMoveLayout; getHeadingAbove?: HeadingAbove;
   getSectionCardCount?: ((headerId: string) => number) | null;
   sortStrategy?: SortingStrategy; extraCount?: number; headerDragDisabled?: boolean;
   // null: no button.
@@ -215,11 +216,12 @@ export default function Column({ column, onSelectCard, onCreateCard, onCreateHea
             <button
               type="button"
               onClick={onCollapse}
+              data-col-collapse
               className="w-[26px] h-[26px] rounded-md surface border border-soft ink-muted hover:bg-(--surface-2) hover:text-(--ink) leading-none inline-flex items-center justify-center"
               title={t('column.collapse', { name: column.name })}
               aria-label={t('column.collapse', { name: column.name })}
             >
-              <Icon name="chevrons-left" size={13} />
+              <Icon name={collapsesToRight(column.id) ? 'chevrons-right' : 'chevrons-left'} size={13} />
             </button>
           )}
           {(onRename || onDelete) && <ColumnMenu column={column} holds={holds} onRename={onRename} onDelete={onDelete} />}
@@ -297,6 +299,7 @@ export default function Column({ column, onSelectCard, onCreateCard, onCreateHea
                 pendingState={pendingByCardId ? pendingByCardId.get(card.id) || null : null}
                 onMoveSection={card.isHeader ? onMoveSection : undefined}
                 getSectionMoveLayout={card.isHeader ? getSectionMoveLayout : undefined}
+                getHeadingAbove={getHeadingAbove}
                 sectionCardCount={card.isHeader && getSectionCardCount ? getSectionCardCount(card.id) : 0}
               />
               {showInsertSlots && (

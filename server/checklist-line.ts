@@ -1,5 +1,5 @@
 // The grammar of a checklist item, `- [ ] Text`, and which lines are in a code
-// block. No imports, so that the client can share the module. WHICH lines of a card
+// block or an HTML comment. No imports, so that the client can share the module. WHICH lines of a card
 // are items is decided by `bodyRows` in parser.ts: a line in a code block or an
 // HTML comment is text, although it looks like an item.
 
@@ -57,4 +57,25 @@ export function fenceMask(lines: string[]): boolean[] {
     if (end && end[0] === open[0] && end.length >= open.length) open = null;
     return true;
   });
+}
+
+// Which lines of a card are inside an HTML comment. The only definition: reading and writing
+// must agree. Otherwise a field can be written BEHIND a `<!--` that is never closed, where it
+// is on disk but never read, and the answer says that it worked.
+//
+// A line that CONTAINS `<!--` opens the comment and is part of it. A line that contains `-->`
+// closes it and is part of it too.
+//
+// `unclosed` = the comment was never closed in the block, so everything from its first line on
+// is hidden.
+export function commentMask(lines: string[]): { mask: boolean[]; unclosed: boolean; } {
+  const mask = new Array(lines.length).fill(false);
+  let inComment = false;
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (trimmed.includes('<!--')) inComment = true;
+    mask[i] = inComment;
+    if (trimmed.includes('-->')) inComment = false;
+  }
+  return { mask, unclosed: inComment };
 }

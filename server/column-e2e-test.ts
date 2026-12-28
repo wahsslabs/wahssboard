@@ -104,7 +104,7 @@ const planOnly = newProject('ONLY', ['## To do', '', '### Section', '- **Id:** h
 // An own column first, then Backlog: Backlog must still be the default.
 const planWithBacklog = newProject('WITHBACKLOG', ['# P', '', '## Inbox', '', '## Backlog', '', '## Done', '']);
 // Taken ids: `## Done.` and `## Archive` are own columns with a suffix. The file has a real
-// Done too, and the test writes an ARCHIVE.md.
+// Done too, and the test writes an PLAN-ARCHIVE.md.
 const planSuffix = newProject('SUFFIX', ['# P', '', '## Backlog', '', '### Archive-needle A', 'text', '- **Added:** 2026-08-01', '- **Id:** s:a', '', '## Done.', '', '### Card', 'text', '- **Added:** 2026-08-01', '- **Id:** t:1', '', '## Archive', '', '### Archive-needle B', 'text', '- **Added:** 2026-08-01', '- **Id:** s:b', '', '## Done', '']);
 // Two headings with the same id: the file cannot be read, and the error must reach the user.
 const planBroken = newProject('BROKEN', ['# P', '', '## Archive', '', '## Archive column', '', '### Card', 'text', '- **Id:** t:1', '']);
@@ -360,13 +360,13 @@ try {
 
   // ── 6. Archiving and deleting from an own column; nothing is archived BY it ──
   {
-    const archive = resolve(dirname(planArchive), 'ARCHIVE.md');
+    const archive = resolve(dirname(planArchive), 'PLAN-ARCHIVE.md');
     const a = await cli('ARCHIVE', ['archive', 'r:1']);
     eq(a.code, 0, `archive: the card in an own column is archived on request (${a.err})`);
     eq(card(planArchive, 'r:1'), null, 'archive: the card is gone from PLAN.md');
     const archiveText = existsSync(archive) ? read(archive) : '';
     truthy(archiveText.includes('### Card R1 (archived from Ready for deploy, not done)') && archiveText.includes('- **Id:** r:1'),
-      `archive: the card is in ARCHIVE.md, marked with the own column's name (${archiveText})`);
+      `archive: the card is in PLAN-ARCHIVE.md, marked with the own column's name (${archiveText})`);
     const d = await cli('ARCHIVE', ['delete', 'r:2', '--yes']);
     eq([d.code, card(planArchive, 'r:2')], [0, null], `archive: deleting from an own column (${d.err})`);
 

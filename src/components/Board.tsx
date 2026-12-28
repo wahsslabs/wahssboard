@@ -11,17 +11,23 @@ import type { BoardColumn } from './Column.tsx';
 import type { MoveSection } from './Card.tsx';
 import SpineStrip, { SpineRail } from './SpineStrip.tsx';
 import ColumnListView from './ColumnListView.tsx';
-import CardDetailPanel from './CardDetailPanel.tsx';
+import CardDetailPanel, { type Resumed } from './CardDetailPanel.tsx';
 import Icon from './Icon.tsx';
 import ArchiveView from './ArchiveView.tsx';
 import StaleServerBanner from './StaleServerBanner.tsx';
 import RepairBanner from './RepairBanner.tsx';
+import { moveDraft } from '../lib/drafts.ts';
+import { moveRows } from '../lib/rowStore.ts';
+import { cardKey } from '../lib/cardKey.ts';
 import QueueBanner from './QueueBanner.tsx';
 import BannerStack from './BannerStack.tsx';
 import BoardToolbar from './BoardToolbar.tsx';
 import SettingsMenu from './SettingsMenu.tsx';
+import TeamDialog, { type TeamDialogTarget } from './TeamDialog.tsx';
 import ColumnDialog, { type ColumnDialogTarget } from './ColumnDialog.tsx';
-import { getBoard, saveBoard, patchCard, archiveCard, createCard, deleteCard, createHeader, createColumn, renameColumn, deleteColumn, subscribePauseWait, isWaitingForPause } from '../lib/api.ts';
+import LooseCardsDialog from './LooseCardsDialog.tsx';
+import { keepBoard, keptBoard } from '../lib/boardKeep.ts';
+import { getBoard, saveBoard, patchCard, archiveCard, createCard, deleteCard, createHeader, createColumn, renameColumn, deleteColumn, applyOps, changeTeam, subscribePauseWait, isWaitingForPause } from '../lib/api.ts';
 import * as pendingSaves from '../lib/pendingSaves.ts';
 import type { ItemChange } from '../lib/pendingSaves.ts';
 import { createCardSaver, findCard, type SaveBoard } from '../lib/cardSave.ts';
@@ -29,7 +35,7 @@ import type { Edits } from '../lib/cardEdits.ts';
 import { getUiSessionId } from '../lib/sessionId.ts';
 import {
   cardMatchesFilters, filterCardsKeepingParentHeaders, reorderForDisplay,
-  EMPTY_FILTERS, isFilterActive, countCards
+  EMPTY_FILTERS, isFilterActive, countCards, placeAmongAll
 } from '../lib/boardFilter.ts';
 import type { BoardFilters } from '../lib/boardFilter.ts';
 import { onShown } from '../lib/onShown.ts';
@@ -39,24 +45,28 @@ import { mergeWriteResponse } from '../lib/boardMerge.ts';
 import { computeSectionMove, sectionCardIds } from '../../server/section-move.ts';
 import { colsToUnhide, columnHolds } from '../lib/hiddenColumns.ts';
 import { columnActions, columnErrorText, type ColumnOp } from '../lib/columnForm.ts';
-import { buildSectionMoveLayout, buildCardMoveLayout, cardMovePosition } from '../lib/sectionMoveLayout.ts';
+import { canCollapse, collapsesToRight, columnRow, hiddenOnBoard, REDUCED_MOTION_QUERY, scrollToShow } from '../lib/columnRow.ts';
+import { MOBILE_UX_QUERY } from '../lib/useMobileUx.ts';
+import { buildSectionMoveLayout, buildCardMoveLayout, cardMovePosition, headingAbove } from '../lib/sectionMoveLayout.ts';
+import { looseErrorText, looseMove, looseOps, type LooseMove } from '../lib/looseCards.ts';
 import type { CardSlot } from '../lib/sectionMoveLayout.ts';
 import { cardsWithout, dragDisplayColumns, dropDest, initialPreview, sectionDragSlot } from '../lib/sectionDrag.ts';
 import type { DragPreview } from '../lib/sectionDrag.ts';
+import { dropPlace, type DropPlace } from '../lib/columnDrop.ts';
+import { dropAgain } from '../lib/dropAgain.ts';
 import { useColumnUiState } from '../lib/useColumnUiState.ts';
-import { agentName, normalizeAgentNames, lastWriterOf } from '../lib/agents.ts';
-import type { LastWriter } from '../lib/agents.ts';
+import { agentName, readTeam, lastWriterOf, teamErrorText, type TeamOp } from '../lib/team.ts';
+import { assignedForNew } from '../lib/assigned.ts';
+import type { LastWriter } from '../lib/team.ts';
 import { t, tn, rich } from '../lib/i18n.ts';
 import { isFileConflict } from '../lib/serverText.ts';
-import { AgentNamesContext, useAgentNames } from '../lib/useAgentNames.ts';
+import { TeamContext, useTeam } from '../lib/useTeam.ts';
 
 // The board from GET /api/board and the answers from writes. The server adds more fields
 // (server, repair, queue, locks …).
-type BoardData = { mtime: number; columns: BoardColumn[]; [k: string]: any };
+export type BoardData = { mtime: number; columns: BoardColumn[]; [k: string]: any };
 // The heading that is dragged, its column, and how many cards are under it.
 type SectionDrag = { headerId: string; sourceColumnId: string; count: number };
-// A place in the row: a column, the list view, one collapsed column or several together.
-type RenderItem = { kind: 'column' | 'list' | 'spine' | 'rail'; columns: BoardColumn[] };
 
 function findColumnByCard(columns: BoardColumn[], cardId: UniqueIdentifier) {
   return columns.find(c => c.cards.some(card => card.id === cardId));
@@ -92,7 +102,7 @@ function WriterStatus({ saving, pauseWait, queued, lastWriter, lastWriteAt, acti
   saving: boolean; pauseWait: boolean; queued: number;
   lastWriter: LastWriter | null; lastWriteAt: number | null; activeLocks: any[];
 }) {
-  const names = useAgentNames();
+  const team = useTeam();
   if (pauseWait || queued > 0) {
     return (
       <span data-fidelity="toolbar-pause-wait" className="flex items-center gap-1.5">
@@ -117,14 +127,14 @@ function WriterStatus({ saving, pauseWait, queued, lastWriter, lastWriteAt, acti
       return (
         <span className="flex items-center gap-1.5 text-(--accent) font-semibold animate-pulse">
           <Icon name="bot" size={13} stroke={2} />
-          <span>{t('status.writing', { name: agentName(names, 'code', { capital: true }) })}</span>
+          <span>{t('status.writing', { name: agentName(team, 'code', { capital: true }) })}</span>
         </span>
       );
     }
   }
   if (lastWriter && lastWriteAt) {
     const iconName = lastWriter === 'code' ? 'bot' : lastWriter === 'me' ? 'user' : 'pencil';
-    const label = lastWriter === 'code' ? t('status.editedByAgent', { name: agentName(names, 'code') })
+    const label = lastWriter === 'code' ? t('status.editedByAgent', { name: agentName(team, 'code') })
       : lastWriter === 'me' ? t('status.editedByMe') : t('status.changed');
     return (
       <span className="flex items-center gap-1.5">
@@ -161,16 +171,21 @@ function hybridCollisionDetection(args: Parameters<typeof pointerWithin>[0]) {
 export default function Board({
   projectName,
   filters: filtersProp, onFiltersChange: setFilters,
-  settings, onSettingsChange, doneKeep, onDoneKeepChange, headerActionsEl
+  settings, onSettingsChange, doneKeep, onDoneKeepChange, onNameError, headerActionsEl
 }: {
   projectName: string;
   filters: BoardFilters | undefined; onFiltersChange: (filters: BoardFilters) => void;
-  settings: { defaultAssigned: string; theme: string; language: string };
-  onSettingsChange: (patch: { defaultAssigned?: string; theme?: string; language?: string }) => void;
+  settings: { defaultAssigned: string; theme: string; language: string; boardName: string };
+  onSettingsChange: (patch: { defaultAssigned?: string; theme?: string; language?: string; boardName?: string }) => void;
   doneKeep: number; onDoneKeepChange: (value: number) => Promise<void>;
+  // A name that was refused after its field was gone. Here the message would go with the board, when
+  // the user changes project.
+  onNameError: (project: string, message: string) => void;
   headerActionsEl: HTMLElement | null;
 }) {
-  const [board, setBoard] = useState<BoardData | null>(null);
+  const [board, setBoard] = useState<BoardData | null>(() => keptBoard(projectName));
+  // The board is the kept one until the file has been read.
+  const isKeptRef = useRef(board !== null);
   const [error, setError] = useState<string | null>(null);
   // Where the server looked for the missing PLAN.md.
   const [missingPath, setMissingPath] = useState<string | null>(null);
@@ -209,10 +224,14 @@ export default function Board({
   const sectionPreviewAtRef = useRef<{ x: number; y: number } | null>(null);
   // The card in the panel. Dragging is off while it is open.
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  // The card that the panel goes on with after a repair gave it a new id.
+  const [resumed, setResumed] = useState<{ id: string; form: Resumed } | null>(null);
   // The column of the form for a new card.
   const [createInColumn, setCreateInColumn] = useState<string | null>(null);
-  // Where in the column the new card goes. Null lets the server choose.
+  // Where in the column the new card goes, among all its cards. Null lets the server choose.
   const [createPosition, setCreatePosition] = useState<number | null>(null);
+  // The same place among the cards that are drawn, for the dashed box.
+  const [createShownAt, setCreateShownAt] = useState<number | null>(null);
   // The card that was just saved blinks, so that the eye finds it again.
   const [flashCardId, setFlashCardId] = useState<string | null>(null);
   // A newer file that waits for the user's yes, because a new card is being written.
@@ -268,16 +287,47 @@ export default function Board({
   // stored: a reload starts without a filter.
   const filters = filtersProp || EMPTY_FILTERS;
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const { hiddenColIds, collapsedColIds, hydrated, toggleColHidden, unhideCols, toggleColCollapsed } =
+  const { hiddenColIds: storedHiddenIds, collapsedColIds, hydrated, toggleColHidden, unhideCols, toggleColCollapsed } =
     useColumnUiState(projectName);
+  // The server decides which columns can be hidden. The list here is for an older server
+  // that does not send it.
+  const togglableDefs: { id: string; name: string }[] = board?.togglableColumns || [
+    { id: 'discovery', name: 'Discovery' },
+    { id: 'waiting',   name: 'Waiting' },
+    { id: 'later',     name: 'Later' }
+  ];
+  const togglableIds = new Set(togglableDefs.map(d => d.id));
+  const hiddenColIds = hiddenOnBoard(board?.columns || [], storedHiddenIds, togglableIds);
   // A column with cards must not be hidden: a card that ends up there would disappear from
   // the board. Runs only when the server's list of hidden columns is here, otherwise it
   // would act on an old cache. Counts all cards, not the filtered ones.
   useEffect(() => {
     if (!hydrated || !board) return;
-    const ids = colsToUnhide(board.columns, hiddenColIds);
+    const ids = colsToUnhide(board.columns, storedHiddenIds);
     if (ids.length > 0) unhideCols(ids);
-  }, [board, hiddenColIds, hydrated]);
+  }, [board, storedHiddenIds, hydrated]);
+  // A column opened from the strip to the right grows out of view, so it is scrolled into it,
+  // and focus goes to its button, since the one that was pressed is gone. Only after the
+  // user's own press here: the ref is empty when the change comes from another tab.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const openedFromStripRef = useRef<string | null>(null);
+  function openFromStrip(colId: string) {
+    if (collapsesToRight(colId)) openedFromStripRef.current = colId;
+    toggleColCollapsed(colId);
+  }
+  useLayoutEffect(() => {
+    const colId = openedFromStripRef.current;
+    openedFromStripRef.current = null;
+    const row = rowRef.current;
+    const column = colId && row?.querySelector(`[data-col-scroll="${colId}"]`)?.closest('.cols-column');
+    if (!row || !column) return;
+    column.querySelector<HTMLElement>('[data-col-collapse]')?.focus({ preventScroll: true });
+    const left = scrollToShow(column.getBoundingClientRect(), row.getBoundingClientRect(), 12);
+    // At once on a touch screen too: a swipe up or down while the row is still moving could be
+    // taken by the row. scrollBy and not scrollIntoView, which can also scroll up or down.
+    const atOnce = [MOBILE_UX_QUERY, REDUCED_MOTION_QUERY].some(q => window.matchMedia(q).matches);
+    if (left !== 0) row.scrollBy({ left, behavior: atOnce ? 'auto' : 'smooth' });
+  }, [collapsedColIds]);
   // List view: one column takes the whole width, and the others are collapsed. Not stored.
   const [expandedChoice, setExpandedColId] = useState<string | null>(null);
   // The column can be deleted while it is shown as a list. Without this line the other
@@ -294,6 +344,10 @@ export default function Board({
   useLayoutEffect(() => { panelDirtyRef.current = panelDirty; }, [panelDirty]);
   useLayoutEffect(() => { selectedCardIdRef.current = selectedCardId; }, [selectedCardId]);
   useLayoutEffect(() => { savingRef.current = saving; }, [saving]);
+  // Not in the middle of a drag or a write: then the board shows what may never be saved.
+  useEffect(() => () => {
+    keepBoard(projectName, activeCardRef.current || savingRef.current ? null : boardRef.current);
+  }, [projectName]);
   useLayoutEffect(() => {
     const saved = scrollRestoreRef.current;
     if (!saved) return;
@@ -304,14 +358,15 @@ export default function Board({
     scrollRestoreRef.current = null;
   }, [dragSeq]);
 
-  // Focus after the column dialog. In an effect, so that a new column has been drawn. A
-  // column without a menu button (built-in, hidden or collapsed) gives the focus to
-  // Settings.
-  const [focusAfterDialog, setFocusAfterDialog] = useState<{ columnId: string | null } | null>(null);
+  // Focus after a dialog: the menu of a column, or a section heading. In an effect, so that a new
+  // column or place has been drawn. A column without a menu button (built-in, hidden or
+  // collapsed) gives the focus to Settings.
+  const [focusAfterDialog, setFocusAfterDialog] = useState<{ columnId: string | null; headerId?: string } | null>(null);
   useEffect(() => {
     if (!focusAfterDialog) return;
-    const id = focusAfterDialog.columnId;
-    const button = id ? document.querySelector<HTMLElement>(`[data-column-menu="${CSS.escape(id)}"]`) : null;
+    const { columnId: id, headerId } = focusAfterDialog;
+    const button = headerId ? document.querySelector<HTMLElement>(`[data-heading-row="${CSS.escape(headerId)}"]`)
+      : id ? document.querySelector<HTMLElement>(`[data-column-menu="${CSS.escape(id)}"]`) : null;
     (button ?? document.querySelector<HTMLElement>('[data-fidelity="settings-button"]'))?.focus();
   }, [focusAfterDialog]);
 
@@ -335,10 +390,12 @@ export default function Board({
 
   // Where the drag started. dnd-kit reports `over.id === active.id` when a card is dropped
   // on its own new place, which can still be a move to another column.
-  const dragOriginRef = useRef<{ cardId: string; columnId: string; index: number } | null>(null);
+  const dragOriginRef = useRef<{ board: BoardData; columnId: string; index: number } | null>(null);
   // True once the pointer has been in another column, so that the first column is marked
   // too if it comes back.
   const hasLeftSourceRef = useRef(false);
+  // The card is drawn at the top because the pointer is below the cards (lib/columnDrop.ts).
+  const heldTopRef = useRef<{ columnId: string; place: DropPlace } | null>(null);
 
   function showLoaded(b: BoardData) {
     setBoard(b);
@@ -349,6 +406,8 @@ export default function Board({
   }
 
   useEffect(() => {
+    // The repeated reading below starts at once.
+    if (isKeptRef.current) return;
     let cancelled = false;
     setBoard(null);
     setError(null);
@@ -412,16 +471,16 @@ export default function Board({
         // These can change without PLAN.md changing, so they are updated BEFORE the mtime
         // is compared. Otherwise an open tab would never show that the server's code is
         // old, that a queued write failed, or that the last id has been repaired.
-        if (fresh.server || fresh.repair || fresh.queue || 'agents' in fresh) {
+        if (fresh.server || fresh.repair || fresh.queue) {
           setBoard(prev => (prev ? {
             ...prev,
             ...(fresh.server && { server: fresh.server }),
             ...(fresh.repair && { repair: fresh.repair }),
             ...(fresh.queue && { queue: fresh.queue }),
-            ...('agents' in fresh && { agents: fresh.agents }),
           } : prev));
         }
-        if (Math.abs(fresh.mtime - local.mtime) <= 1) return; // no change
+        if (Math.abs(fresh.mtime - local.mtime) <= 1 && !isKeptRef.current) return; // no change
+        isKeptRef.current = false;
         // `writer` tells whether the change came through the server, from the user or an
         // agent, or directly in the file.
         setLastWriter(lastWriterOf(fresh.writer));
@@ -439,13 +498,13 @@ export default function Board({
       } catch (e: any) {
         // Not in the middle of a drag or a write, as above.
         if (!reading.isNewest() || !active || activeCardRef.current || savingRef.current) return;
-        const failed = failedRead(e, { hasBoard: !!boardRef.current, misses });
+        const failed = failedRead(e, { hasBoard: !!boardRef.current && !isKeptRef.current, misses });
         misses = failed.misses;
         if (failed.show === 'page') {
           // An open panel goes away with the board and writes its draft.
           showLoadError(e);
           setBoard(null);
-        } else if (failed.show === 'message' && pollErrorRef.current !== e.message) {
+        } else if ((failed.show === 'message' || isKeptRef.current) && pollErrorRef.current !== e.message) {
           // Shown once, so that it does not come back after it has been closed. The next
           // poll that works removes it.
           pollErrorRef.current = e.message;
@@ -456,6 +515,7 @@ export default function Board({
       }
     }
 
+    if (isKeptRef.current) void poll();
     const interval = setInterval(poll, POLL_MS);
     const off = onShown(() => { void poll(true); });
     return () => { active = false; clearInterval(interval); off(); };
@@ -522,22 +582,33 @@ export default function Board({
     }
   }
 
-  function persist(updatedColumns: BoardColumn[]) {
-    const current = boardRef.current;
-    if (!current) return;
+  // Saves a drop. The whole order is sent, so if the file has changed since the board was read
+  // only the dragged card or section is put on a fresh board and sent once more. `before` is
+  // the board when the drag started.
+  //
+  // The board can be exchanged during the drag, by an earlier drop that lands or by a reading
+  // that answers late, so it can be newer or older than `before`. The older mtime of the two is
+  // sent. Only when they are the same reading, and the file is too, is the order written as it is.
+  function persist(updatedColumns: BoardColumn[], draggedId: string, before: BoardData) {
+    const layout = (columns: BoardColumn[]) => columns.map(c => ({
+      id: c.id,
+      cards: c.cards.map(card => ({ id: card.id }))
+    }));
+    const onConflict = async () => {
+      const fresh: BoardData = await getBoard(projectName);
+      const columns = dropAgain(draggedId, before.columns, updatedColumns, fresh.columns);
+      return columns && { mtime: fresh.mtime, body: { columns: layout(columns) } };
+    };
     const payload = {
-      mtime: current.mtime,
-      columns: updatedColumns.map(c => ({
-        id: c.id,
-        cards: c.cards.map(card => ({ id: card.id }))
-      })),
+      mtime: Math.min(before.mtime, boardRef.current?.mtime ?? before.mtime),
+      columns: layout(updatedColumns),
       // Hidden cards count too, so with a filter a card dragged to Done could be archived
       // at once without the user seeing why.
       skipAutoArchive: isFilterActive(filters)
     };
     setSaving(true);
     const reqId = ++lastSaveRef.current;
-    saveBoard(projectName, payload)
+    saveBoard(projectName, payload, onConflict)
       .then(b => {
         if (reqId !== lastSaveRef.current) return;
         setBoard(prev => mergeWriteResponse(prev, b));
@@ -731,14 +802,43 @@ export default function Board({
   // Moves a whole section: the heading and the cards under it. Always built from boardRef,
   // the whole board: the server refuses a layout where a card is missing, so a view with
   // cards hidden by a drag or a filter can never be saved.
-  function handleMoveSection(headerId: string, dest: Parameters<MoveSection>[1]) {
+  //
+  // Over loose cards it only asks. The board is not changed before the answer, so there is
+  // nothing to put back if the user cancels.
+  function handleMoveSection(headerId: string, dest: Parameters<MoveSection>[1], before = boardRef.current) {
     const current = boardRef.current;
-    if (!current) return;
+    if (!current || !before) return;
     // null: the heading is gone.
     const newColumns = computeSectionMove(current.columns, headerId, dest);
     if (!newColumns) return;
+    const loose = looseMove(current.columns, headerId, dest);
+    if (loose) { setLooseCards(loose); return; }
     setBoard({ ...current, columns: newColumns });
-    persist(newColumns);
+    persist(newColumns, headerId, before);
+  }
+
+  // The answer to the question above. One write, with the mtime of the board that the
+  // operations were worked out on.
+  const [looseCards, setLooseCards] = useState<LooseMove | null>(null);
+  async function handleLooseMove(move: LooseMove, title: string, signal: AbortSignal): Promise<void> {
+    const current = boardRef.current;
+    if (!current) throw new Error(t('error.boardNotLoaded'));
+    const ops = looseOps(current.columns, move, title);
+    if (!ops) throw new Error(looseErrorText({}, true));
+    const onConflict = async () => {
+      const b: BoardData = await getBoard(projectName);
+      const again = looseOps(b.columns, move, title);
+      return again && { mtime: b.mtime, body: { ops: again } };
+    };
+    try {
+      await runMutation(() => applyOps(projectName, { ops, mtime: current.mtime }, { signal, onConflict }), { rethrow: true });
+    } catch (e: any) {
+      const fresh: BoardData | null = await getBoard(projectName).catch(() => null);
+      if (fresh) setBoard(fresh);
+      // Without an answer it can still have been written.
+      if (e.status === undefined && fresh?.columns.find(c => c.id === move.columnId)?.cards[0]?.id === move.headerId) return;
+      throw new Error(looseErrorText(e, !!fresh && !looseOps(fresh.columns, move, title)));
+    }
   }
 
   // Hidden columns are not listed.
@@ -754,6 +854,8 @@ export default function Board({
     if (!board) return 0;
     return Math.max(0, sectionCardIds(board.columns, headerId).size - 1);
   }
+
+  const getHeadingAbove = (headerId: string) => headingAbove(boardRef.current?.columns ?? [], headerId);
 
   // Gives the id of the column afterwards, or null when it was deleted. On an error the
   // board is read again, and the promise is rejected with a finished text.
@@ -796,12 +898,52 @@ export default function Board({
     setFocusAfterDialog({ columnId: focusColumnId });
   }
 
+  // A change of the people and agents. Rejected with a finished text and the server's `code`, after
+  // the board has been read again: somebody may be gone from the list.
+  async function handleTeamOp(op: TeamOp, signal?: AbortSignal): Promise<void> {
+    try {
+      await runMutation(() => changeTeam(projectName, op, signal), { rethrow: true });
+    } catch (e: any) {
+      const fresh = await getBoard(projectName).catch(() => null);
+      if (fresh) setBoard(fresh);
+      throw Object.assign(new Error(teamErrorText(e, readTeam((fresh ?? boardRef.current)?.team))), { code: e.body?.code });
+    }
+  }
+  const [teamDialog, setTeamDialog] = useState<TeamDialogTarget | null>(null);
+
   function handleHeaderDelete(headerId: string) {
     const current = boardRef.current;
     if (!current) return;
     runMutation(() => deleteCard(projectName, headerId), {
       errorLabel: t('error.deleteHeader')
     });
+  }
+
+  // A repair gave cards new ids. What is written on them follows, and an open card stays open.
+  // Returns false when the board could not be read.
+  async function handleRepaired(changes: { oldId: string; newId: string }[], form?: Resumed): Promise<boolean> {
+    // No poll in between: it would say that the open card is gone.
+    setSaving(true);
+    try {
+      const fresh = await getBoard(projectName);
+      for (const { oldId, newId } of changes) {
+        const [from, to] = [cardKey(projectName, oldId), cardKey(projectName, newId)];
+        moveDraft(from, to);
+        moveRows(from, to);
+      }
+      setBoard(fresh);
+      const open = changes.find(c => c.oldId === selectedCardIdRef.current);
+      if (open) {
+        if (form) setResumed({ id: open.newId, form });
+        setSelectedCardId(open.newId);
+      }
+      return true;
+    } catch (e: any) {
+      setError(e.message);
+      return false;
+    } finally {
+      setSaving(false);
+    }
   }
 
   function triggerFlash(cardId: string) {
@@ -819,7 +961,8 @@ export default function Board({
       const idx = col.cards.findIndex(card => card.id === id);
       if (idx >= 0) {
         setActiveCard(col.cards[idx]);
-        dragOriginRef.current = { cardId: id, columnId: col.id, index: idx };
+        dragOriginRef.current = { board: current, columnId: col.id, index: idx };
+        heldTopRef.current = null;
         hasLeftSourceRef.current = false;
         // A heading is always dragged with its section.
         if (col.cards[idx].isHeader) {
@@ -879,6 +1022,8 @@ export default function Board({
     const cards = cardsWithout(col.cards, sectionCardIds(cur.columns, drag.headerId));
     const overIdx = overIsColumn ? -1 : cards.findIndex(c => c.id === over.id);
     if (overIdx < 0 && prev && prev.columnId === col.id) return;
+    // On the background or a strip the section goes last, also in Review and Done, where a card
+    // dropped on the strip goes first: at the top the heading would take over the loose cards.
     let rawIdx = cards.length;
     if (overIdx >= 0) {
       const below = mid && over.rect && mid.y > (over.rect.top + over.rect.height / 2);
@@ -892,8 +1037,44 @@ export default function Board({
     setSectionPreview(next);
   }
 
+  // As hybridCollisionDetection, but for a card from another column over an open Review or Done
+  // the place in the column comes with the answer, in `data.place`.
+  function detectCollisions(args: Parameters<typeof pointerWithin>[0]) {
+    const collisions = hybridCollisionDetection(args);
+    const origin = dragOriginRef.current;
+    const y = args.pointerCoordinates?.y;
+    if (y === undefined || !origin || sectionDragRef.current) return collisions;
+    const onColumn = pointerWithin(args).find(c => collapsesToRight(String(c.id)));
+    if (!onColumn || onColumn.id === origin.columnId || onColumn.data?.droppableContainer.data.current?.isSpine) return collisions;
+    const cards = (boardRef.current?.columns.find(c => c.id === onColumn.id)?.cards || []).flatMap(c => {
+      const rect = args.droppableRects.get(c.id);
+      return rect ? [{ id: c.id, top: rect.top, bottom: rect.bottom }] : [];
+    });
+    const box = document.querySelector(`[data-col-scroll="${onColumn.id}"]`)?.getBoundingClientRect();
+    if (!box) return collisions;
+    const held = heldTopRef.current;
+    const place = dropPlace(y, box, cards, String(args.active.id), held && held.columnId === onColumn.id ? held.place : null);
+    return place ? [{ ...onColumn, data: { ...onColumn.data, place } }] : collisions;
+  }
+
+  // The place for this event, which is also remembered while the card is drawn at the top. The
+  // column is read from the collision: `over` can still be the one before.
+  function takePlace(event: DragMoveEvent | DragOverEvent): DropPlace | null {
+    const hit = event.collisions?.[0];
+    const place: DropPlace | null = hit?.data?.place ?? null;
+    heldTopRef.current = place?.below !== undefined ? { columnId: String(hit!.id), place } : null;
+    return place && event.over?.id === hit!.id ? place : null;
+  }
+
+  // The place can change without a new target: from between two cards, or beside them, to below.
+  function handleCardDragMove(event: DragMoveEvent) {
+    if (!activeCardRef.current) return;
+    const place = takePlace(event);
+    if (place) moveDraggedCard(event, place);
+  }
+
   function handleDragOver(event: DragOverEvent) {
-    const { active, over } = event;
+    const { over } = event;
     // An event can arrive after the drag has ended.
     if (!activeCardRef.current) return;
     if (sectionDragRef.current) { handleSectionDragOver(event); return; }
@@ -914,6 +1095,13 @@ export default function Board({
       }
     }
 
+    moveDraggedCard(event, takePlace(event));
+  }
+
+  // Shows the card in the column under the pointer.
+  function moveDraggedCard({ active, over }: DragMoveEvent | DragOverEvent, place: DropPlace | null) {
+    if (!over) return;
+    const originId = dragOriginRef.current?.columnId;
     setBoard(prev => {
       if (!prev) return prev;
       const activeCol = findColumnByCard(prev.columns, active.id);
@@ -923,9 +1111,8 @@ export default function Board({
       if (!overCol) overCol = findColumnByCard(prev.columns, over.id);
       if (!overCol || !overCol.writable) return prev;
 
-      if (activeCol.id === overCol.id) return prev;
+      if (activeCol.id === overCol.id && !place) return prev;
 
-      // Show the card in the other column.
       const cols = prev.columns.map(c => ({ ...c, cards: [...c.cards] }));
       const src = cols.find(c => c.id === activeCol.id)!;
       const dst = cols.find(c => c.id === overCol.id)!;
@@ -933,10 +1120,17 @@ export default function Board({
       if (cardIdx < 0) return prev;
       const [moved] = src.cards.splice(cardIdx, 1);
       if (over.id === dst.id) {
-        // Dropped on the background of the column: last. With a filter, last is behind
-        // cards that are not seen, where Done could archive the card at once. It then goes
-        // before the first visible card, or on top.
-        if (isFilterActive(filters)) {
+        if (collapsesToRight(dst.id) && dst.id !== originId) {
+          // On the background, or on a strip, no place has been chosen. Review and Done then get
+          // the card first, as when the server chooses, whatever the filter shows. Further
+          // down in Done it would be archived before older cards.
+          const idx = place?.before ? Math.max(0, dst.cards.findIndex(c => c.id === place.before)) : 0;
+          if (dst === src && idx === cardIdx) return prev;
+          dst.cards.splice(idx, 0, moved);
+        } else if (isFilterActive(filters)) {
+          // Dropped on the background of the column: last. With a filter, last is behind
+          // cards that are not seen, where Done could archive the card at once. It then goes
+          // before the first visible card, or on top.
           const firstVisibleIdx = dst.cards.findIndex(c => !c.isHeader && cardMatchesFilters(c, filters));
           dst.cards.splice(firstVisibleIdx >= 0 ? firstVisibleIdx : 0, 0, moved);
         } else {
@@ -967,7 +1161,7 @@ export default function Board({
       // Counted from the WHOLE board, never from the drawn columns, where the cards of the
       // section are taken away. Null: dropped where the drag started.
       const dest = dropDest(boardRef.current.columns, drag.headerId, preview);
-      if (dest) handleMoveSection(drag.headerId, dest);
+      if (dest) handleMoveSection(drag.headerId, dest, origin?.board);
       return;
     }
     if (!over || !origin) return;
@@ -993,7 +1187,8 @@ export default function Board({
           updated = current.columns.map(c =>
             c.id === activeCol.id ? { ...c, cards: arrayMove(c.cards, oldIdx, newIdx) } : c
           );
-          setBoard(prev => ({ ...prev!, columns: updated }));
+          // The columns with the mtime they were read with, never a newer one.
+          setBoard({ ...current, columns: updated });
         }
       }
     }
@@ -1007,14 +1202,14 @@ export default function Board({
       return;
     }
 
-    persist(updated);
+    persist(updated, String(active.id), origin.board);
   }
 
   // Settings are in the header of the app but drawn from here through a portal, because the
   // menu needs the columns. It is part of ALL the returns below, otherwise the button would
-  // disappear while the board loads or has failed. The same goes for the agent names.
-  const agentNames = useMemo(() => normalizeAgentNames(board?.agents), [board?.agents]);
-  const withNames = (el: ReactNode) => <AgentNamesContext.Provider value={agentNames}>{el}</AgentNamesContext.Provider>;
+  // disappear while the board loads or has failed. The same goes for the people and agents.
+  const team = useMemo(() => readTeam(board?.team), [board?.team]);
+  const withNames = (el: ReactNode) => <TeamContext.Provider value={team}>{el}</TeamContext.Provider>;
 
   const settingsPortal = headerActionsEl
     ? createPortal(
@@ -1030,6 +1225,10 @@ export default function Board({
           // place.
           onAddColumn={id => handleColumnOp({ action: 'add', name: id, before: null }).catch(e => setError(e.message))}
           onColumnDialog={target => setColumnDialog({ target, from: 'settings' })}
+          projectName={projectName}
+          onTeamOp={handleTeamOp}
+          onTeamDialog={setTeamDialog}
+          onLateError={message => onNameError(projectName, message)}
         />,
         headerActionsEl
       )
@@ -1077,58 +1276,29 @@ export default function Board({
     (sectionDrag ? dragDisplayColumns(shownColumns, sectionDrag.headerId, sectionPreview) : shownColumns)
       .filter(c => !hiddenColIds.has(c.id))
   );
+  // The columns give places among the cards they show.
+  const placeIn = (colId: string, position: number) =>
+    placeAmongAll(renderColumns.find(c => c.id === colId)?.cards ?? [], board.columns.find(c => c.id === colId)?.cards ?? [], position);
+  const openCreate = (colId: string, position?: number) => {
+    setCreateInColumn(colId);
+    setCreateShownAt(position ?? null);
+    setCreatePosition(position === undefined ? null : placeIn(colId, position));
+    setSelectedCardId('__new__');
+  };
+  const createHeaderIn = (colId: string, position: number, title: string) => handleCreateHeader(colId, placeIn(colId, position), title);
   // The counter includes the cards under the dragged heading.
   const extraCountFor = (colId: string) => (sectionDrag && sectionDrag.sourceColumnId === colId ? sectionDrag.count : 0);
   // Cards in the shown columns. A hidden column is not counted as filtered, and is always
   // empty.
   const totalCardCount = countCards(viewColumns.filter(c => !hiddenColIds.has(c.id)));
+  const assignees = board.columns.flatMap(c => c.cards.map(k => k.assigned));
   const shownCardCount = filtering ? countCards(renderColumns) : totalCardCount;
   // "Saved after the commit" is only shown while a pause lasts. An ordinary save is over
   // too quickly and would only flicker.
   const pendingByCardId = new Map();
   if (pauseWait) for (const id of pendingSaves.pendingIds(projectName)) pendingByCardId.set(id, 'pending');
   for (const id of pendingSaves.failedIds(projectName)) pendingByCardId.set(id, 'failed');
-  // Collapsed columns go to the LEFT, open ones to the right. If a column went back to its
-  // fixed place among the others, the board would jump each time one is opened.
-  //
-  // In the list view Discovery, Waiting and Later stay to the left of the open column and
-  // the rest go to the right.
-  const LIST_EXTRA_IDS = ['discovery', 'waiting', 'later'];
-  const orderedColumns = expandedColId !== null
-    ? [
-        ...renderColumns.filter(c => LIST_EXTRA_IDS.includes(c.id) && c.id !== expandedColId),
-        ...renderColumns.filter(c => c.id === expandedColId),
-        ...renderColumns.filter(c => !LIST_EXTRA_IDS.includes(c.id) && c.id !== expandedColId)
-      ]
-    : [
-        ...renderColumns.filter(c => collapsedColIds.has(c.id)),
-        ...renderColumns.filter(c => !collapsedColIds.has(c.id))
-      ];
-  // Collapsed columns next to each other share one strip.
-  const renderItems: RenderItem[] = [];
-  {
-    let pendingSpines: BoardColumn[] = [];
-    const flushSpines = () => {
-      if (pendingSpines.length === 1) renderItems.push({ kind: 'spine', columns: pendingSpines });
-      else if (pendingSpines.length > 1) renderItems.push({ kind: 'rail', columns: pendingSpines });
-      pendingSpines = [];
-    };
-    for (const col of orderedColumns) {
-      const isSpine = expandedColId !== null ? col.id !== expandedColId : collapsedColIds.has(col.id);
-      if (isSpine) { pendingSpines.push(col); continue; }
-      flushSpines();
-      renderItems.push({ kind: expandedColId === col.id ? 'list' : 'column', columns: [col] });
-    }
-    flushSpines();
-  }
-  // The server decides which columns can be hidden. The list here is for an older server
-  // that does not send it.
-  const togglableDefs: { id: string; name: string }[] = board.togglableColumns || [
-    { id: 'discovery', name: 'Discovery' },
-    { id: 'waiting',   name: 'Waiting' },
-    { id: 'later',     name: 'Later' }
-  ];
-  const togglableIds = new Set(togglableDefs.map(d => d.id));
+  const rowItems = columnRow<BoardColumn>(renderColumns, { collapsedIds: collapsedColIds, optionalIds: togglableIds, listId: expandedColId });
 
   // Our own lock is not shown to us, but those of other tabs and the command line are.
   const ownLocker = 'ui-' + getUiSessionId();
@@ -1167,7 +1337,7 @@ export default function Board({
           projectName={projectName}
           idIssues={board.repair?.idIssues || 0}
           panelOpen={!!selectedCardId || !!createInColumn}
-          onRepaired={() => getBoard(projectName).then(setBoard).catch(e => setError(e.message))}
+          onRepaired={handleRepaired}
         />
       </BannerStack>
       {/* The status is built here, where its data is. It may shrink, so that the
@@ -1188,7 +1358,7 @@ export default function Board({
           )
         }
         filters={filters} onFiltersChange={setFilters}
-        shownCount={shownCardCount} totalCount={totalCardCount}
+        shownCount={shownCardCount} totalCount={totalCardCount} assignees={assignees}
         onOpenArchive={() => setArchiveOpen(true)}
       />
       {/* Somebody else wrote to the file first. The board has already been read again,
@@ -1201,7 +1371,7 @@ export default function Board({
         >
           <Icon name="alert-triangle" size={15} stroke={2} className="text-(--prio-high)" />
           <div className="flex flex-col flex-1 min-w-0">
-            <strong className="font-semibold">{t('board.conflictTitle', { name: agentName(agentNames, 'code') })}</strong>
+            <strong className="font-semibold">{t('board.conflictTitle', { name: agentName(team, 'code') })}</strong>
             <span className="text-[12px] ink-muted">{conflict.message}</span>
           </div>
           <button
@@ -1264,7 +1434,7 @@ export default function Board({
             {pendingUpdate.board?.writer === 'me'
               ? t('board.changedElsewhere')
               : pendingUpdate.board?.writer === 'code'
-                ? t('board.changedBy', { name: agentName(agentNames, 'code') })
+                ? t('board.changedBy', { name: agentName(team, 'code') })
                 : t('board.changedUnknown')}
           </span>
           <button type="button" onClick={applyPendingUpdate} className="banner-btn inline-flex items-center gap-1">
@@ -1283,7 +1453,7 @@ export default function Board({
       {/* No banner for a change that was shown automatically: the header tells who
           wrote. */}
       {error && board && (
-        <div className="px-4 py-2 bg-red-100 dark:bg-red-900/30 border-b border-red-300 dark:border-red-700 text-sm flex items-center justify-between gap-3">
+        <div role="alert" className="px-4 py-2 bg-red-100 dark:bg-red-900/30 border-b border-red-300 dark:border-red-700 text-sm flex items-center justify-between gap-3">
           <span className="text-red-900 dark:text-red-200 flex items-center gap-1.5">
             <Icon name="alert-triangle" size={14} />
             {error}
@@ -1298,7 +1468,7 @@ export default function Board({
       )}
       <DndContext
         sensors={sensors}
-        collisionDetection={hybridCollisionDetection}
+        collisionDetection={detectCollisions}
         modifiers={[]}
         // By default the columns are measured once when the drag starts, and scrolling
         // sideways then gives the wrong target.
@@ -1313,7 +1483,7 @@ export default function Board({
         onDragOver={handleDragOver}
         // The place also changes when the pointer moves over the SAME card, and onDragOver
         // only comes when the target changes.
-        onDragMove={(e) => { if (sectionDragRef.current) handleSectionDragOver(e); }}
+        onDragMove={(e) => { if (sectionDragRef.current) handleSectionDragOver(e); else handleCardDragMove(e); }}
         onDragEnd={handleDragEnd}
         onDragCancel={() => {
           endSectionDrag();
@@ -1327,8 +1497,8 @@ export default function Board({
           getBoard(projectName).then(setBoard).catch(() => {});
         }}
       >
-        <div className="cols-scroll flex gap-3 overflow-x-auto p-3 flex-1">
-          {renderItems.map(item => {
+        <div ref={rowRef} className="cols-scroll flex gap-3 overflow-x-auto p-3 flex-1">
+          {rowItems.map(item => {
             // Each row has the id of its column as drop target, so dropping works as on a
             // single one.
             if (item.kind === 'rail') {
@@ -1336,7 +1506,7 @@ export default function Board({
                 <SpineRail
                   key={`rail-${item.columns.map(c => c.id).join('-')}:${dragSeq}`}
                   columns={item.columns}
-                  onExpand={(colId) => (expandedColId !== null ? setExpandedColId(null) : toggleColCollapsed(colId))}
+                  onExpand={(colId) => (expandedColId !== null ? setExpandedColId(null) : openFromStrip(colId))}
                   // No drops between columns in the list view.
                   acceptsDrop={expandedColId === null}
                   dragTargetColId={dragTargetColId}
@@ -1352,41 +1522,35 @@ export default function Board({
                   column={col}
                   onSelectCard={setSelectedCardId}
                   onClose={() => setExpandedColId(null)}
-                  onCreateCard={(colId, position) => {
-                    setCreateInColumn(colId);
-                    setCreatePosition(typeof position === 'number' ? position : null);
-                    setSelectedCardId('__new__');
-                  }}
-                  onCreateHeader={handleCreateHeader}
+                  onCreateCard={openCreate}
+                  onCreateHeader={createHeaderIn}
                   onHeaderUpdate={handleHeaderUpdate}
                   onHeaderDelete={handleHeaderDelete}
                   onMoveSection={handleMoveSection}
                   getSectionMoveLayout={getSectionMoveLayout}
                   getSectionCardCount={getSectionCardCount}
+                  getHeadingAbove={getHeadingAbove}
                   sortStrategy={sectionDrag ? NO_SHIFT : undefined}
                   extraCount={extraCountFor(col.id)}
                   headerDragDisabled={filtering}
                   createInColumn={createInColumn}
-                  createPosition={createPosition}
+                  createPosition={createShownAt}
                 />
               );
             }
             // A collapsed column. In the list view every OTHER column is one, and a click
-            // then leaves the list view. A card can be dropped on it and goes last in the
-            // column.
+            // then leaves the list view. A card can be dropped on it (handleDragOver).
             if (item.kind === 'spine') {
               return (
                 <SpineStrip
                   key={`${col.id}:${dragSeq}`}
                   column={col}
-                  onExpand={() => (expandedColId !== null ? setExpandedColId(null) : toggleColCollapsed(col.id))}
+                  onExpand={() => (expandedColId !== null ? setExpandedColId(null) : openFromStrip(col.id))}
                   acceptsDrop={expandedColId === null}
                   isDragTarget={dragTargetColId === col.id}
                 />
               );
             }
-            // Only optional and custom columns can be collapsed.
-            const isTogglable = togglableIds.has(col.id) || col.custom === true;
             const can = columnActions(col, togglableIds);
             // The columns that tend to get long.
             const isExpandable = col.id === 'backlog' || col.id === 'discovery';
@@ -1395,17 +1559,14 @@ export default function Board({
                 key={`${col.id}:${dragSeq}`}
                 column={col}
                 onSelectCard={setSelectedCardId}
-                onCreateCard={(colId, position) => {
-                  setCreateInColumn(colId);
-                  setCreatePosition(typeof position === 'number' ? position : null);
-                  setSelectedCardId('__new__');
-                }}
-                onCreateHeader={handleCreateHeader}
+                onCreateCard={openCreate}
+                onCreateHeader={createHeaderIn}
                 onHeaderUpdate={handleHeaderUpdate}
                 onHeaderDelete={handleHeaderDelete}
                 onMoveSection={handleMoveSection}
                 getSectionMoveLayout={getSectionMoveLayout}
                 getSectionCardCount={getSectionCardCount}
+                getHeadingAbove={getHeadingAbove}
                 sortStrategy={sectionDrag ? NO_SHIFT : undefined}
                 extraCount={extraCountFor(col.id)}
                 headerDragDisabled={filtering}
@@ -1415,8 +1576,8 @@ export default function Board({
                 lockedByCardId={lockedByCardId}
                 pendingByCardId={pendingByCardId}
                 createInColumn={createInColumn}
-                createPosition={createPosition}
-                onCollapse={isTogglable ? () => toggleColCollapsed(col.id) : null}
+                createPosition={createShownAt}
+                onCollapse={canCollapse(col, togglableIds) ? () => toggleColCollapsed(col.id) : null}
                 onExpand={isExpandable ? () => toggleColExpanded(col.id) : null}
                 holds={columnHolds(board.columns.find(c => c.id === col.id))}
                 onRename={can.rename ? () => setColumnDialog({ target: { action: 'rename', column: col }, from: 'header' }) : null}
@@ -1469,10 +1630,10 @@ export default function Board({
             columnId={col ? col.id : null}
             projectName={projectName}
             readOnly={false}
-            onClose={() => { setSelectedCardId(null); setCreateInColumn(null); setCreatePosition(null); setPanelDirty(false); }}
+            onClose={() => { setSelectedCardId(null); setCreateInColumn(null); setCreatePosition(null); setCreateShownAt(null); setPanelDirty(false); }}
             onCreate={handlePanelCreate}
             onDirtyChange={setPanelDirty}
-            defaultAssigned={settings?.defaultAssigned ?? ''}
+            defaultAssigned={assignedForNew(settings?.defaultAssigned ?? '', team)}
           />
         );
       })()}
@@ -1510,7 +1671,10 @@ export default function Board({
             columnId={columnId}
             projectName={projectName}
             readOnly={columnReadOnly || selected.isHeader}
-            onClose={() => { setSelectedCardId(null); setPanelDirty(false); }}
+            onClose={() => { setSelectedCardId(null); setResumed(null); setPanelDirty(false); }}
+            resume={resumed?.id === selectedCardId ? resumed.form : null}
+            idIssues={board.repair?.idIssues || 0}
+            onRepaired={handleRepaired}
             onSave={handlePanelSave}
             onArchive={handlePanelArchive}
             onDelete={handlePanelDelete}
@@ -1532,6 +1696,22 @@ export default function Board({
           onCancel={() => closeColumnDialog(
             columnDialog.from === 'header' && columnDialog.target.action !== 'add' ? columnDialog.target.column.id : null
           )}
+        />
+      )}
+      {looseCards && (
+        <LooseCardsDialog
+          move={looseCards}
+          waiting={pauseWait}
+          onSubmit={handleLooseMove}
+          onDone={() => { setLooseCards(null); setFocusAfterDialog({ columnId: null, headerId: looseCards.headerId }); }}
+        />
+      )}
+      {teamDialog && (
+        <TeamDialog
+          target={teamDialog}
+          waiting={pauseWait}
+          onSubmit={handleTeamOp}
+          onDone={() => { setTeamDialog(null); setFocusAfterDialog({ columnId: null }); }}
         />
       )}
       {archiveOpen && (

@@ -1,4 +1,4 @@
-// A file someone else has written: PLAN.md and ARCHIVE.md from a cloned repo must never run
+// A file someone else has written: PLAN.md and PLAN-ARCHIVE.md from a cloned repo must never run
 // code on the page, fetch anything from the network or insert an element the format does not
 // have.
 //

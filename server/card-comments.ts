@@ -23,7 +23,9 @@ import { createHash } from 'node:crypto';
 import { sanitizeHtml } from './html-sanitize.ts';
 
 const STAMP = '\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}(?::\\d{2})?(?:Z|[+-]\\d{2}:\\d{2})?';
-const AUTHOR = '[a-z][a-z0-9._-]{0,31}';
+// Also the form of the ids in the list of people and agents (team.ts), so that every one of them
+// can be the author of a comment.
+export const AUTHOR = '[a-z][a-z0-9._-]{0,31}';
 const COMMENT_RE = new RegExp(`^> - \\*\\*(${STAMP}) (${AUTHOR})(?: \\(([^()*]+)\\))?:\\*\\* (\\S.*)$`);
 const EDITED_RE = new RegExp(`^edited (${STAMP}) (${AUTHOR})$`);
 

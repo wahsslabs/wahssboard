@@ -1,15 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon.tsx';
-import { isPinned, searchProjects, SEARCH_FROM } from '../lib/projectTabs.ts';
+import { groupProjects, isPinned, searchProjects, sortProjects, SEARCH_FROM } from '../lib/projectTabs.ts';
 import { useAnchoredPopover } from '../lib/useAnchoredPopover.ts';
 import { useMobileUx } from '../lib/useMobileUx.ts';
-import { t, rich } from '../lib/i18n.ts';
+import { t, rich, locale } from '../lib/i18n.ts';
 
 const MENU_WIDTH = 300;
 
-// All projects in one list in alphabetical order, so that a row never moves when it is
-// pinned.
+// With a mouse: all projects in one list in alphabetical order, so that a row never moves when
+// it is pinned. The tab row shows which ones are pinned.
+//
+// On a touch screen there is no tab row, so the pinned ones are a group of their own, first. The
+// one pinned last is at the end, next to the others, so a row moves a short way when it is pinned.
+// The search has one list, and with only one of the groups there are no headings.
 //
 // - A click on the row opens the project. One without a tab is then shown in the plus tab.
 // - The pin says whether the project has a tab, and changes it. The menu stays open.
@@ -18,7 +22,7 @@ const MENU_WIDTH = 300;
 // are no tabs, so the pins are left out and the foot tells how to add another.
 //
 // App.tsx owns whether it is open, since several buttons open it. With a mouse it is a
-// popover at the button, on a touch screen a sheet from below without pins.
+// popover at the button, on a touch screen a sheet from below.
 export default function ProjectMenu({ open, onClose, anchorRef, align, projects, current, hiddenProjects, onSelect, onPin, onUnpin }: {
     open: boolean; onClose: () => void; anchorRef: { current: any; }; align: string;
     projects: any[]; current: string; hiddenProjects: Set<string>;
@@ -62,7 +66,9 @@ export default function ProjectMenu({ open, onClose, anchorRef, align, projects,
   useEffect(() => { if (!open) setTyped(''); }, [open]);
   useLayoutEffect(() => { if (query && scrollRef.current) scrollRef.current.scrollTop = 0; }, [query]);
 
-  const rows = searchProjects([...projects].sort((a, b) => a.name.localeCompare(b.name, 'sv')), query);
+  const found = searchProjects(sortProjects(projects, locale()), query);
+  const groups = isMobile && !query.trim() ? groupProjects(found, projects.map(p => p.name), hiddenProjects) : null;
+  const rows = groups ? [...groups.pinned, ...groups.others] : found;
   // Enter in the search field opens the first hit that can be opened.
   const firstHit = query.trim() ? rows.find(p => p.exists) : undefined;
 
@@ -167,8 +173,11 @@ export default function ProjectMenu({ open, onClose, anchorRef, align, projects,
       {rows.map((p, i) => {
         const isCurrent = p.name === current;
         const pinned = isPinned(hiddenProjects, p.name);
+        const heading = !groups?.pinned.length || !groups.others.length ? null : i === 0 ? t('projects.pinnedGroup') : i === groups.pinned.length ? t('projects.othersGroup') : null;
         return (
-          <div key={p.name} className={`pm-row${isCurrent ? ' current' : ''}${p === firstHit ? ' focused' : ''}`}>
+          <Fragment key={p.name}>
+          {heading && <h2 data-fidelity="pm-group" className="pm-group">{heading}</h2>}
+          <div className={`pm-row${isCurrent ? ' current' : ''}${p === firstHit ? ' focused' : ''}`}>
             <button
               type="button"
               ref={el => { rowRefs.current[i] = el; }}
@@ -182,7 +191,7 @@ export default function ProjectMenu({ open, onClose, anchorRef, align, projects,
                   the rows apart. */}
               <span data-fidelity={isCurrent ? 'pm-name-current' : 'pm-name'} className="pm-name">{p.name}</span>
             </button>
-            {!isMobile && !single && (
+            {!single && (
               <button
                 type="button"
                 data-fidelity={pinned ? 'pm-pin-on' : 'pm-pin'}
@@ -192,10 +201,11 @@ export default function ProjectMenu({ open, onClose, anchorRef, align, projects,
                 title={t(pinned ? 'projects.unpin' : 'projects.pin', { name: p.name })}
                 aria-label={t(pinned ? 'projects.unpin' : 'projects.pin', { name: p.name })}
               >
-                <Icon name="pin" size={14} />
+                <Icon name="pin" size={isMobile ? 18 : 14} />
               </button>
             )}
           </div>
+          </Fragment>
         );
       })}
     </>

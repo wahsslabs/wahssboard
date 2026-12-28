@@ -60,8 +60,12 @@ export default [
     },
   },
   {
-    files: ['server/**/*.{js,ts}', 'tools/**/*.{js,ts}', 'bin/wahss', 'bin/**/*.ts', '**/*.{mjs,cjs}', '.claude/hooks/*.{js,ts}', '*.config.js'],
+    files: ['server/**/*.{js,ts}', 'tools/**/*.{js,ts}', 'site/*.ts', 'bin/wahss', 'bin/**/*.ts', '**/*.{mjs,cjs}', '.claude/hooks/*.{js,ts}', '*.config.js'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['site/film.js'],
+    languageOptions: { globals: globals.browser },
   },
   {
     // \x01–\x03 are marks that the sanitizer puts in the text, on purpose in every regex.

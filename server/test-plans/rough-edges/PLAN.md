@@ -2,6 +2,15 @@
 
 Everything here is something a person or a tool has written by mistake. The plan must still be readable, and nothing may change when it is saved.
 
+- **Agent bot:** The first of two
+- **Agent bot:** Bot
+- **Agent Codex:** An id in upper case
+<!-- - **Agent old:** Old -->
+
+```
+- **Person example:** Only an example
+```
+
 ## Backlog
 
 ### Same field twice

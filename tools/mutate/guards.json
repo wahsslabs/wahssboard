@@ -12,13 +12,14 @@
   "command": "npm test",
   "timeoutMs": 900000,
   "weights": {
+    "node server/ignored-input-test.ts": 32,
     "node server/e2e-write-test.ts": 121,
     "node server/cli-exit-test.ts": 88,
     "node server/mcp-test.ts": 21,
     "node server/write-queue-e2e-test.ts": 8,
     "node server/unit-test.ts": 4,
     "node server/create-card-test.ts": 9,
-    "node server/archive-file-test.ts": 1,
+    "node server/archive-file-test.ts": 6,
     "node server/card-history-test.ts && node server/repair-test.ts": 1,
     "node server/repair-test.ts": 1,
     "node server/stable-id-test.ts": 1,
@@ -30,6 +31,7 @@
     "node server/client-state-test.ts": 1,
     "node server/register-test.ts": 14,
     "node server/init-test.ts": 45,
+    "node server/init-test.ts --core": 15,
     "node server/card-raw-test.ts": 2,
     "node server/comments-test.ts": 7,
     "node server/search-test.ts": 1,
@@ -42,7 +44,13 @@
     "node server/shared-id-test.ts": 1,
     "node server/flag-aliases-test.ts": 1,
     "node server/file-errors-test.ts": 3,
-    "node server/linear-time-test.ts": 3
+    "node server/linear-time-test.ts": 3,
+    "node server/archive-prune-test.ts": 14,
+    "node server/team-test.ts": 3,
+    "node server/team-e2e-test.ts": 30,
+    "node server/visible-output-test.ts": 25,
+    "node server/heading-cards-test.ts": 20,
+    "node server/plan-race-test.ts": 12
   },
   "mutations": [
     {
@@ -244,9 +252,9 @@
     {
       "name": "the notice about cards left behind is never given",
       "file": "server/patch-core.ts",
-      "from": "  if (!isHeader || !moved) return [];",
+      "from": "  if (left.length === 0) return [];",
       "to": "  return [];",
-      "command": "node server/e2e-write-test.ts"
+      "command": "node server/unit-test.ts"
     },
     {
       "name": "the CLI sends withCards with every move, so its default wins over the server's",
@@ -258,9 +266,9 @@
     {
       "name": "the notice is counted from the state before the move: wrong within a column and when nothing moved",
       "file": "server/patch-core.ts",
-      "from": "  const columnsAfter = parsePlan(out).columns;",
-      "to": "  const columnsAfter = columnsBefore;",
-      "command": "node server/e2e-write-test.ts"
+      "from": "headerOrphanNotice(parsed.columns, columnsAfter, cardId)",
+      "to": "headerOrphanNotice(parsed.columns, parsed.columns, cardId)",
+      "command": "node server/unit-test.ts"
     },
     {
       "name": "--with-cards=false gets past the CLI and moves the group",
@@ -326,7 +334,7 @@
       "command": "node server/unit-test.ts"
     },
     {
-      "name": "an explicit place goes the default way: an explicit first does not take the loose cards along",
+      "name": "an explicit place goes the default way: an explicit first over loose cards is put below them instead of refused",
       "file": "server/patch-core.ts",
       "from": "      ? snapToSectionSlot(remaining, rawIdx)\n      : defaultSectionSlot(remaining, rawIdx);",
       "to": "      ? defaultSectionSlot(remaining, rawIdx)\n      : defaultSectionSlot(remaining, rawIdx);",
@@ -524,8 +532,8 @@
     {
       "name": "card id: a write accepts a prefix, so the id of an archived card can hit another card",
       "file": "bin/lib/client-rules.ts",
-      "from": "    return write ? slug === raw : k.id.startsWith(raw) || slug.startsWith(raw);",
-      "to": "    return k.id.startsWith(raw) || slug.startsWith(raw);",
+      "from": "write || exact.length === 1 ? exact",
+      "to": "exact.length === 1 ? exact",
       "command": "node server/e2e-write-test.ts"
     },
     {
@@ -559,8 +567,8 @@
     {
       "name": "doc-title: the mtime of PLAN.md is compared instead of that of the target file",
       "file": "server/index.ts",
-      "from": "  if (!mtimeGate(req, res, statProjectFile(path), body)) return;",
-      "to": "  if (!mtimeGate(req, res, statProjectFile(planPath), body)) return;",
+      "from": "(archive ?? ctx.was).stat, body",
+      "to": "ctx.was.stat, body",
       "command": "node server/e2e-write-test.ts"
     },
     {
@@ -608,8 +616,8 @@
     {
       "name": "queue: the synthetic request loses its client, and the writer becomes me",
       "file": "server/index.ts",
-      "from": "  const req = { method: 'POST', headers: entry.client === undefined ? {} : { 'x-wahss-client': entry.client } };",
-      "to": "  const req = { method: 'POST', headers: {} };",
+      "from": "...(entry.client === undefined ? {} : { 'x-wahss-client': entry.client }),",
+      "to": "",
       "command": "node server/write-queue-e2e-test.ts"
     },
     {
@@ -676,10 +684,10 @@
       "command": "node server/write-queue-e2e-test.ts"
     },
     {
-      "name": "queue: the dry run writes ARCHIVE.md, so the card is in the archive twice when the change is executed",
+      "name": "queue: the dry run writes the archive, so the card is in it twice when the change is executed",
       "file": "server/apply.ts",
-      "from": "  if (dryRun) return { ok: true, dryRun: true, results, archived, notices };\n\n  // Here the disk is touched for the first time. ARCHIVE first, see the top.\n  const archivePath = resolve(dirname(path), 'ARCHIVE.md');\n  assertProjectFileWritable(path);\n  for (const { raw, from } of archiveEntries) {\n    appendCardToArchive(archivePath, projectName, raw, from);\n  }\n",
-      "to": "  // Here the disk is touched for the first time. ARCHIVE first, see the top.\n  const archivePath = resolve(dirname(path), 'ARCHIVE.md');\n  assertProjectFileWritable(path);\n  for (const { raw, from } of archiveEntries) {\n    appendCardToArchive(archivePath, projectName, raw, from);\n  }\n  if (dryRun) return { ok: true, dryRun: true, results, archived, notices };\n\n",
+      "from": "  if (dryRun) return { ok: true, dryRun: true, results, archived, notices };\n\n  // Here the disk is touched for the first time. The archive first, see the top.\n  assertProjectFileWritable(path);\n  for (const { raw, from } of archiveEntries) {\n    appendCardToArchive(path, projectName, raw, from);\n  }\n",
+      "to": "  // Here the disk is touched for the first time. The archive first, see the top.\n  assertProjectFileWritable(path);\n  for (const { raw, from } of archiveEntries) {\n    appendCardToArchive(path, projectName, raw, from);\n  }\n  if (dryRun) return { ok: true, dryRun: true, results, archived, notices };\n\n",
       "command": "node server/write-queue-e2e-test.ts"
     },
     {
@@ -1294,9 +1302,93 @@
     {
       "name": "stable id: the CLI reads the slug from the id, so a write to the old slug of a renamed card hits it",
       "file": "bin/lib/client-rules.ts",
-      "from": "    const slug = slugifyTitle(k.title);",
-      "to": "    const slug = (/^\\d{4}-\\d{2}-\\d{2}:(.+)$/.exec(k.id) || [])[1] || '';",
+      "from": "cards.filter(k => wholeTitleSlug(k.title) === raw)",
+      "to": "cards.filter(k => wholeTitleSlug(k.title) === raw || k.id.slice(k.id.lastIndexOf(':') + 1) === raw)",
       "command": "node server/e2e-write-test.ts"
+    },
+    {
+      "name": "card by title: a write takes the first 40 characters, so it hits the next card when the first is gone",
+      "file": "bin/lib/client-rules.ts",
+      "from": "cards.filter(k => wholeTitleSlug(k.title) === raw)",
+      "to": "cards.filter(k => wholeTitleSlug(k.title) === raw || (write && !cards.some(c => wholeTitleSlug(c.title) === raw) && wholeTitleSlug(k.title).slice(0, 40) === raw))",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "card by title: a refused write does not list the cards that begin so",
+      "file": "bin/lib/client-rules.ts",
+      "from": "begins(k) || k.id.slice(",
+      "to": "k.id.slice(",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "card by title: a refused write does not list a card by its old id without the date",
+      "file": "bin/lib/client-rules.ts",
+      "from": "begins(k) || k.id.slice(k.id.lastIndexOf(':') + 1) === raw",
+      "to": "begins(k)",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "card by title: the MCP error leaves out the cards that begin so",
+      "file": "bin/lib/mcp-tools.ts",
+      "from": "matches: matches.length ? matches : near",
+      "to": "matches",
+      "command": "node server/mcp-test.ts"
+    },
+    {
+      "name": "card by title: the CLI error leaves out the cards that begin so",
+      "file": "bin/wahss.ts",
+      "from": "${near.length ? ` Do you mean:",
+      "to": "${false ? ` Do you mean:",
+      "command": "node server/e2e-write-test.ts"
+    },
+    {
+      "name": "card by title: the whole title does not win over the beginning of another",
+      "file": "bin/lib/client-rules.ts",
+      "from": "write || exact.length === 1 ? exact",
+      "to": "write ? exact",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "card by title: the first of several cards with the title is chosen",
+      "file": "bin/lib/client-rules.ts",
+      "from": "  if (hits.length === 1) {",
+      "to": "  if (hits.length > 0) {",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "card by title: the whole title is cut like the id",
+      "file": "bin/lib/client-rules.ts",
+      "from": "    .replace(/[^a-z0-9]+/g, '-')\n    .replace(/^-+|-+$/g, '');",
+      "to": "    .replace(/[^a-z0-9]+/g, '-')\n    .replace(/^-+|-+$/g, '').slice(0, 40);",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "card by title: accents are not read as in the id",
+      "file": "bin/lib/client-rules.ts",
+      "from": ".normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')",
+      "to": ".normalize('NFC')",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "init: headings without an id are not counted, but wahss repair finds them",
+      "file": "server/index.ts",
+      "from": "      repair: { idIssues: countIdIssues(parsed) },\n    };\n  } catch {",
+      "to": "      repair: { idIssues: countIdIssues({ ...parsed, columns: columns.map(c => ({ ...c, cards: c.cards.filter(k => !k.isHeader) })) }) },\n    };\n  } catch {",
+      "command": "node server/init-test.ts --core"
+    },
+    {
+      "name": "init: nothing is said about cards without an id",
+      "file": "bin/wahss.ts",
+      "from": "  if (idIssues > 0) {",
+      "to": "  if (false) {",
+      "command": "node server/init-test.ts --core"
+    },
+    {
+      "name": "init: cards without an id are mentioned when there are none",
+      "file": "bin/wahss.ts",
+      "from": "  if (idIssues > 0) {",
+      "to": "  if (true) {",
+      "command": "node server/init-test.ts --core"
     },
     {
       "name": "stable id: the hint about an empty heading counts the Id line as content",
@@ -1714,8 +1806,8 @@
     {
       "name": "MCP: a 409 is sent again",
       "file": "bin/lib/mcp-http.ts",
-      "from": "if (res.status === 409) {\n    return {",
-      "to": "if (res.status === 409) {\n    if (!call.retried) { call.retried = true; return postApply(call, project, ops); }\n    return {",
+      "from": "if (res.status === 409 && data?.code !== 'two-archives') {\n    return {",
+      "to": "if (res.status === 409 && data?.code !== 'two-archives') {\n    if (!call.retried) { call.retried = true; return postApply(call, project, ops); }\n    return {",
       "command": "node server/mcp-test.ts"
     },
     {
@@ -1728,8 +1820,8 @@
     {
       "name": "MCP: the tools share one call context, so the second call gets the deadline of the first",
       "file": "bin/lib/mcp-tools.ts",
-      "from": "return newCall({ baseUrl, clientHeader: header, budgetMs });",
-      "to": "return (globalThis.__wahssCall ??= newCall({ baseUrl, clientHeader: header, budgetMs }));",
+      "from": "return newCall({ baseUrl, clientHeader: header, agent: agentFromEnv(process.env), budgetMs });",
+      "to": "return (globalThis.__wahssCall ??= newCall({ baseUrl, clientHeader: header, agent: agentFromEnv(process.env), budgetMs }));",
       "command": "node server/mcp-test.ts"
     },
     {
@@ -2029,8 +2121,8 @@
     {
       "name": "apply --check: wouldArchive is written in the past tense",
       "file": "bin/wahss.ts",
-      "from": "wahss: a real run would archive \"${c.title}\" to ARCHIVE.md, because Done is full (id ${c.id})",
-      "to": "wahss: archived \"${c.title}\" to ARCHIVE.md, because Done is full (id ${c.id})",
+      "from": "wahss: a real run would archive \"${c.title}\", because Done is full (id ${c.id})",
+      "to": "wahss: archived \"${c.title}\", because Done is full (id ${c.id})",
       "command": "node server/cli-exit-test.ts"
     },
     {
@@ -2148,14 +2240,14 @@
     {
       "name": "emptied headings: missing in the response to DELETE",
       "file": "server/index.ts",
-      "from": "      ...emptiedField(textBefore, reparsed.columns),\n",
+      "from": "      ...emptiedField(was.text, reparsed.columns),\n",
       "to": "",
       "command": "node server/e2e-write-test.ts"
     },
     {
       "name": "emptied headings: missing in the response to apply",
       "file": "server/index.ts",
-      "from": "    ...emptiedField(textBefore, result.reparsed.columns),\n",
+      "from": "    ...emptiedField(result.before, result.reparsed.columns),\n",
       "to": "",
       "command": "node server/e2e-write-test.ts"
     },
@@ -2779,7 +2871,7 @@
       "name": "new card: the file is written BEFORE the check, so an unreadable text is on disk when the error comes",
       "file": "server/create-card.ts",
       "from": "  let createdInOut: Card | null = null;\n",
-      "to": "  if (!deferWrite) writeProjectFile(path, out);\n  let createdInOut: Card | null = null;\n",
+      "to": "  if (!deferWrite) replaceProjectFile(path, out, was ?? null);\n  let createdInOut: Card | null = null;\n",
       "command": "node server/create-card-test.ts"
     },
     {
@@ -2883,8 +2975,8 @@
     {
       "name": "PUT /api/board: an old mtime is not checked first, so an old picture gives 400 instead of 409",
       "file": "server/index.ts",
-      "from": "  if (mtime && Math.abs(stat.mtimeMs - mtime) > 1) {\n    return res.status(409).json({ ...message('file-changed'), diskMtime: stat.mtimeMs });\n  }\n\n  const original = readProjectFile(path);\n  const parsed = parsePlan(original);\n\n  // Every card exactly once",
-      "to": "  const original = readProjectFile(path);\n  const parsed = parsePlan(original);\n\n  // Every card exactly once",
+      "from": "  if (mtime && Math.abs(stat.mtimeMs - mtime) > 1) {\n    return res.status(409).json({ ...message('file-changed'), diskMtime: stat.mtimeMs });\n  }\n\n  const original = was.text;\n  const parsed = parsePlan(original);\n\n  // Every card exactly once",
+      "to": "  const original = was.text;\n  const parsed = parsePlan(original);\n\n  // Every card exactly once",
       "command": "node server/write-queue-e2e-test.ts"
     },
     {
@@ -3128,8 +3220,8 @@
     {
       "name": "fields, new card: assigned is stored as it was sent",
       "file": "server/create-card.ts",
-      "from": "    const a = canonicalFieldValue('Assigned', aRes.value);",
-      "to": "    const a = canonicalFieldValue('Assigned', aRes.value) === null ? null : aRes.value.toLowerCase();",
+      "from": "    const a = assigneeId(parsed.team, aRes.value);",
+      "to": "    const a = assigneeId(parsed.team, aRes.value) === null ? null : aRes.value.toLowerCase();",
       "command": "node server/create-card-test.ts"
     },
     {
@@ -3149,8 +3241,8 @@
     {
       "name": "withPlan gives the text of the file, so Swedish field lines are written back",
       "file": "server/index.ts",
-      "from": "  const original = serializePlan(parsed, []);\n  return { proj, path, original, parsed, stat };",
-      "to": "  const original = normalizeLineEndings(readFileSync(path, 'utf8'));\n  return { proj, path, original, parsed, stat };",
+      "from": "  const original = serializePlan(parsed, []);\n  return { proj, path, original, parsed, was };",
+      "to": "  const original = normalizeLineEndings(readFileSync(path, 'utf8'));\n  return { proj, path, original, parsed, was };",
       "command": "node server/e2e-write-test.ts"
     },
     {
@@ -3161,10 +3253,10 @@
       "command": "node server/mcp-test.ts"
     },
     {
-      "name": "MCP schema: assigned takes only the English words",
+      "name": "MCP schema: assigned takes only the four built-in ids",
       "file": "bin/lib/mcp-tools.ts",
-      "from": "const ASSIGNED_INPUTS = acceptedFieldValues('Assigned');",
-      "to": "const ASSIGNED_INPUTS = ['human', 'code', 'chat', 'design'];",
+      "from": "assigned: z.string().min(1).optional().describe(assignedText),",
+      "to": "assigned: z.enum(['human', 'code', 'chat', 'design']).optional().describe(assignedText),",
       "command": "node server/mcp-test.ts"
     },
     {
@@ -3955,11 +4047,11 @@
       "command": "node server/init-test.ts"
     },
     {
-      "name": "register: a file with content is overwritten as if it were empty",
+      "name": "project files: a file with content is taken for an empty one",
       "file": "server/project-file.ts",
-      "from": "fstatSync(fd).size === 0 && ",
+      "from": "stat.size === 0 && ",
       "to": "",
-      "command": "node server/unit-test.ts"
+      "command": "node server/project-file-test.ts"
     },
     {
       "name": "register: a read-only folder gives 500",
@@ -4958,7 +5050,7 @@
     {
       "name": "comments, write: PATCH never lets a comment pass the lock",
       "file": "server/index.ts",
-      "from": "  if (bypassesLock(body)) return doPatch(proj, foundCard);\n",
+      "from": "  if (bypassesLock(body)) return doPatch(proj, foundCard, was);\n",
       "to": "",
       "command": "node server/comments-test.ts"
     },
@@ -4972,8 +5064,8 @@
     {
       "name": "comments, write: the board is written as me instead of human",
       "file": "server/card-changes.ts",
-      "from": "author: writer === 'me' ? 'human' : writer",
-      "to": "author: writer",
+      "from": "writer === 'me' ? 'human' : writer",
+      "to": "writer === 'me' ? 'me' : writer",
       "command": "node server/comments-test.ts"
     },
     {
@@ -5348,6 +5440,41 @@
       "command": "node server/client-state-test.ts"
     },
     {
+      "name": "drop: it borrows the mtime of the queue, so every card moved by an earlier write is put back",
+      "file": "src/lib/api.ts",
+      "from": "    body: JSON.stringify(payload)\n  }, { onConflict, borrows: !onConflict });",
+      "to": "    body: JSON.stringify(payload)\n  }, { onConflict, borrows: true });",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "drop: a card that somebody else has moved within its column is moved again",
+      "file": "src/lib/dropAgain.ts",
+      "from": "  if (!stayed(id, asOne(from.col.cards), asOne(now.col.cards))) return null;\n",
+      "to": "",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "drop: both neighbours are gone and a place is guessed",
+      "file": "src/lib/dropAgain.ts",
+      "from": "  if (drawn.length > 0 && !above?.stayed && !below?.stayed) return null;\n",
+      "to": "",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "save: an older board that came back during the save gets the new mtime, and the next drop puts back what others have moved",
+      "file": "src/lib/cardSave.ts",
+      "from": "retried || older(prev) ? null",
+      "to": "retried ? null",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "drop: the section takes over cards",
+      "file": "src/lib/dropAgain.ts",
+      "from": "? [...sectionCardIds(columns, id)].every(c => sectionCardIds(after, id).has(c))",
+      "to": "? true",
+      "command": "node server/client-state-test.ts"
+    },
+    {
       "name": "save queue: every 409 is sent again, also when the reading was not old",
       "file": "src/lib/api.ts",
       "from": "typeof hook === 'function' && await isStaleRead(r)) {",
@@ -5385,8 +5512,8 @@
     {
       "name": "archive view: CRLF is not normalized, so no archived cards are shown",
       "file": "server/index.ts",
-      "from": "send(normalizeLineEndings(readProjectFile(archivePath)))",
-      "to": "send(readProjectFile(archivePath))",
+      "from": "send(normalizeLineEndings(readProjectFile(path)))",
+      "to": "send(readProjectFile(path))",
       "command": "node server/card-raw-test.ts"
     },
     {
@@ -5910,36 +6037,43 @@
     {
       "name": "sender: CLAUDECODE is not checked",
       "file": "bin/lib/client-rules.ts",
-      "from": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT']",
-      "to": "['AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT']",
+      "from": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT', 'WAHSS_AGENT']",
+      "to": "['AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT', 'WAHSS_AGENT']",
       "command": "node server/comments-test.ts"
     },
     {
       "name": "sender: AI_AGENT is not checked",
       "file": "bin/lib/client-rules.ts",
-      "from": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT']",
-      "to": "['CLAUDECODE', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT']",
+      "from": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT', 'WAHSS_AGENT']",
+      "to": "['CLAUDECODE', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT', 'WAHSS_AGENT']",
       "command": "node server/comments-test.ts"
     },
     {
       "name": "sender: GEMINI_CLI is not checked",
       "file": "bin/lib/client-rules.ts",
-      "from": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT']",
-      "to": "['CLAUDECODE', 'AI_AGENT', 'CODEX_THREAD_ID', 'CURSOR_AGENT']",
+      "from": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT', 'WAHSS_AGENT']",
+      "to": "['CLAUDECODE', 'AI_AGENT', 'CODEX_THREAD_ID', 'CURSOR_AGENT', 'WAHSS_AGENT']",
       "command": "node server/comments-test.ts"
     },
     {
       "name": "sender: CODEX_THREAD_ID is not checked",
       "file": "bin/lib/client-rules.ts",
-      "from": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT']",
-      "to": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CURSOR_AGENT']",
+      "from": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT', 'WAHSS_AGENT']",
+      "to": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CURSOR_AGENT', 'WAHSS_AGENT']",
       "command": "node server/comments-test.ts"
     },
     {
       "name": "sender: CURSOR_AGENT is not checked",
       "file": "bin/lib/client-rules.ts",
-      "from": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT']",
-      "to": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID']",
+      "from": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT', 'WAHSS_AGENT']",
+      "to": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'WAHSS_AGENT']",
+      "command": "node server/comments-test.ts"
+    },
+    {
+      "name": "sender: WAHSS_AGENT is not checked",
+      "file": "bin/lib/client-rules.ts",
+      "from": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT', 'WAHSS_AGENT']",
+      "to": "['CLAUDECODE', 'AI_AGENT', 'GEMINI_CLI', 'CODEX_THREAD_ID', 'CURSOR_AGENT']",
       "command": "node server/comments-test.ts"
     },
     {
@@ -5958,9 +6092,9 @@
     },
     {
       "name": "sender: terminal is shown as an agent",
-      "file": "src/lib/agents.ts",
-      "from": "(id === 'terminal' ? t('agent.terminal') : null)",
-      "to": "null",
+      "file": "src/lib/team.ts",
+      "from": "id === 'terminal' ? t('agent.terminal') : USUAL",
+      "to": "USUAL",
       "command": "node server/client-state-test.ts"
     },
     {
@@ -6330,8 +6464,8 @@
     {
       "name": "project files: one that is replaced or saved meanwhile gives 403 instead of 409",
       "file": "server/project-file.ts",
-      "from": "message('file-changed'), 409)",
-      "to": "message('file-changed'))",
+      "from": "message('file-changed'), 409, mtime)",
+      "to": "message('file-changed'), 403, mtime)",
       "command": "node server/project-file-test.ts"
     },
     {
@@ -6526,8 +6660,8 @@
     {
       "name": "project files: a file that another program replaced meanwhile is overwritten",
       "file": "server/project-file.ts",
-      "from": "now?.dev !== old.dev || now.ino !== old.ino || ",
-      "to": "!now || ",
+      "from": "!now || !isSameFile(now, old)",
+      "to": "!now",
       "command": "node server/project-file-test.ts"
     },
     {
@@ -6799,7 +6933,7 @@
     {
       "name": "project files: a file saved in place meanwhile, with the same length, is overwritten",
       "file": "server/project-file.ts",
-      "from": " || now.mtimeMs !== old.mtimeMs",
+      "from": "now.mtimeMs !== old.mtimeMs || ",
       "to": "",
       "command": "node server/project-file-test.ts"
     },
@@ -6813,14 +6947,14 @@
     {
       "name": "project files: a new file that another program removed gives a raw error",
       "file": "server/project-file.ts",
-      "from": "      if (isMissing(e)) throw changed();\n",
+      "from": "      if (isMissing(e)) throw changed(path);\n",
       "to": "",
       "command": "node server/project-file-test.ts"
     },
     {
       "name": "project files: a file that another program creates first gives a raw error",
       "file": "server/project-file.ts",
-      "from": "codeOf(e) === 'EEXIST' ? changed() : ",
+      "from": "codeOf(e) === 'EEXIST' ? changed(path) : ",
       "to": "",
       "command": "node server/project-file-test.ts"
     },
@@ -6946,7 +7080,7 @@
     {
       "name": "server: an error in the archive is not in the log",
       "file": "server/index.ts",
-      "from": "        if (!isOurs) console.error(`${archivePath}:`, e);\n",
+      "from": "    if (!isOurs) console.error(`the archive of ${planPath}:`, e);\n",
       "to": "",
       "command": "node server/file-errors-test.ts"
     },
@@ -7025,6 +7159,1714 @@
       "file": "src/lib/boardRead.ts",
       "from": "      if (again) answered = n;\n",
       "to": "",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "archive name: with both files the new one is used, so the cards in the old one disappear",
+      "file": "server/archive-file.ts",
+      "from": "  if (isOurs(old)) throw new ProjectFileError(message('two-archives', { folder }), 409);\n",
+      "to": "",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive name: with both files the old one is used",
+      "file": "server/archive-file.ts",
+      "from": "  if (isOurs(old)) throw new ProjectFileError(message('two-archives', { folder }), 409);\n",
+      "to": "  if (isOurs(old)) return old;\n",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive name: any ARCHIVE.md is ours, so the server writes in somebody else's file",
+      "file": "server/archive-file.ts",
+      "from": "return bytes !== null && hasMonth(bytes);",
+      "to": "return bytes !== null;",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive name: an archive with the old name is not found, so the project gets two",
+      "file": "server/archive-file.ts",
+      "from": "  if (!isOurs(old)) return own;",
+      "to": "  return own;",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive name: an archive in UTF-16 is not found, so the project gets two",
+      "file": "server/archive-file.ts",
+      "from": ".replaceAll('\\0', '')",
+      "to": "",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive name: a month first in a file with a BOM is not found",
+      "file": "server/archive-file.ts",
+      "from": ".replace(BOM, '')",
+      "to": "",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive name: an ARCHIVE.md that is a link stops the archive",
+      "file": "server/project-file.ts",
+      "from": "    if (!lstatSync(path).isFile()) return null;\n",
+      "to": "",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive name: an ARCHIVE.md that cannot be read is taken for somebody else's",
+      "file": "server/project-file.ts",
+      "from": "    if (isMissing(e)) return null;\n    throw explained(e, path, 'file-unreadable');\n  }\n}\n\n// Removes",
+      "to": "    return null;\n  }\n}\n\n// Removes",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive: a file that was renamed after the read is created again",
+      "file": "server/project-file.ts",
+      "from": "    if (replaced === null) throw changed(path);\n",
+      "to": "    if (replaced === null) openSync(path, 'wx');\n",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive: a file that was saved after the read is overwritten",
+      "file": "server/project-file.ts",
+      "from": " || !bytesOf(fd, old.size).equals(was.bytes)",
+      "to": "",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive: a new archive replaces one that somebody just created",
+      "file": "server/project-file.ts",
+      "from": "return createProjectFile(path, text);",
+      "to": "return void (withFile(path, constants.O_RDWR, fd => replaceText(path, fd, text, readProjectVersion(path)!)) ?? createProjectFile(path, text));",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive: the card leaves the plan before it is in the archive",
+      "file": "server/index.ts",
+      "from": "    appendCardToArchive(path, proj.name, foundCard.raw, sourceColumn);\n\n    // Another program may have saved the plan while the archive was written. Then 409, and the\n    // card is in both.\n    replaceProjectFile(path, newPlan, was);\n",
+      "to": "    replaceProjectFile(path, newPlan, was);\n    appendCardToArchive(path, proj.name, foundCard.raw, sourceColumn);\n",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive: a plan that was saved while the archive was written is overwritten",
+      "file": "server/index.ts",
+      "from": "    // card is in both.\n    replaceProjectFile(path, newPlan, was);\n",
+      "to": "    // card is in both.\n    replaceProjectFile(path, newPlan, readProjectVersion(path));\n",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "batch: a plan that was saved while the archive was written is overwritten",
+      "file": "server/apply.ts",
+      "from": "replaceProjectFile(path, text, was);",
+      "to": "replaceProjectFile(path, text, readProjectVersion(path));",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "Done limit: a plan that was saved while the archive was written is overwritten",
+      "file": "server/index.ts",
+      "from": "replaceProjectFile(planPath, newPlan, was);",
+      "to": "replaceProjectFile(planPath, newPlan, readProjectVersion(planPath));",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "write: PUT /api/board overwrites what somebody saved after the read",
+      "file": "server/index.ts",
+      "from": "json(errorBody(becameHeading));\n  replaceProjectFile(path, out, was);",
+      "to": "json(errorBody(becameHeading));\n  replaceProjectFile(path, out, readProjectVersion(path));",
+      "command": "node server/plan-race-test.ts"
+    },
+    {
+      "name": "write: PATCH of a card overwrites what somebody saved after the read",
+      "file": "server/index.ts",
+      "from": "  replaceProjectFile(path, out, was);\n  // What was just",
+      "to": "  replaceProjectFile(path, out, readProjectVersion(path));\n  // What was just",
+      "command": "node server/plan-race-test.ts"
+    },
+    {
+      "name": "write: a new card overwrites what somebody saved after the read",
+      "file": "server/create-card.ts",
+      "from": "import { replaceProjectFile } from './project-file.ts';",
+      "to": "import { readProjectVersion, replaceProjectFile as replace } from './project-file.ts';\nconst replaceProjectFile = (path: string, text: string, _was: unknown) => replace(path, text, readProjectVersion(path));",
+      "command": "node server/plan-race-test.ts"
+    },
+    {
+      "name": "write: DELETE of a card overwrites what somebody saved after the read",
+      "file": "server/index.ts",
+      "from": "    const newPlan = serializePlan(parsed, noChangeStateMinusCard);\n    replaceProjectFile(path, newPlan, was);\n",
+      "to": "    const newPlan = serializePlan(parsed, noChangeStateMinusCard);\n    replaceProjectFile(path, newPlan, readProjectVersion(path));\n",
+      "command": "node server/plan-race-test.ts"
+    },
+    {
+      "name": "write: a repair overwrites what somebody saved after the read",
+      "file": "server/index.ts",
+      "from": "  replaceProjectFile(path, r.out, was);\n  const mapping",
+      "to": "  replaceProjectFile(path, r.out, readProjectVersion(path));\n  const mapping",
+      "command": "node server/plan-race-test.ts"
+    },
+    {
+      "name": "write: a new column overwrites what somebody saved after the read",
+      "file": "server/index.ts",
+      "from": "  replaceProjectFile(path, r.out, was);\n  const { newStat, reparsed }",
+      "to": "  replaceProjectFile(path, r.out, readProjectVersion(path));\n  const { newStat, reparsed }",
+      "command": "node server/plan-race-test.ts"
+    },
+    {
+      "name": "write: a renamed column overwrites what somebody saved after the read",
+      "file": "server/index.ts",
+      "from": "  replaceProjectFile(path, r.out, was);\n  renameColumnInUiState",
+      "to": "  replaceProjectFile(path, r.out, readProjectVersion(path));\n  renameColumnInUiState",
+      "command": "node server/plan-race-test.ts"
+    },
+    {
+      "name": "write: a deleted column overwrites what somebody saved after the read",
+      "file": "server/index.ts",
+      "from": "  replaceProjectFile(path, r.out, was);\n  removeColumnFromUiState",
+      "to": "  replaceProjectFile(path, r.out, readProjectVersion(path));\n  removeColumnFromUiState",
+      "command": "node server/plan-race-test.ts"
+    },
+    {
+      "name": "write: a change of the team overwrites what somebody saved after the read",
+      "file": "server/index.ts",
+      "from": "replaceProjectFile(ctx.path, r.out, ctx.was);",
+      "to": "replaceProjectFile(ctx.path, r.out, readProjectVersion(ctx.path));",
+      "command": "node server/plan-race-test.ts"
+    },
+    {
+      "name": "write: a new title overwrites what somebody saved after the read",
+      "file": "server/index.ts",
+      "from": "replaceProjectFile(path, out, ctx.was);",
+      "to": "replaceProjectFile(path, out, readProjectVersion(path));",
+      "command": "node server/plan-race-test.ts"
+    },
+    {
+      "name": "write: a new heading overwrites what somebody saved after the read",
+      "file": "server/index.ts",
+      "from": "replaceProjectFile(path, core.out, was);",
+      "to": "replaceProjectFile(path, core.out, readProjectVersion(path));",
+      "command": "node server/plan-race-test.ts"
+    },
+    {
+      "name": "write: another time on the file before the write gives 409",
+      "file": "server/project-file.ts",
+      "from": "!isSameFile(old, was.stat) || ",
+      "to": "old.mtimeMs !== was.stat.mtimeMs || ",
+      "command": "node server/project-file-test.ts"
+    },
+    {
+      "name": "write: another time on the file during the write gives 409",
+      "file": "server/project-file.ts",
+      "from": " && !bytesOf(fd, now.size).equals(was.bytes)",
+      "to": "",
+      "command": "node server/project-file-test.ts"
+    },
+    {
+      "name": "write: a new file with the same text is written over",
+      "file": "server/project-file.ts",
+      "from": "!isSameFile(old, was.stat) || ",
+      "to": "",
+      "command": "node server/project-file-test.ts"
+    },
+    {
+      "name": "write: the 409 does not say when the file was saved, so the board does not try again",
+      "file": "server/index.ts",
+      "from": ", ...(err.diskMtime !== undefined && { diskMtime: err.diskMtime })",
+      "to": "",
+      "command": "node server/plan-race-test.ts"
+    },
+    {
+      "name": "queue: a change that meets somebody else's save is given up",
+      "file": "server/index.ts",
+      "from": "&& attempt < 3",
+      "to": "&& false",
+      "command": "node server/plan-race-test.ts"
+    },
+    {
+      "name": "archive: a second attempt puts the card there twice",
+      "file": "server/archive-file.ts",
+      "from": "/^- \\*\\*Id:\\*\\* \\S/m.test(card) && ",
+      "to": "false && ",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive: one of two equal cards without an Id is lost",
+      "file": "server/archive-file.ts",
+      "from": "/^- \\*\\*Id:\\*\\* \\S/m.test(card) && ",
+      "to": "",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "board: a write without an mtime is not sent again",
+      "file": "src/lib/api.ts",
+      "from": "!hook && mtimeOf(opts) === null",
+      "to": "false",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board: a write with an mtime is sent again as it was",
+      "file": "src/lib/api.ts",
+      "from": "!hook && mtimeOf(opts) === null",
+      "to": "!hook",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "prune: a folder with two paths is taken for two folders",
+      "file": "server/project-file.ts",
+      "from": "s.dev === dev && s.ino === ino",
+      "to": "at === outer",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "Done limit: the answer says that cards were archived that are still in the plan",
+      "file": "server/index.ts",
+      "from": "return { plan: raw, archived: [], notices };\n  }\n",
+      "to": "return { plan: raw, archived, notices };\n  }\n",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "Done limit: a plan that cannot be written after the archive is an error, although the change is saved",
+      "file": "server/index.ts",
+      "from": "    notMoved(e);\n    return",
+      "to": "    throw e;\n    return",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "doc-title: a title hides the names of the team",
+      "file": "server/index.ts",
+      "from": "k.id)]), team]);",
+      "to": "k.id)])]);",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "prune: the programs of a repository inside a cloned one are run",
+      "file": "server/archive-prune.ts",
+      "from": "if (isFolderIn(dirname(path), gitDirectory)) return",
+      "to": "if (false) return",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: ...when the project is a folder in it",
+      "file": "server/project-file.ts",
+      "from": "at === dirname(at)",
+      "to": "true",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: ...when the project was chosen through a link",
+      "file": "server/project-file.ts",
+      "from": "realpathSync.native(folder)",
+      "to": "folder",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "archive, batch: a test run does not see that there are two archives",
+      "file": "server/apply.ts",
+      "from": "  if (archiveEntries.length) archivePath(path);\n",
+      "to": "",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive: the answer does not have the name of the file",
+      "file": "server/index.ts",
+      "from": "  res.set('X-Wahss-Archive', basename(path));\n",
+      "to": "",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive: the hook lets an edit of PLAN-ARCHIVE.md through",
+      "file": ".claude/hooks/check-plan-write.ts",
+      "from": "PLAN|PLAN-ARCHIVE|ARCHIVE",
+      "to": "PLAN|ARCHIVE",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "prune: the first month that should stay is removed",
+      "file": "server/archive-prune.ts",
+      "from": "s.month < first",
+      "to": "s.month <= first",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: only two months before the present one stay",
+      "file": "server/archive-prune.ts",
+      "from": "MONTHS_BEFORE = 3",
+      "to": "MONTHS_BEFORE = 2",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: month 13 counts as a month",
+      "file": "server/archive-prune.ts",
+      "from": "(?:0[1-9]|1[0-2])",
+      "to": "\\d{2}",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: a heading that is not a month goes with the month above it",
+      "file": "server/archive-prune.ts",
+      "from": "level === '##' && !inBlock",
+      "to": "/^## \\d{4}-\\d{2}[ \\t]*$/.test(bare[i]) && !inBlock",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: a month with a ## line in a code block is removed",
+      "file": "server/archive-prune.ts",
+      "from": "isOld(s) && !s.doubtful",
+      "to": "isOld(s)",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: a ## line in a code block starts a month",
+      "file": "server/archive-prune.ts",
+      "from": "mask[i] || fenced[i];",
+      "to": "mask[i];",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: a ## line in a comment starts a month",
+      "file": "server/archive-prune.ts",
+      "from": "mask[i] || fenced[i];",
+      "to": "fenced[i];",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: a month is not recognized in a file with CRLF",
+      "file": "server/archive-prune.ts",
+      "from": "l.replace(/\\r?\\n$/, '')",
+      "to": "l.replace(/\\n$/, '')",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: the text is compared with the index and not with the commit",
+      "file": "server/archive-prune.ts",
+      "from": "`HEAD:./${file}`]).toString()",
+      "to": "`:./${file}`]).toString()",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: a changed file counts as committed",
+      "file": "server/archive-prune.ts",
+      "from": "onDisk && saved ?",
+      "to": "(onDisk || !saved) ?",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: the filters of the repository are not used, so CRLF is a change",
+      "file": "server/archive-prune.ts",
+      "from": "'--stdin', '--path', file",
+      "to": "'--stdin', '--no-filters'",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: GIT_DIR from a hook points out another repository",
+      "file": "server/archive-prune.ts",
+      "from": ".filter(([k]) => !k.startsWith('GIT_'))",
+      "to": "",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: the archive is not compared with git",
+      "file": "server/index.ts",
+      "from": "lost ? { error: lost } : committed(path, was.bytes)",
+      "to": "lost ? { error: lost } : { commit: 'x'.repeat(40) }",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: an ARCHIVE.md loses all its months, so it is no longer the archive",
+      "file": "server/index.ts",
+      "from": "lost ? { error: lost } : committed(path, was.bytes)",
+      "to": "committed(path, was.bytes)",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: the preview writes",
+      "file": "server/index.ts",
+      "from": "  if (write) writeArchive(path, text, was);",
+      "to": "  writeArchive(path, text, was);",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: a file that changed after the read is overwritten",
+      "file": "server/index.ts",
+      "from": "  if (write) writeArchive(path, text, was);",
+      "to": "  if (write) replaceProjectFile(path, text, readProjectVersion(path));",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: --write=no writes",
+      "file": "bin/wahss.ts",
+      "from": "requireNoValueFlag(opts, 'write')",
+      "to": "Boolean(opts.write)",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "archive: an ARCHIVE.md can be created",
+      "file": "server/project-file.ts",
+      "from": "  if (basename(path) === OLD_ARCHIVE_NAME) throw changed(path);\n",
+      "to": "",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive name: a file that just got its new name counts as two archives",
+      "file": "server/archive-file.ts",
+      "from": "  if (isOurs(old)) throw new ProjectFileError(message('two-archives', { folder }), 409);\n",
+      "to": "  throw new ProjectFileError(message('two-archives', { folder }), 409);\n",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "doc-title: an archive that changed its name is written over or created again",
+      "file": "server/index.ts",
+      "from": "  if (archive) writeArchive(path, out, archive);",
+      "to": "  if (archive) replaceProjectFile(path, out, readProjectVersion(path));",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "prune: lines that a filter takes out on the way in count as committed",
+      "file": "server/archive-prune.ts",
+      "from": "onDisk && saved ?",
+      "to": "saved ?",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: lines that a filter adds on the way out count as committed",
+      "file": "server/archive-prune.ts",
+      "from": "onDisk && saved ?",
+      "to": "onDisk ?",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: Windows line endings are a difference",
+      "file": "server/archive-prune.ts",
+      "from": "b.toString('latin1').replaceAll('\\r\\n', '\\n')",
+      "to": "b.toString('latin1')",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: git can take any time",
+      "file": "server/archive-prune.ts",
+      "from": "input, timeout, killSignal",
+      "to": "input, killSignal",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: a git that does not stop keeps the server waiting",
+      "file": "server/archive-prune.ts",
+      "from": "killSignal: 'SIGKILL', ",
+      "to": "",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: a month with a block that is never closed is removed",
+      "file": "server/archive-prune.ts",
+      "from": "  if (unclosed || fenced[lines.length]) current.doubtful = true;\n",
+      "to": "",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "archive: the archive is not read again, so the card leaves the plan with two archives",
+      "file": "server/archive-file.ts",
+      "from": "  if (!readIfOrdinary(archivePath(path))?.equals(Buffer.from(text))) throw new ProjectFileError(message('file-changed'), 409);\n",
+      "to": "",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive: only the name is asked for again, so a text that was overwritten counts as saved",
+      "file": "server/archive-file.ts",
+      "from": "  if (!readIfOrdinary(archivePath(path))?.equals(Buffer.from(text))) throw new ProjectFileError(message('file-changed'), 409);\n",
+      "to": "  archivePath(path);\n",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive: the file that was written is read again, not the archive that counts",
+      "file": "server/archive-file.ts",
+      "from": "readIfOrdinary(archivePath(path))",
+      "to": "readIfOrdinary(path)",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive: a card in an earlier month counts as already there",
+      "file": "server/archive-file.ts",
+      "from": "text.slice(at, next === -1 ? undefined : next)}",
+      "to": "text.slice(at)}",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive: a card with more text counts as the same card",
+      "file": "server/archive-file.ts",
+      "from": "after !== undefined && /^\\s*(#{3,4} |$)/.test(after)",
+      "to": "after !== undefined",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "archive: the text is compared as text, so half of a surrogate pair is always refused",
+      "file": "server/archive-file.ts",
+      "from": "?.equals(Buffer.from(text)))",
+      "to": "?.toString().includes(text))",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "prune: a # line is only text, so the month goes with what is under it",
+      "file": "server/archive-prune.ts",
+      "from": "(inBlock ? '##' : '#')",
+      "to": "(inBlock ? '##' : '')",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: a ## line in a block is only text",
+      "file": "server/archive-prune.ts",
+      "from": "(inBlock ? '##' : '#')",
+      "to": "(inBlock ? '' : '#')",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "prune: a # line in a closed block makes the month doubtful",
+      "file": "server/archive-prune.ts",
+      "from": "else if (level === (inBlock ? '##' : '#'))",
+      "to": "else if (level)",
+      "command": "node server/archive-prune-test.ts"
+    },
+    {
+      "name": "MCP: two archives is 'the file changed, try again'",
+      "file": "bin/lib/mcp-http.ts",
+      "from": "res.status === 409 && data?.code !== 'two-archives'",
+      "to": "res.status === 409",
+      "command": "node server/mcp-test.ts"
+    },
+    {
+      "name": "MCP search: the reason that an archive is left out is lost",
+      "file": "bin/lib/mcp-http.ts",
+      "from": "  if (!res.ok) return readJson(res);\n",
+      "to": "",
+      "command": "node server/mcp-test.ts"
+    },
+    {
+      "name": "git advice: a title with hyphens is searched for as it is",
+      "file": "bin/wahss.ts",
+      "from": "inGitAdvice(isSlug(raw) ? null : raw)",
+      "to": "inGitAdvice(raw)",
+      "command": "node server/cli-exit-test.ts"
+    },
+    {
+      "name": "git advice: several words are searched for as one text",
+      "file": "bin/wahss.ts",
+      "from": "inGitAdvice(opts._.length === 2 ? query : null)",
+      "to": "inGitAdvice(query)",
+      "command": "node server/cli-exit-test.ts"
+    },
+    {
+      "name": "project files: a file that is gone for a moment is an unknown error",
+      "file": "server/project-file.ts",
+      "from": "      if (isMissing(e)) continue;\n",
+      "to": "",
+      "command": "node server/project-file-test.ts"
+    },
+    {
+      "name": "an option of another command is dropped: add --markdown makes a card without the text",
+      "file": "bin/wahss.ts",
+      "from": "  else if (unused) die(`${unused.error} Nothing was saved.`);",
+      "to": "",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "a field of another endpoint is dropped: POST /api/cards with markdown makes a card without the text",
+      "file": "server/index.ts",
+      "from": "  if (misplaced.length) {",
+      "to": "  if (false) {",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "a field that asks for nothing (null) is refused",
+      "file": "server/write-fields.ts",
+      "from": " && body[k] !== null && body[k] !== '' && body[k] !== false);",
+      "to": ");",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "a tool that writes drops a parameter it does not have",
+      "file": "bin/lib/mcp-tools.ts",
+      "from": "=> z.strictObject(shape, {",
+      "to": "=> z.object(shape, {",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "wahss apply drops `check` in the file and writes the batch",
+      "file": "bin/wahss.ts",
+      "from": "  if (dropped.length) {",
+      "to": "  if (false) {",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "a word too many is dropped: wahss archive A B archives only A",
+      "file": "bin/lib/command-flags.ts",
+      "from": "  if (extra.length) problems.push(",
+      "to": "  if (false) problems.push(",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "an option that no command has is dropped",
+      "file": "bin/lib/command-flags.ts",
+      "from": "  for (const f of left.filter(x => !unused.includes(x))) {",
+      "to": "  for (const f of [] as string[]) {",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "wahss delete ID --dry-run is a warning, and deletes the card",
+      "file": "bin/lib/command-flags.ts",
+      "from": "export const ONLY_WARN = ['related',",
+      "to": "export const ONLY_WARN = ['delete', 'related',",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "an option that would be lost is let through without a word",
+      "file": "bin/lib/command-flags.ts",
+      "from": "export const HARMLESS = ['project',",
+      "to": "export const HARMLESS = ['before', 'project',",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "wahss repair --write with an option it does not have writes anyway",
+      "file": "bin/lib/command-flags.ts",
+      "from": " && opts.write === undefined)",
+      "to": ")",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "an option given twice with different values: the first one is lost",
+      "file": "bin/wahss.ts",
+      "from": " && values.get(flag) !== value) parsed.repeated.push(flag);",
+      "to": " && false) parsed.repeated.push(flag);",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "an ops file with dryRun or project writes the batch in the present project",
+      "file": "bin/wahss.ts",
+      "from": "WRITE_FIELDS.apply.includes(f) || f === 'project' || /^dry[-_]?run$/i.test(f)",
+      "to": "WRITE_FIELDS.apply.includes(f)",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "a lock with a time that is not a number lasts 30 seconds without a word",
+      "file": "server/index.ts",
+      "from": "  if (ttl === undefined || (typeof ttl === 'number' && ttl > 0)) return false;",
+      "to": "  if (ttl !== null) return false;",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "wahss comment --body points to wahss edit, which replaces the whole text of the card",
+      "file": "bin/lib/command-flags.ts",
+      "from": "    if (!word || !TEXT_NAMES",
+      "to": "    if (true || !TEXT_NAMES",
+      "command": "node server/ignored-input-test.ts"
+    },
+    {
+      "name": "team, I1: a built-in one without a line gets a name",
+      "file": "server/team.ts",
+      "from": "name: null, builtIn: true }]));",
+      "to": "name: id, builtIn: true }]));",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I3: a line in an HTML comment is read",
+      "file": "server/team.ts",
+      "from": "mask[i] || fenced[i]);",
+      "to": "fenced[i]);",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I3: a line in a code block is read",
+      "file": "server/team.ts",
+      "from": "mask[i] || fenced[i]);",
+      "to": "mask[i]);",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: a fence in an HTML comment opens a code block",
+      "file": "server/team.ts",
+      "from": "(mask[i] ? '' : line)",
+      "to": "line",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I4: the name is only checked when it is written",
+      "file": "server/team.ts",
+      "from": "idError(id) !== null || nameError(name) !== null",
+      "to": "idError(id) !== null",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I4: invisible characters are allowed in a name",
+      "file": "server/team.ts",
+      "from": " && !INVISIBLE_RE.test(clean)",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I4: any character is allowed in a name",
+      "file": "server/team.ts",
+      "from": "NAME_RE.test(clean) && ",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I4: a name can have any length",
+      "file": "server/team.ts",
+      "from": "if ([...clean].length > NAME_MAX)",
+      "to": "if (false)",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: a line can make human an agent",
+      "file": "server/team.ts",
+      "from": "if (own !== null && own !== kind) return null;",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: a reserved id is accepted",
+      "file": "server/team.ts",
+      "from": "return RESERVED.includes(id) ?",
+      "to": "return false ?",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: an id is guessed from letters that are not a to z",
+      "file": "server/team.ts",
+      "from": "  if (/[^ -~]/.test(plain)) return null;\n",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: of two lines with the same id the first is read",
+      "file": "server/team.ts",
+      "from": "byId.set(member.id, member);",
+      "to": "if (!byId.get(member.id)?.name) byId.set(member.id, member);",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I5: a name goes before an id",
+      "file": "server/team.ts",
+      "from": "  if (ids.has(id)) return id;\n  return names.get(nameKey(value)) ?? null;",
+      "to": "  return names.get(nameKey(value)) ?? (ids.has(id) ? id : null);",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I5: a name that two have means the first of them",
+      "file": "server/team.ts",
+      "from": "found.names.has(nameKey(name)) ? null : id",
+      "to": "found.names.get(nameKey(name)) ?? id",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: names are compared in the form of Unicode they are written",
+      "file": "server/team.ts",
+      "from": "const nameKey = (name: string) => cleanName(name).toLowerCase()",
+      "to": "const nameKey = (name: string) => name.toLowerCase()",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: a name can be another one's id",
+      "file": "server/team.ts",
+      "from": "m.id === nameKey(word) || ",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: a name can be another one's name",
+      "file": "server/team.ts",
+      "from": " || (m.name !== null && nameKey(m.name) === nameKey(word))",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: a name can be a word for human",
+      "file": "server/team.ts",
+      "from": "(m.id === builtIn || m.id",
+      "to": "(m.id",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, repair: a line that is almost right is not mentioned",
+      "file": "server/team.ts",
+      "from": "if (hidden[at] || !NEAR_RE.test(line)) return [];",
+      "to": "return [];",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, repair: a line in a comment or a code block is mentioned",
+      "file": "server/team.ts",
+      "from": "if (hidden[at] || !NEAR_RE.test(line))",
+      "to": "if (!NEAR_RE.test(line))",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, repair: two lines with the same id are not mentioned",
+      "file": "server/team.ts",
+      "from": "return last > at ? problem(",
+      "to": "return false && last > at ? problem(",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I2: the result is not checked before the write",
+      "file": "server/team-ops.ts",
+      "from": "  if (wrong) return fail(500, `the list was not changed: ${wrong}. Nothing was saved`);\n",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I2: the check does not look at the cards",
+      "file": "server/team-ops.ts",
+      "from": "if (body(after) !== body(before))",
+      "to": "if (false)",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I2: the check does not look at the header",
+      "file": "server/team-ops.ts",
+      "from": "was.text !== is.text || ",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I2: the check allows any number of blank lines",
+      "file": "server/team-ops.ts",
+      "from": " || Math.abs(was.blank - is.blank) > 1",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I2: the check does not look at the list",
+      "file": "server/team-ops.ts",
+      "from": "if (JSON.stringify(after.team) !== JSON.stringify(expected))",
+      "to": "if (false)",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I7: cards are only looked for in the first column",
+      "file": "server/team-ops.ts",
+      "from": "if (column.id === 'done') return;",
+      "to": "if (c > 0) return;",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I7: a card in Done stops a change",
+      "file": "server/team-ops.ts",
+      "from": "    if (column.id === 'done') return;\n",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I7: a card that would lose its assignee does not stop the change",
+      "file": "server/team-ops.ts",
+      "from": "  if (lost.length) {",
+      "to": "  if (false) {",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I7: only an assignee that is gone counts, not one that changes",
+      "file": "server/team-ops.ts",
+      "from": "now !== was || !after.team",
+      "to": "!after.team",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, add: the line is written where it is not read",
+      "file": "server/team-ops.ts",
+      "from": "return hiddenLines(out.slice(0, end + added.length))[at + added.indexOf(line)] ? null : out;",
+      "to": "return out;",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, add: the line goes between a line and its text",
+      "file": "server/team-ops.ts",
+      "from": "endOfItem(lines, last.at, end)",
+      "to": "last.at + 1",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: a byte order mark counts as a blank line",
+      "file": "server/team-ops.ts",
+      "from": "/^[ \\t]*$/.test(line)",
+      "to": "line.trim() === ''",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, add: an id that exists is accepted",
+      "file": "server/team-ops.ts",
+      "from": "  if (same) {",
+      "to": "  if (false) {",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, add: a word that means another is accepted",
+      "file": "server/team-ops.ts",
+      "from": "    if (other) return takenFail(other, word);\n",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, rename: a word that means another is accepted",
+      "file": "server/team-ops.ts",
+      "from": "  if (other) return takenFail(other, name);\n",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: one of two lines with the same id is changed",
+      "file": "server/team-ops.ts",
+      "from": "if (own.length > 1)",
+      "to": "if (false)",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, delete: the text of a line is left to another",
+      "file": "server/team-ops.ts",
+      "from": "if (endOfItem(lines, at, end) > at + 1)",
+      "to": "if (false)",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, delete: the blank line stays",
+      "file": "server/team-ops.ts",
+      "from": " lines.splice(at, 1);\n  const left",
+      "to": " {}\n  const left",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: a card gets the name and not the id in the model",
+      "file": "server/parser.ts",
+      "from": "return assigneeId(team, raw) ?? raw;",
+      "to": "return canonicalFieldValue('Assigned', raw) ?? raw;",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: somebody in the list gives a warning on the card",
+      "file": "server/parser.ts",
+      "from": "if (!inTeam(team, norm)) {",
+      "to": "if (!team.some(m => m.builtIn && m.id === norm)) {",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I5: a changed card stores the name",
+      "file": "server/patch-core.ts",
+      "from": "const canonical = typeof a === 'string' ? assigneeId(parsed.team, a) : null;",
+      "to": "const canonical = typeof a === 'string' && assigneeId(parsed.team, a) !== null ? a : null;",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: PATCH does not compare mtime",
+      "file": "server/index.ts",
+      "from": "  if (rejectUnknownFields(req, res, 'team.rename')) return;\n  const ctx = withPlan(req, res);",
+      "to": "  if (rejectUnknownFields(req, res, 'team.rename')) return;\n  const ctx = withPlan(req, res, { mtimeMode: 'none' });",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team: POST does not compare mtime",
+      "file": "server/index.ts",
+      "from": "  if (rejectUnknownFields(req, res, 'team.create')) return;\n  const ctx = withPlan(req, res);",
+      "to": "  if (rejectUnknownFields(req, res, 'team.create')) return;\n  const ctx = withPlan(req, res, { mtimeMode: 'none' });",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team: a card that is sent back with its id is refused",
+      "file": "server/write-fields.ts",
+      "from": "const POINTERS = ['id', ",
+      "to": "const POINTERS = [",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "wahss team: a word after it is ignored",
+      "file": "bin/lib/command-flags.ts",
+      "from": "  team: [0, ",
+      "to": "  team: [9, ",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team: the warning on every card has the whole list",
+      "file": "server/team.ts",
+      "from": "const SHOWN = 20;",
+      "to": "const SHOWN = Infinity;",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: the whole list is gone through for every card",
+      "file": "server/team.ts",
+      "from": "    lookups.set(team, found);\n",
+      "to": "",
+      "command": "node server/linear-time-test.ts"
+    },
+    {
+      "name": "team: a curly apostrophe makes another name",
+      "file": "server/team.ts",
+      "from": "cleanName(name).toLowerCase().replaceAll('’', \"'\")",
+      "to": "cleanName(name).toLowerCase()",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: several spaces make another name",
+      "file": "server/team.ts",
+      "from": ".trim().replace(/ +/g, ' ')",
+      "to": ".trim()",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: a reserved word can be a name",
+      "file": "server/team.ts",
+      "from": "  if (RESERVED.includes(nameKey(clean))) return reserved('name', clean);\n",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: a reserved name is only compared as it is written",
+      "file": "server/team.ts",
+      "from": "RESERVED.includes(nameKey(clean))",
+      "to": "RESERVED.includes(clean)",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I8: somebody new gets the cards of somebody who is gone",
+      "file": "server/team-ops.ts",
+      "from": "  if (inherited) return inherited;\n",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I8: an id that was asked for is refused too",
+      "file": "server/team-ops.ts",
+      "from": "couldBeId(word) && word !== askedFor",
+      "to": "couldBeId(word)",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I8: any id that was asked for is a yes",
+      "file": "server/team-ops.ts",
+      "from": "couldBeId(word) && word !== askedFor",
+      "to": "couldBeId(word) && !askedFor",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I8: a name written by hand counts as an old id",
+      "file": "server/team-ops.ts",
+      "from": "couldBeId(word) && word !== askedFor",
+      "to": "word !== askedFor",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I8: the advice leaves out the name",
+      "file": "server/team-ops.ts",
+      "from": "${byName ? 'another name, and' : '--id with'}",
+      "to": "${'--id with'}",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, delete: a line with a tab goes along",
+      "file": "server/team-ops.ts",
+      "from": "&& lines[at] === ''",
+      "to": "&& isBlank(lines[at])",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "repair: an old assignee in Done is a warning",
+      "file": "server/repair-ids.ts",
+      "from": ".filter(w => w !== old)",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "repair: an unknown assignee is never a warning",
+      "file": "server/repair-ids.ts",
+      "from": "col === 'done' ? card.warnings",
+      "to": "true ? card.warnings",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "during a commit, an unknown assignee on a new card gets no advice",
+      "file": "server/create-card.ts",
+      "from": "notFound: true, error: unknownAssignee",
+      "to": "error: unknownAssignee",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "during a commit, an unknown assignee on a changed card gets no advice",
+      "file": "server/patch-core.ts",
+      "from": "notFound: typeof a === 'string', ",
+      "to": "",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "during a commit, an assignee that is no text gets the advice to wait",
+      "file": "server/patch-core.ts",
+      "from": "notFound: typeof a === 'string', ",
+      "to": "notFound: true, ",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "output: the C1 characters are written raw",
+      "file": "server/visible-output.ts",
+      "from": "[\\p{Cc}\\p{Bidi_Control}]",
+      "to": "[\\x00-\\x1f\\x7f\\p{Bidi_Control}]",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: the marks for direction are written raw",
+      "file": "server/visible-output.ts",
+      "from": "[\\p{Cc}\\p{Bidi_Control}]",
+      "to": "[\\p{Cc}]",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: stderr is written raw",
+      "file": "server/visible-output.ts",
+      "from": "[process.stdout, process.stderr]",
+      "to": "[process.stdout]",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: stdout is written raw",
+      "file": "server/visible-output.ts",
+      "from": "[process.stdout, process.stderr]",
+      "to": "[process.stderr]",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: bytes are written raw",
+      "file": "server/visible-output.ts",
+      "from": "write(visible(decoder.write(Buffer.from(chunk))), 'utf8', done)",
+      "to": "write(chunk as string, 'utf8', done)",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: console adds colours",
+      "file": "server/visible-output.ts",
+      "from": "globalThis.console = new Console({ stdout: process.stdout, stderr: process.stderr, colorMode: false });\n",
+      "to": "void Console;\n",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: wahss writes raw",
+      "file": "bin/main.ts",
+      "from": "await import('../server/visible-output.ts');\n",
+      "to": "",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: the MCP server writes raw",
+      "file": "bin/wahss-mcp.ts",
+      "from": "import '../server/visible-output.ts';\n",
+      "to": "",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: the MCP server over HTTP writes raw",
+      "file": "bin/wahss-mcp-http.ts",
+      "from": "import '../server/visible-output.ts';\n",
+      "to": "",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: the server writes raw in its log",
+      "file": "server/index.ts",
+      "from": "import './visible-output.ts';\n",
+      "to": "",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "wahss show does not say that the text is not as it is",
+      "file": "bin/wahss.ts",
+      "from": "if (hasControl(shown)) {",
+      "to": "if (false) {",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "team: the cards in Done are counted with the others",
+      "file": "server/team-ops.ts",
+      "from": "gained[column.id === 'done' ? 'done' : 'open']++",
+      "to": "gained.open++",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: cards that were already theirs are counted as new",
+      "file": "server/team-ops.ts",
+      "from": "before.team.some(m => m.id === assigned) || after.columns",
+      "to": "after.columns",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: a new line ends up in a comment that starts in the last item",
+      "file": "server/team-ops.ts",
+      "from": "    inBlock = hidden[i];\n",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team: the comment below the last item belongs to it",
+      "file": "server/team-ops.ts",
+      "from": "    inBlock &&= hidden[i];\n",
+      "to": "    inBlock = hidden[i];\n",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "wahss team: nothing is said about the cards that came along",
+      "file": "bin/wahss.ts",
+      "from": "if (!gained || gained.open + gained.done === 0) return;",
+      "to": "if (gained) return;",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team: the API does not say what cards came along",
+      "file": "server/index.ts",
+      "from": "    gained: r.gained,\n",
+      "to": "",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team: an item directly after a comment in the last one belongs to it",
+      "file": "server/team-ops.ts",
+      "from": "    inBlock &&= hidden[i];\n",
+      "to": "",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "output: bytes are read as latin1",
+      "file": "server/visible-output.ts",
+      "from": "new StringDecoder('utf8')",
+      "to": "new StringDecoder('latin1')",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: a character that is cut in two is lost",
+      "file": "server/visible-output.ts",
+      "from": "write(visible(decoder.write(Buffer.from(chunk))), 'utf8', done)",
+      "to": "write(visible(Buffer.from(chunk).toString('utf8')), 'utf8', done)",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: half a character is lost when the program ends",
+      "file": "server/visible-output.ts",
+      "from": "process.on('exit', makeVisible(stream))",
+      "to": "makeVisible(stream)",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: half a character is lost when the stream ends",
+      "file": "server/visible-output.ts",
+      "from": "    flush();\n    return end(typeof",
+      "to": "    return end(typeof",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: half a character is lost when text follows",
+      "file": "server/visible-output.ts",
+      "from": "visible(decoder.end() + text)",
+      "to": "visible(text)",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: what is given to end is written raw",
+      "file": "server/visible-output.ts",
+      "from": "stream.end = ((",
+      "to": "void ((",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: the answer that says to wait is lost for text",
+      "file": "server/visible-output.ts",
+      "from": "    return write(visible(decoder.end() + text), encoding, done);",
+      "to": "    write(visible(decoder.end() + text), encoding, done);\n    return true;",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: the callback is lost for text",
+      "file": "server/visible-output.ts",
+      "from": "+ text), encoding, done);",
+      "to": "+ text), encoding);",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: the callback is lost for bytes",
+      "file": "server/visible-output.ts",
+      "from": "(Buffer.from(chunk))), 'utf8', done)",
+      "to": "(Buffer.from(chunk))), 'utf8')",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: the encoding is lost",
+      "file": "server/visible-output.ts",
+      "from": "+ text), encoding, done);",
+      "to": "+ text), undefined, done);",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: latin1 can write an escape character",
+      "file": "server/visible-output.ts",
+      "from": "encoding ? Buffer.from(chunk, encoding).toString(encoding) : chunk",
+      "to": "chunk",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "output: bytes in hex are written raw",
+      "file": "server/visible-output.ts",
+      "from": "const BYTES = ['hex', ",
+      "to": "const BYTES = [",
+      "command": "node server/visible-output-test.ts"
+    },
+    {
+      "name": "board, names: one of a kind has its name on the card",
+      "file": "src/lib/assigned.ts",
+      "from": "showName: alike > 1",
+      "to": "showName: true",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board, names: two with the same icon do not have their names on the card",
+      "file": "src/lib/assigned.ts",
+      "from": "showName: alike > 1",
+      "to": "showName: false",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board, names: an unknown assignee is not shown on the card",
+      "file": "src/lib/assigned.ts",
+      "from": "if (!entry) return { icon: null, label: value.trim(), showName: true };",
+      "to": "if (!entry) return null;",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board, names: an unknown assignee is not in the filter",
+      "file": "src/lib/assigned.ts",
+      "from": "[...onCards, chosen]",
+      "to": "[chosen]",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board, names: the filter loses the choice when somebody is removed",
+      "file": "src/lib/assigned.ts",
+      "from": "[...onCards, chosen]",
+      "to": "[...onCards]",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board, names: a new card gets an assignee that the project does not have",
+      "file": "src/lib/assigned.ts",
+      "from": "value === '' || team.has(value) ? value : 'code'",
+      "to": "value",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board, names: an empty field does not take the line away",
+      "file": "src/lib/team.ts",
+      "from": "!name && member.builtIn ?",
+      "to": "false ?",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board, names: the file can make a built-in agent a person",
+      "file": "src/lib/team.ts",
+      "from": "if (known) team.set(m.id, { ...known, name: m.name });",
+      "to": "if (known) team.set(m.id, { ...known, kind: m.kind!, name: m.name });",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board, names: a person is named as the agent that wrote",
+      "file": "src/lib/team.ts",
+      "from": "member?.kind === 'agent' ? nameOf(member)",
+      "to": "member ? nameOf(member)",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board, names: human is You also when the project has more people",
+      "file": "src/lib/comments.ts",
+      "from": "!member.name && [...team.values()].filter(m => m.kind === 'person').length === 1",
+      "to": "!member.name",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board, names: a write answer without the list takes the names away",
+      "file": "src/lib/boardMerge.ts",
+      "from": "response.team ?? prev?.team",
+      "to": "response.team",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "signature, I6: an agent can sign as a person",
+      "file": "server/team.ts",
+      "from": "m.kind === 'agent' && m.id === id",
+      "to": "m.id === id",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "signature: the board signs as an agent",
+      "file": "server/card-changes.ts",
+      "from": "writer === 'me' ? 'human' : writer",
+      "to": "writer === 'me' && !req?.headers['x-wahss-agent'] ? 'human' : writer",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "signature: a person in a terminal signs as an agent",
+      "file": "server/card-changes.ts",
+      "from": "writer === 'terminal' ? writer : ",
+      "to": "",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "signature: a batch does not say which agent it is",
+      "file": "server/apply.ts",
+      "from": "commentStamp(req, parsed.team, now)",
+      "to": "commentStamp({ headers: { ...req.headers, 'x-wahss-agent': undefined } }, parsed.team, now)",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "signature: the queue loses who wrote",
+      "file": "server/write-queue.ts",
+      "from": "...(agent === undefined ? {} : { agent }),",
+      "to": "",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "signature: one agent started by another signs as one of them",
+      "file": "bin/lib/client-rules.ts",
+      "from": "set.length === 1 ? AGENT_ID.get(set[0]) : undefined",
+      "to": "AGENT_ID.get(set.find(name => AGENT_ID.has(name)) ?? '')",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "signature: of two agents that say who they are the first signs",
+      "file": "bin/lib/client-rules.ts",
+      "from": "set.length === 1 ? AGENT_ID.get(set[0]) : undefined",
+      "to": "AGENT_ID.get(set[0])",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "signature: WAHSS_AGENT with other letters is sent",
+      "file": "bin/lib/client-rules.ts",
+      "from": "couldBeId(own) ? own.toLowerCase() : undefined",
+      "to": "own.toLowerCase()",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team: the board does not get the code of a refusal",
+      "file": "server/index.ts",
+      "from": "...errorBody(r), ...(r.cards",
+      "to": "error: r.error, ...(r.cards",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "headings: a heading that has cards takes over others",
+      "file": "server/patch-core.ts",
+      "from": "if (taken && own.size > 1) {",
+      "to": "if (false) {",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "headings: only a section moved with its cards is refused, so a forgotten --with-cards takes over others",
+      "file": "server/patch-core.ts",
+      "from": "if (taken && own.size > 1) {",
+      "to": "if (movesSection && taken && own.size > 1) {",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "headings: only a heading that keeps its own cards is refused, not one that would leave them behind",
+      "file": "server/patch-core.ts",
+      "from": "if (taken && own.size > 1) {",
+      "to": "if (taken && sectionCardIds(columnsAfter, cardId).size > 1 + taken.cards.length) {",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "headings: the refusal gives an advice that changes nothing",
+      "file": "server/patch-core.ts",
+      "from": "(stays ? '' : `To move",
+      "to": "(false ? '' : `To move",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "headings: a heading without cards is refused too, so loose cards can never get a heading",
+      "file": "server/patch-core.ts",
+      "from": "if (taken && own.size > 1) {",
+      "to": "if (taken) {",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "headings: the refusal gives the advice for loose cards also when the cards have a heading",
+      "file": "server/patch-core.ts",
+      "from": "const loose = taken.cards[0].from === null;",
+      "to": "const loose = true;",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "headings: the refusal does not say that loose cards need a heading first",
+      "file": "server/patch-core.ts",
+      "from": "const loose = taken.cards[0].from === null;",
+      "to": "const loose = false;",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "headings: the notice gives a command that takes other cards along",
+      "file": "server/patch-core.ts",
+      "from": "  if (!last.every(id => ids.has(id))) return [what];\n",
+      "to": "",
+      "command": "node server/heading-cards-test.ts"
+    },
+    {
+      "name": "headings: a card that Done archived counts as under the heading",
+      "file": "server/patch-core.ts",
+      "from": "taken.cards.filter(c => under.includes(c.id))",
+      "to": "taken.cards",
+      "command": "node server/heading-cards-test.ts"
+    },
+    {
+      "name": "headings: a batch counts cards that are back under the heading they had",
+      "file": "server/apply.ts",
+      "from": ".filter(c => still.has(c.id))",
+      "to": "",
+      "command": "node server/heading-cards-test.ts"
+    },
+    {
+      "name": "headings: a batch gives the highest place first, so the next command is one place off",
+      "file": "server/apply.ts",
+      "from": ".toSorted((a, b) => place(b) - place(a))",
+      "to": "",
+      "command": "node server/heading-cards-test.ts"
+    },
+    {
+      "name": "headings: the cards that a heading already had count as taken",
+      "file": "server/section-move.ts",
+      "from": "filter(id => id !== headerId && !had.has(id))",
+      "to": "filter(id => id !== headerId)",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "headings: a heading moved without a place takes the cards at the top",
+      "file": "server/patch-core.ts",
+      "from": "      if (foundCard.isHeader) targetInsertIdx = defaultSectionSlot(targetCol.cards, targetInsertIdx);\n",
+      "to": "",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "headings: the place in the refusal is one too low",
+      "file": "server/patch-core.ts",
+      "from": "const below = count + 1;",
+      "to": "const below = count;",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "headings: the place in the notice is one too far down",
+      "file": "server/patch-core.ts",
+      "from": "--position ${at + 1}`",
+      "to": "--position ${at + 2}`",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "headings: the notice names the wrong heading",
+      "file": "server/patch-core.ts",
+      "from": "col.findIndex(k => k.id === id)).findLast(k => k.isHeader)",
+      "to": "col.findIndex(k => k.id === id)).find(k => k.isHeader)",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "headings: a new heading does not say what it took over HTTP",
+      "file": "server/index.ts",
+      "from": "const notices = takenNotice(reparsed.columns, core.taken);",
+      "to": "const notices: string[] = [];",
+      "command": "node server/heading-cards-test.ts"
+    },
+    {
+      "name": "headings: PATCH does not say what a heading took",
+      "file": "server/index.ts",
+      "from": "notices.push(...takenNotice(reparsed.columns, core.taken), ...archiveNotices);",
+      "to": "notices.push(...archiveNotices);",
+      "command": "node server/heading-cards-test.ts"
+    },
+    {
+      "name": "headings: a batch does not say what a new heading took",
+      "file": "server/apply.ts",
+      "from": "      if (core.taken) takenIn.push(core.taken);\n      results.push",
+      "to": "      results.push",
+      "command": "node server/heading-cards-test.ts"
+    },
+    {
+      "name": "headings: a batch does not say what a moved heading took",
+      "file": "server/apply.ts",
+      "from": "      if (core.taken) takenIn.push(core.taken);\n      const cardsAfter",
+      "to": "      const cardsAfter",
+      "command": "node server/heading-cards-test.ts"
+    },
+    {
+      "name": "headings: only the heading of a moved section is logged and protected",
+      "file": "server/patch-core.ts",
+      "from": "const movedIds = movesSection ? [...own] : [cardId];",
+      "to": "const movedIds = [cardId];",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "headings: a batch archives cards that it just moved to Done",
+      "file": "server/apply.ts",
+      "from": "for (const id of core.movedIds) touchedIds.add(id);",
+      "to": "touchedIds.add(core.protectedId);",
+      "command": "node server/heading-cards-test.ts"
+    },
+    {
+      "name": "headings: PATCH archives cards that it just moved to Done",
+      "file": "server/index.ts",
+      "from": "autoArchiveOverflow(path, proj.name, new Set(movedIds), writerFromReq(req))",
+      "to": "autoArchiveOverflow(path, proj.name, protectedId, writerFromReq(req))",
+      "command": "node server/heading-cards-test.ts"
+    },
+    {
+      "name": "headings: a batch logs only the heading of a moved section",
+      "file": "server/apply.ts",
+      "from": "const moved = new Set(core.movedIds);",
+      "to": "const moved = new Set([core.protectedId]);",
+      "command": "node server/heading-cards-test.ts"
+    },
+    {
+      "name": "headings: PATCH logs only the heading of a moved section",
+      "file": "server/index.ts",
+      "from": "const moved = new Set(isMove ? movedIds : []);",
+      "to": "const moved = new Set(isMove ? [protectedId] : []);",
+      "command": "node server/heading-cards-test.ts"
+    },
+    {
+      "name": "the board moves a section over loose cards without asking",
+      "file": "src/lib/looseCards.ts",
+      "from": "if (count === 0) return null;",
+      "to": "return null;",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "the board asks also for a heading without cards",
+      "file": "src/lib/looseCards.ts",
+      "from": ".size < 2) return null;",
+      "to": ".size < 1) return null;",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "the board moves the section before the loose cards have their heading",
+      "file": "src/lib/looseCards.ts",
+      "from": "    ...(first && !first.isHeader ? [{ op: 'header', title, column, position: 'first' }] : []),\n    { op: 'move', id: move.headerId, column, position: 'first', withCards: true },\n",
+      "to": "    { op: 'move', id: move.headerId, column, position: 'first', withCards: true },\n    ...(first && !first.isHeader ? [{ op: 'header', title, column, position: 'first' }] : []),\n",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "the board makes a heading for loose cards that are gone",
+      "file": "src/lib/looseCards.ts",
+      "from": "first && !first.isHeader ?",
+      "to": "first ?",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "the board moves a section that somebody else has moved",
+      "file": "src/lib/looseCards.ts",
+      "from": "from?.id !== move.fromColumnId || ",
+      "to": "",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "with a filter a new card or heading lands among cards that are hidden",
+      "file": "src/lib/boardFilter.ts",
+      "from": "return above ? all.findIndex(c => c.id === above.id) + 1 || all.length : 0;",
+      "to": "return position;",
+      "command": "node server/unit-test.ts"
+    },
+    {
+      "name": "a batch from the board borrows an mtime and skips working out its operations again",
+      "file": "src/lib/api.ts",
+      "from": "    signal\n  }, { onConflict, borrows: !onConflict });",
+      "to": "    signal\n  }, { onConflict });",
       "command": "node server/client-state-test.ts"
     }
   ]

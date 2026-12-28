@@ -122,7 +122,7 @@ export function deriveColumnId(headingText: string): string {
 //     second Done.
 //   - `pausat` and `framtid`: old ids that `normalizeColumnId` translates at every
 //     request, so a column with such an id could never be reached.
-//   - `archive`: search results from ARCHIVE.md have it (bin/lib/search.ts).
+//   - `archive`: search results from the archive have it (bin/lib/search.ts).
 //
 // Such a heading gets the id with a suffix: `## Done.` becomes `done-column`. An error
 // instead would stop the whole board because of a heading written by hand. The suffix

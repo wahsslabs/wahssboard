@@ -21,6 +21,7 @@
 // when the format changes; it is not part of the suite, because a new way of
 // writing a card must not stop a commit in an unrelated project.
 import { cpSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { archivePath } from './archive-file.ts';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { SAMPLE_PLANS_DIR, samplePlans } from '../tools/registry-check.ts';
@@ -82,6 +83,26 @@ const FORMS: Record<string, (text: string) => number> = {
   'file: ends with blank lines': t => Number(/\n\r?\n$/.test(t)),
   'file: a rule between columns': t => (t.match(/^---+\s*\n+## /gm) ?? []).length,
   'file: several blank lines in a row': t => (t.match(/\n\r?\n\r?\n/g) ?? []).length,
+
+  // ── People and agents ─────────────────────────────────────────────────────
+  'team: a person': count(/^- \*\*Person [a-z][\w.-]*:\*\* \S/),
+  'team: an agent': count(/^- \*\*Agent [a-z][\w.-]*:\*\* \S/),
+  'team: a name for a built-in one': count(/^- \*\*(Person human|Agent (code|chat|design)):\*\* \S/),
+  'team: an id in upper case': count(/^- \*\*(Person|Agent) [A-Z]\w*:\*\*/),
+  'team: a line in a comment': count(/^<!-- - \*\*(Person|Agent) /),
+  'team: a line in a code block': t => (t.match(/^```\n- \*\*(Person|Agent) /gm) ?? []).length,
+  'team: the same id twice': t => {
+    const ids = lines(t).map(l => /^- \*\*(?:Person|Agent) (\S+):\*\*/.exec(l)?.[1]).filter(Boolean);
+    return ids.length - new Set(ids).size;
+  },
+  'team: a card with somebody from the list': t => {
+    const ids = lines(t).map(l => /^- \*\*(?:Person|Agent) (\S+):\*\*/.exec(l)?.[1]).filter(id => id && id !== 'human');
+    return lines(t).filter(l => ids.some(id => l === `- **Assigned:** ${id}`)).length;
+  },
+  'team: a card with a name instead of the id': t => {
+    const names = lines(t).map(l => /^- \*\*(?:Person|Agent) \S+:\*\* (.*)$/.exec(l)?.[1]).filter(Boolean);
+    return lines(t).filter(l => names.some(name => l === `- **Assigned:** ${name}`)).length;
+  },
 
   // ── Columns ───────────────────────────────────────────────────────────────
   ...Object.fromEntries(COLUMNS.flatMap(([name, emoji]) => [
@@ -310,6 +331,16 @@ const CHECKLISTS: Record<string, [string, number, boolean, string][]> = {
   'rough-edges': [],
 };
 
+// The people and agents that the lines give, without the built-in ones that have no name.
+const TEAM: Record<string, string[]> = {
+  orchard: ['person human Robin', 'person kim-berg Kim Berg', 'agent grok Grok 4.1'],
+  lighthouse: [], workshop: [], windows: [],
+  'rough-edges': ['agent bot Bot'],
+};
+
+// Who has the cards of the orchard. One line there has a name, and the model gives its id.
+const ORCHARD_ASSIGNED = ['human', 'design', null, 'kim-berg', 'chat', 'code', 'grok', null, 'human'];
+
 let failed = 0, passed = 0;
 function eq(got: unknown, expected: unknown, label: string) {
   if (JSON.stringify(got) === JSON.stringify(expected)) passed++;
@@ -318,7 +349,7 @@ function eq(got: unknown, expected: unknown, label: string) {
 
 const found = samplePlans();
 const read = (paths: string[]) => paths.filter(p => existsSync(p)).map(p => readFileSync(p, 'utf8'));
-const archiveOf = (path: string) => path.replace(/PLAN\.md$/, 'ARCHIVE.md');
+const archiveOf = (path: string) => { try { return archivePath(path); } catch { return ''; } };
 const plans = read(found.plans.map(p => p.path));
 const archives = read(found.plans.map(p => archiveOf(p.path)));
 const total = (check: (text: string) => number, texts: string[]) => texts.reduce((sum, t) => sum + check(t), 0);
@@ -359,6 +390,8 @@ for (const p of found.plans) {
   eq(plan.columns.flatMap(c => c.cards).flatMap(k => k.comments.map(m => [k.id, m.author, m.at, m.text, m.edited ? `${m.edited.at} ${m.edited.author}` : ''])),
     COMMENTS[p.name], `${p.name}: comments`);
   eq(plan.columns.flatMap(c => c.cards).flatMap(k => k.checklist.map(i => [k.title, i.depth, i.done, i.text])), CHECKLISTS[p.name], `${p.name}: checklists`);
+  eq(plan.team.filter(m => m.name !== null).map(m => `${m.kind} ${m.id} ${m.name}`), TEAM[p.name], `${p.name}: people and agents`);
+  if (p.name === 'orchard') eq(plan.columns.flatMap(c => c.cards).map(k => k.assigned), ORCHARD_ASSIGNED, 'orchard: who has the cards');
   if (p.name !== 'lighthouse') continue;
   eq(plan.columns.flatMap(c => c.cards).map(k => [k.id, k.priority, k.size, k.type, k.assigned, k.added, k.planned, k.started, k.done]), LIGHTHOUSE,
     'lighthouse: Swedish fields are read as the English ones');

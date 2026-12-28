@@ -76,7 +76,7 @@ const PLAN = [
   '## Doing', '', '## Review', '', '## Waiting', '', '## Done', '',
 ].join('\n') + '\n';
 // Archive: one card to archive and a Done with one card too many, so that the automatic
-// archiving writes ARCHIVE.md in the same batch.
+// archiving writes PLAN-ARCHIVE.md in the same batch.
 const ARCHIVE_ID = '2026-08-01:archived';
 const ARCHIVE_PLAN = [
   '# Archive – Plan', '', '---', '', '## Backlog', '',
@@ -90,7 +90,7 @@ const ARCHIVE_PLAN = [
 const ARCHIVE_ARCHIVE = '# Archive – Archive\n\nOlder Done cards from `PLAN.md`. Newest first.\n\n---\n\n';
 const EMPTY = ['# Plan', '', '---', '', '## Backlog', '', '## Doing', '', '## Review', '', '## Done', ''].join('\n') + '\n';
 // Control: the dry run (`check: true`). Done has one card too many, so EVERY batch on the
-// project archives something; a dry run that leaked into the writing would touch ARCHIVE.md
+// project archives something; a dry run that leaked into the writing would touch PLAN-ARCHIVE.md
 // too.
 const K_ID = '2026-08-01:control-card';
 const K_PLAN = [
@@ -173,9 +173,9 @@ try {
   writeFileSync(project['Other'], EMPTY, 'utf8');
   writeFileSync(project['Full'], EMPTY, 'utf8');
   writeFileSync(project['Archive'], ARCHIVE_PLAN, 'utf8');
-  writeFileSync(resolve(dir, 'Archive', 'ARCHIVE.md'), ARCHIVE_ARCHIVE, 'utf8');
+  writeFileSync(resolve(dir, 'Archive', 'PLAN-ARCHIVE.md'), ARCHIVE_ARCHIVE, 'utf8');
   writeFileSync(project['Control'], K_PLAN, 'utf8');
-  writeFileSync(resolve(dir, 'Control', 'ARCHIVE.md'), K_ARCHIVE, 'utf8');
+  writeFileSync(resolve(dir, 'Control', 'PLAN-ARCHIVE.md'), K_ARCHIVE, 'utf8');
   writeFileSync(configPath, JSON.stringify({ projects: [
     { name: 'Café', path: project['Café'] },
     { name: 'Other', path: project['Other'] },
@@ -417,24 +417,24 @@ try {
       'queue-e2e: a card dragged to the old column id pausat is in waiting afterwards');
   }
 
-  // ── The dry run does not touch ARCHIVE.md ──
-  // A queued archive operation and a Done with too many cards both write ARCHIVE.md in the
+  // ── The dry run does not touch PLAN-ARCHIVE.md ──
+  // A queued archive operation and a Done with too many cards both write PLAN-ARCHIVE.md in the
   // writing step. The dry run must return BEFORE it, or the archive is written once when
   // queued and again when executed.
   {
-    const archivePath = resolve(dir, 'Archive', 'ARCHIVE.md');
+    const archivePath = resolve(dir, 'Archive', 'PLAN-ARCHIVE.md');
     const archive = () => readFileSync(archivePath, 'utf8');
     eq((await pause(A.url, 'Archive')).status, 200, 'queue-e2e: CONTROL Archive is paused');
     const planBefore = read('Archive');
     const r = await enqueue(A.url, 'Archive', [{ op: 'archive', id: ARCHIVE_ID }]);
     eq(r.status, 202, 'queue-e2e: CONTROL an archive operation is queued');
-    eq([archive(), read('Archive') === planBefore], [ARCHIVE_ARCHIVE, true], 'queue-e2e: ARCHIVE.md and PLAN.md are untouched after a 202');
+    eq([archive(), read('Archive') === planBefore], [ARCHIVE_ARCHIVE, true], 'queue-e2e: PLAN-ARCHIVE.md and PLAN.md are untouched after a 202');
     await release(A.url, 'Archive');
     eq((await enqueue(A.url, 'Archive', [{ op: 'add', title: 'Archive directly' }], CLI)).status, 200, 'queue-e2e: CONTROL a direct write after the release');
     eq((await queue(A.url, 'Archive')).entries.find(e => e.queueId === r.body?.queueId)?.status, 'written', 'queue-e2e: CONTROL the queued archiving is written');
     const a = archive();
     eq([count(a, '### Archived'), count(a, '### Finished ')], [1, 1],
-      'queue-e2e: ARCHIVE.md has the archived card and the surplus from Done exactly once each');
+      'queue-e2e: PLAN-ARCHIVE.md has the archived card and the surplus from Done exactly once each');
     eq(count(read('Archive'), '### Archived\n'), 0, 'queue-e2e: ...and the card has left PLAN.md');
   }
 
@@ -445,7 +445,7 @@ try {
   // are in e2e-write-test.ts.
   {
     const kPath = project['Control'];
-    const kArchive = resolve(dir, 'Control', 'ARCHIVE.md');
+    const kArchive = resolve(dir, 'Control', 'PLAN-ARCHIVE.md');
     const readK = () => readFileSync(kPath, 'utf8');
     const readKArchive = () => readFileSync(kArchive, 'utf8');
     const check = (body, headers = CLI) => api(A.url, 'POST', `/api/apply/${enc('Control')}`, { body, headers });
@@ -461,12 +461,12 @@ try {
       const r = await check({ ops: EDIT, check: true });
       eq([r.status, r.body?.check, r.body?.results?.map(x => [x.op, x.id])], [200, true, [['edit', K_ID]]],
         'check: a valid batch gives 200 with check: true and the result per operation');
-      eq(await traces(), before, 'check: PLAN.md and ARCHIVE.md byte-identical, mtime untouched, no history line, the server\'s record untouched');
+      eq(await traces(), before, 'check: PLAN.md and PLAN-ARCHIVE.md byte-identical, mtime untouched, no history line, the server\'s record untouched');
       // Done has one card too many: a real run would have archived it.
       eq(r.body?.wouldArchive, [{ id: '2026-08-01:k-finished-11', title: 'K-finished 11' }],
         'check: a batch that would archive has wouldArchive with the card');
       eq('archived' in (r.body || {}), false, 'check: ...and no archived field that a client could read as done');
-      eq(readKArchive(), K_ARCHIVE, 'check: ARCHIVE.md untouched although a real run would have archived');
+      eq(readKArchive(), K_ARCHIVE, 'check: PLAN-ARCHIVE.md untouched although a real run would have archived');
     }
     // add + edit $x: the made-up id of the dry run never leaves the server.
     {

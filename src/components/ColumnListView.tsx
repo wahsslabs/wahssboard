@@ -12,7 +12,7 @@ import MoveMenu from './MoveMenu.tsx';
 import { sectionSlotLabel } from '../lib/sectionMoveLayout.ts';
 import HeaderDeleteDialog from './HeaderDeleteDialog.tsx';
 import { dateLabel } from './Card.tsx';
-import type { HeaderUpdate, HeaderDelete, MoveSection, SectionMoveLayout } from './Card.tsx';
+import type { HeaderUpdate, HeaderDelete, HeadingAbove, MoveSection, SectionMoveLayout } from './Card.tsx';
 import type { BoardColumn, CreateCard, CreateHeader } from './Column.tsx';
 import { t, tn } from '../lib/i18n.ts';
 import { typeLabel } from '../lib/fieldLabels.ts';
@@ -107,10 +107,10 @@ function ListInsertSlot({ position, onCreateCard, onCreateHeader, isCreatingHere
 }
 
 // `card` is a card from GET /api/board.
-function ListRow({ card, columnId, onSelectCard, onHeaderUpdate, onHeaderDelete, onMoveSection, getSectionMoveLayout, sectionCardCount, dragDisabled = false }: {
+function ListRow({ card, columnId, onSelectCard, onHeaderUpdate, onHeaderDelete, onMoveSection, getSectionMoveLayout, getHeadingAbove, sectionCardCount, dragDisabled = false }: {
   card: any; columnId: string; onSelectCard: (cardId: string) => void;
   onHeaderUpdate?: HeaderUpdate; onHeaderDelete?: HeaderDelete;
-  onMoveSection?: MoveSection; getSectionMoveLayout?: SectionMoveLayout;
+  onMoveSection?: MoveSection; getSectionMoveLayout?: SectionMoveLayout; getHeadingAbove?: HeadingAbove;
   sectionCardCount: number; dragDisabled?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging, isSorting } =
@@ -172,6 +172,7 @@ function ListRow({ card, columnId, onSelectCard, onHeaderUpdate, onHeaderDelete,
           type="button"
           {...attributes}
           {...listeners}
+          data-heading-row={card.id}
           onClick={() => onSelectCard(card.id)}
           className="flex-1 min-w-0 text-left px-3 py-2 text-[11px] font-semibold uppercase tracking-wider ink-muted truncate cursor-grab active:cursor-grabbing pr-24"
           title={t('section.listRowTitle', { title: card.title })}
@@ -237,6 +238,7 @@ function ListRow({ card, columnId, onSelectCard, onHeaderUpdate, onHeaderDelete,
           <HeaderDeleteDialog
             title={card.title}
             count={sectionCardCount || 0}
+            above={getHeadingAbove ? getHeadingAbove(card.id) : null}
             onConfirm={() => { setConfirmDelete(false); onHeaderDelete!(card.id); }}
             onCancel={() => setConfirmDelete(false)}
           />
@@ -249,7 +251,7 @@ function ListRow({ card, columnId, onSelectCard, onHeaderUpdate, onHeaderDelete,
             count={sectionCardCount || 0}
             ariaLabel={t('section.move')}
             groups={getSectionMoveLayout ? getSectionMoveLayout(card.id) : []}
-            slotLabel={sectionSlotLabel}
+            slotLabel={slot => sectionSlotLabel(slot, sectionCardCount > 0)}
             onSelect={(group, slot) => {
               setSectionMenuOpen(false);
               onMoveSection(card.id, { columnId: group.columnId, insertBeforeId: slot.insertBeforeId });
@@ -316,11 +318,11 @@ function ListRow({ card, columnId, onSelectCard, onHeaderUpdate, onHeaderDelete,
   );
 }
 
-export default function ColumnListView({ column, onSelectCard, onClose, onCreateCard, onCreateHeader, onHeaderUpdate, onHeaderDelete, onMoveSection, getSectionMoveLayout, getSectionCardCount = null, sortStrategy = verticalListSortingStrategy, extraCount = 0, headerDragDisabled = false, createInColumn, createPosition }: {
+export default function ColumnListView({ column, onSelectCard, onClose, onCreateCard, onCreateHeader, onHeaderUpdate, onHeaderDelete, onMoveSection, getSectionMoveLayout, getHeadingAbove, getSectionCardCount = null, sortStrategy = verticalListSortingStrategy, extraCount = 0, headerDragDisabled = false, createInColumn, createPosition }: {
   column: BoardColumn; onSelectCard: (cardId: string) => void; onClose: () => void;
   onCreateCard?: CreateCard; onCreateHeader?: CreateHeader;
   onHeaderUpdate?: HeaderUpdate; onHeaderDelete?: HeaderDelete;
-  onMoveSection?: MoveSection; getSectionMoveLayout?: SectionMoveLayout;
+  onMoveSection?: MoveSection; getSectionMoveLayout?: SectionMoveLayout; getHeadingAbove?: HeadingAbove;
   getSectionCardCount?: ((headerId: string) => number) | null;
   sortStrategy?: SortingStrategy; extraCount?: number; headerDragDisabled?: boolean;
   createInColumn: string | null; createPosition: number | null;
@@ -460,6 +462,7 @@ export default function ColumnListView({ column, onSelectCard, onClose, onCreate
                 onHeaderDelete={onHeaderDelete}
                 onMoveSection={card.isHeader ? onMoveSection : undefined}
                 getSectionMoveLayout={card.isHeader ? getSectionMoveLayout : undefined}
+                getHeadingAbove={getHeadingAbove}
                 sectionCardCount={card.isHeader && getSectionCardCount ? getSectionCardCount(card.id) : 0}
                 dragDisabled={card.isHeader && headerDragDisabled}
               />

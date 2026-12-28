@@ -5,8 +5,8 @@ import ChecklistCount from './ChecklistCount.tsx';
 import CommentCount from './CommentCount.tsx';
 import Icon from './Icon.tsx';
 import MoveMenu from './MoveMenu.tsx';
-import { assignedEntry } from '../lib/assigned.ts';
-import { useAgentNames } from '../lib/useAgentNames.ts';
+import { assignedOnCard } from '../lib/assigned.ts';
+import { useTeam } from '../lib/useTeam.ts';
 import { sectionSlotLabel, type MoveGroup } from '../lib/sectionMoveLayout.ts';
 import type { SectionSlot } from '../../server/section-move.ts';
 import HeaderDeleteDialog from './HeaderDeleteDialog.tsx';
@@ -60,15 +60,17 @@ export type HeaderDelete = (headerId: string) => void;
 // `dest` as in computeSectionMove (server/section-move.ts).
 export type MoveSection = (headerId: string, dest: { columnId: string; insertBeforeId?: string | null }) => void;
 export type SectionMoveLayout = (headerId: string) => MoveGroup<SectionSlot>[];
+// The title of the heading above, or null.
+export type HeadingAbove = (headerId: string) => string | null;
 
 // `card` is a card from GET /api/board.
-export default function Card({ card, columnId, readOnly, onSelect, dragDisabled, isFlashing, lockedBy, pendingState, onHeaderUpdate, onHeaderDelete, onMoveSection, getSectionMoveLayout, sectionCardCount }: {
+export default function Card({ card, columnId, readOnly, onSelect, dragDisabled, isFlashing, lockedBy, pendingState, onHeaderUpdate, onHeaderDelete, onMoveSection, getSectionMoveLayout, getHeadingAbove, sectionCardCount }: {
   card: any; columnId: string; readOnly: boolean; onSelect?: (cardId: string) => void;
   dragDisabled: boolean; isFlashing: boolean; lockedBy: string | null; pendingState: string | null;
   onHeaderUpdate?: HeaderUpdate; onHeaderDelete?: HeaderDelete;
-  onMoveSection?: MoveSection; getSectionMoveLayout?: SectionMoveLayout; sectionCardCount: number;
+  onMoveSection?: MoveSection; getSectionMoveLayout?: SectionMoveLayout; getHeadingAbove?: HeadingAbove; sectionCardCount: number;
 }) {
-  const agentNames = useAgentNames();
+  const team = useTeam();
   const [isEditingHeader, setIsEditingHeader] = useState(false);
   const [editHeaderTitle, setEditHeaderTitle] = useState(card?.title || '');
   // The buttons of a section heading are shown on hover, or after a press on the heading,
@@ -116,6 +118,7 @@ export default function Card({ card, columnId, readOnly, onSelect, dragDisabled,
         // A dragged heading is the placeholder of the whole section and shows how many
         // cards follow.
         data-section-count={isDragging && sectionCardCount > 0 ? sectionCardCount : undefined}
+        data-heading-row={card.id}
         className={`no-touch-callout select-none group/header ${dragDisabled ? '' : 'cursor-grab active:cursor-grabbing'} ${isDragging ? 'section-pile-placeholder' : ''}`}
       >
         {isEditingHeader ? (
@@ -187,10 +190,11 @@ export default function Card({ card, columnId, readOnly, onSelect, dragDisabled,
                 </button>
               </span>
             )}
-{confirmDelete && (
+            {confirmDelete && (
               <HeaderDeleteDialog
                 title={card.title}
                 count={sectionCardCount || 0}
+                above={getHeadingAbove ? getHeadingAbove(card.id) : null}
                 onConfirm={() => { setConfirmDelete(false); onHeaderDelete?.(card.id); }}
                 onCancel={() => setConfirmDelete(false)}
               />
@@ -203,7 +207,7 @@ export default function Card({ card, columnId, readOnly, onSelect, dragDisabled,
                 count={sectionCardCount || 0}
                 ariaLabel={t('section.move')}
                 groups={getSectionMoveLayout ? getSectionMoveLayout(card.id) : []}
-                slotLabel={sectionSlotLabel}
+                slotLabel={slot => sectionSlotLabel(slot, sectionCardCount > 0)}
                 onSelect={(group, slot) => {
                   setSectionMenuOpen(false);
                   onMoveSection(card.id, { columnId: group.columnId, insertBeforeId: slot.insertBeforeId });
@@ -232,7 +236,7 @@ export default function Card({ card, columnId, readOnly, onSelect, dragDisabled,
 
   const dateText = dateLabel(card, columnId);
   const badge = typeBadge(card.type);
-  const assigned = assignedEntry(card.assigned, agentNames);
+  const assigned = assignedOnCard(card.assigned, team);
   const hasWarnings = card.warnings && card.warnings.length > 0;
   const stripe = priorityStripeClass(card.priority);
 
@@ -286,10 +290,11 @@ export default function Card({ card, columnId, readOnly, onSelect, dragDisabled,
         {assigned && (
           <span
             data-fidelity="assigned-icon"
-            className="inline-flex items-center"
+            className="inline-flex items-center gap-1 min-w-0 max-w-full"
             title={t('card.assignedTitle', { name: assigned.label })}
           >
-            <Icon name={assigned.icon} size={13} />
+            {assigned.icon && <Icon name={assigned.icon} size={13} />}
+            <span className={assigned.showName ? 'truncate' : 'sr-only'}>{assigned.label}</span>
           </span>
         )}
         {card.size && (

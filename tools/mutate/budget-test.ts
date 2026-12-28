@@ -125,10 +125,11 @@ try {
   const empty = drive(echo, [], noVariables);
   ok(empty.status === 1 && /the baseline read 0 of 0/.test(empty.out) && !/\[1\/1\]/.test(empty.out), 'no registry: the run stops before the first mutation', empty.out);
   // In a clean clone the made-up plans are enough. Where the server has written,
-  // an empty registry is a lost one, and they are not.
+  // an empty registry is a lost one, and they are not. The copy does not get the state of the server,
+  // so there it is the runner that says so.
   const allowed = emptyRegistryError('') === null;
   const samples = drive(reg, [], noVariables);
-  ok(samples.status === (allowed ? 0 : 1) && (allowed ? /green on the made-up plans only/ : /empty or missing/).test(samples.out),
+  ok(samples.status === (allowed ? 0 : 1) && (allowed ? /green on the made-up plans only/ : /empty or missing|the baseline read 0 of 0/).test(samples.out),
     `no registry, ${allowed ? 'nothing written: the made-up plans are the baseline' : 'the server has written: stops'}`, samples.out);
   const written = path.join(dir, 'state');
   mkdirSync(written);

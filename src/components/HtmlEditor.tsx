@@ -236,6 +236,10 @@ export default function HtmlEditor({ html, onChange, disabled }: {
       <div
         ref={ref}
         data-fidelity="panel-body-editor"
+        role="textbox"
+        aria-multiline="true"
+        aria-label={t('panel.text')}
+        aria-readonly={disabled || undefined}
         contentEditable={!disabled}
         onInput={emitChange}
         onBlur={emitChange}

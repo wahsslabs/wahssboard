@@ -53,14 +53,17 @@ function addressProblem(e: any, baseUrl: string): string | null {
 export interface Call {
   baseUrl: string;
   clientHeader: string;
+  /** X-Wahss-Agent, who signs a comment. */
+  agent?: string;
   deadline: number;
   getTimeoutMs: number;
   postTimeoutMs: number;
 }
-export function newCall({ baseUrl, clientHeader, budgetMs }: { baseUrl: string; clientHeader: string; budgetMs: number; }): Call {
+export function newCall({ baseUrl, clientHeader, agent, budgetMs }: { baseUrl: string; clientHeader: string; agent?: string; budgetMs: number; }): Call {
   return {
     baseUrl,
     clientHeader,
+    agent,
     deadline: Date.now() + budgetMs,
     getTimeoutMs: Math.floor(budgetMs / 9),
     postTimeoutMs: Math.floor(budgetMs / 3),
@@ -68,7 +71,7 @@ export function newCall({ baseUrl, clientHeader, budgetMs }: { baseUrl: string; 
 }
 
 function headersFor(call: Call, extra: Record<string, string> = {}): Record<string, string> {
-  return { ...(call.clientHeader ? { 'X-Wahss-Client': call.clientHeader } : {}), ...extra };
+  return { ...(call.clientHeader ? { 'X-Wahss-Client': call.clientHeader } : {}), ...(call.agent ? { 'X-Wahss-Agent': call.agent } : {}), ...extra };
 }
 
 const NOT_JSON = Symbol('not JSON');
@@ -92,13 +95,15 @@ export async function getJson(call: Call, path: string, { reserveMs = 0 }: { res
   return getWith(call, path, readBody, reserveMs);
 }
 
-// For ARCHIVE.md, which is Markdown. getJson would give null, which reads as an empty archive.
+// For the archive, which is Markdown. getJson would give null, which reads as an empty archive.
 export async function getText(call: Call, path: string, { reserveMs = 0 }: { reserveMs?: number; } = {}): Promise<GetAnswer<string> | GetFailure> {
   return getWith(call, path, readText, reserveMs);
 }
 
 async function readText(res: Response): Promise<any> {
   if (/html/.test(res.headers.get('content-type') ?? '')) return NOT_JSON;
+  // An error is JSON here too, and says why.
+  if (!res.ok) return readJson(res);
   try { return await res.text(); } catch { return ''; }
 }
 
@@ -234,7 +239,8 @@ export async function postApply(call: Call, project: string, ops: object[]): Pro
       detail: data?.error, lockedBy: data?.lock?.locker ?? null, expiresAt: isoTime(data?.lock?.expiresAt),
     };
   }
-  if (res.status === 409) {
+  // Two archives are there until somebody moves the cards. To read the card again does not help.
+  if (res.status === 409 && data?.code !== 'two-archives') {
     return { outcome: 'not-written', reason: 'conflict', status: 409, detail: data?.error };
   }
   return { outcome: 'not-written', reason: 'rejected', status: res.status, detail: data?.error ?? `${res.status}` };

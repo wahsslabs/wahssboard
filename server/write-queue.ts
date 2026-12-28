@@ -46,6 +46,8 @@ export interface QueueEntry {
   id: string;
   project: string;
   client?: string | string[];
+  /** X-Wahss-Agent, who signs a comment. */
+  agent?: string | string[];
   ops: Op[];
   enqueuedAt: number;
   pauseExpiresAt: number | null;
@@ -177,7 +179,7 @@ export function createWriteQueue({ statePath, isPaused, execute, now = Date.now,
   // Saved BEFORE the answer: an entry that cannot be saved is not queued, and the
   // caller answers 423 as without a queue.
   /** `ops` has passed the test run in index.ts, and so `validateOps`. */
-  function enqueue({ project, client, ops, pauseExpiresAt }: { project: string; client?: string | string[]; ops: Op[]; pauseExpiresAt?: number | null; }): { ok: true; entry: QueueEntry; } | { ok: false; full?: boolean; persistError?: boolean; } {
+  function enqueue({ project, client, agent, ops, pauseExpiresAt }: { project: string; client?: string | string[]; agent?: string | string[]; ops: Op[]; pauseExpiresAt?: number | null; }): { ok: true; entry: QueueEntry; } | { ok: false; full?: boolean; persistError?: boolean; } {
     if (queuedFor(project).length >= L.maxQueuedPerProject) {
       log('full', { project, queued: L.maxQueuedPerProject });
       return { ok: false, full: true };
@@ -186,6 +188,7 @@ export function createWriteQueue({ statePath, isPaused, execute, now = Date.now,
       id: randomBytes(12).toString('hex'),
       project,
       ...(client === undefined ? {} : { client }),
+      ...(agent === undefined ? {} : { agent }),
       ops,
       enqueuedAt: now(),
       pauseExpiresAt: pauseExpiresAt ?? null,

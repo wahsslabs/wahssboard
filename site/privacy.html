@@ -1,0 +1,38 @@
+<!-- title: Privacy, Wahssboard -->
+<!-- description: What is recorded when you visit the website of Wahssboard, by whom, and why. -->
+<main id="content" class="w page">
+<h1>Privacy</h1>
+<div class="stack read">
+<div><h2 class="item">The program</h2><p>Wahssboard runs on your own computer and sends nothing to us.</p></div>
+<div><h2 class="item">Visits to this site</h2>
+<!-- if umami -->
+<!-- Sources, read 2026-12-25:
+  what is collected, and no cookies: https://docs.umami.is/docs/faq
+  the code, the monthly change and the IP address: https://docs.umami.is/docs/metric-definitions (Visitor identification)
+  the IP address in Umami's own logs: https://umami.is/privacy
+  screen, language, address and the site before: the script itself, https://cloud.umami.is/script.js.
+    It looks for a setting that turns it off (umami.disabled), and writes nothing in the browser
+  how long the visits are kept depends on the plan of the account (https://umami.is/pricing), so it
+    is umamiRetention in site/config.json. Compare it with the oldest visits in the account -->
+<p>We count visits with Umami, to see which pages are read. It sets no cookies and stores nothing in your browser. It records the page, the time, the site you came from, your browser, operating system, type of device, screen size and language, and roughly where you are: country, region and city.</p>
+<p>Umami works out the place, and a code that tells visitors apart, from your IP address and your browser. The code changes every month. Your IP address is not saved with the visits, but it can be in the logs that Umami keeps for operation and security. We cannot see who you are. The visits are deleted after {{umamiRetention}}.</p>
+<!-- else -->
+<p>We do not count visits. The site sets no cookies, stores nothing in your browser and loads nothing from other servers.</p>
+<!-- end -->
+</div>
+<!-- https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages (Data collection), read 2026-12-25 -->
+<div><h2 class="item">Where the site is hosted</h2><p>The site is on GitHub Pages. GitHub logs the IP addresses of visitors for security. We cannot see those logs.</p></div>
+<div><h2 class="item">Who is responsible</h2><p>{{legalName}}. Contact details are at <a href="{{companyUrl}}">{{companyHost}}</a>.</p>
+<!-- if umami -->
+<!-- The transfer: https://umami.is/dpa, sections 10.1 and 10.2 and Schedule 3, last updated 2026-08-02, read
+  2026-12-25. GitHub has the same clauses in its privacy statement, but does not say that they are
+  for the visitors of Pages, so nothing is said about it here:
+  https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement -->
+<p>The legal ground is legitimate interest (Article 6.1 f of the GDPR): that the site works and is safe, and that we can see if it is read. The visits are handled for us by Umami Software, Inc. GitHub, Inc. runs the hosting. Both are companies in the United States. The transfer to Umami is protected by the standard contractual clauses of the EU.</p>
+<!-- else -->
+<p>The legal ground is legitimate interest (Article 6.1 f of the GDPR): that the site works and is safe. GitHub, Inc., a company in the United States, runs the hosting.</p>
+<!-- end -->
+</div>
+<div><h2 class="item">Your rights</h2><p>You can ask us what we have about you, ask us to correct or delete it, and object to how it is used. <!-- if umami -->We see single visits but not whose they are. Tell us the time and the browser, and we can look.<!-- else -->We have no logs of our own and cannot find a single visitor in what we see.<!-- end --> You can also complain to the Swedish Authority for Privacy Protection, <a href="https://www.imy.se/en/">imy.se</a>.</p></div>
+</div>
+</main>

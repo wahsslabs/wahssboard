@@ -82,6 +82,14 @@ export function computeSectionMove<C extends { id: string, cards: SectionCard[] 
   });
 }
 
+// The cards that a heading has taken over: under it in `after`, but not in `before`. The only
+// definition, read by the server and the board. For a heading that has just been created every card
+// under it counts.
+export function cardsTaken(before: { cards: SectionCard[]; }[], after: { cards: SectionCard[]; }[], headerId: string): string[] {
+  const had = sectionCardIds(before, headerId);
+  return [...sectionCardIds(after, headerId)].filter(id => id !== headerId && !had.has(id));
+}
+
 // Where a section can go: the slots of every writable column, except where the
 // section is now. The places themselves are defined by `sectionSlots`.
 export function computeSectionMoveDestinations<C extends { id: string, name: string, writable: boolean, cards: SectionCard[] }>(columns: C[] | null | undefined, srcHeaderId: string): Array<SectionSlot & { columnId: string; columnName: string; }> {
@@ -183,8 +191,7 @@ export function snapToSectionSlot(cards: SectionCard[], idx: number): number {
 // The place for a section when none was asked for: the first slot at or after
 // `rawIdx`, the place that the rules of the column give, that takes over no loose
 // cards. In a column that starts with loose cards the section goes before the first
-// heading, or last when there is none. Asking for the first place does take them
-// over: that is the caller's choice.
+// heading, or last when there is none. A heading without cards uses it too.
 //
 // `cards` is the same list as for `snapToSectionSlot`.
 export function defaultSectionSlot(cards: SectionCard[], rawIdx: number): number {

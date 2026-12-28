@@ -7,9 +7,11 @@
 - [Read](#read)
 - [Create and change cards](#create-and-change-cards)
 - [Section headings and columns](#section-headings-and-columns)
+- [People and agents](#people-and-agents)
 - [Many changes at once](#many-changes-at-once)
 - [Commits](#commits)
 - [Repair](#repair)
+- [Prune the archive](#prune-the-archive)
 - [Locks](#locks)
 - [Values, places and special characters](#values-places-and-special-characters)
 - [Exit codes and output](#exit-codes-and-output)
@@ -21,7 +23,7 @@
 
 **The project** is the one whose folder you are in, or the closest one above it. `--project NAME` chooses another and works with every command that concerns a project. A git repository inside a project's folder is not part of that project. A git worktree belongs to the project of its main checkout.
 
-**A card** is named by its id, which `wahss list` shows. Instead of the id you can write the title in lower case with hyphens, at most 40 characters: `export-to-csv`. When you only read, the beginning is enough if it fits one card. In the examples below, `ID` stands for either.
+**A card** is named by its id, which `wahss list` shows. Instead of the id you can write the whole title in lower case with hyphens: `export-to-csv`. Accents are left out, so `é` is `e`. Other characters than a–z and 0–9 become a hyphen, one for several in a row, and none at the beginning or the end. A beginning of the title is not enough to change a card, and the error then lists the cards that begin so. When you only read, a beginning is enough if it fits one card. In the examples below, `ID` stands for either.
 
 **A column** is named by its name or its id: `"Ready for deploy"` or `ready-for-deploy`.
 
@@ -43,7 +45,7 @@ wahss init
 wahss init --name "My project"
 ```
 
-Adds the current folder as a project and creates `PLAN.md` if it is missing or empty. An existing file is never changed. It must be UTF-8 and have at least one `##` heading. The project gets the folder's name, or the one after `--name`. If Done has more cards than it keeps, `wahss init` says so: the rest move to `ARCHIVE.md` at the next change.
+Adds the current folder as a project and creates `PLAN.md` if it is missing or empty. An existing file is never changed. It must be UTF-8 and have at least one `##` heading. The project gets the folder's name, or the one after `--name`. If Done has more cards than it keeps, `wahss init` says so: the rest move to `PLAN-ARCHIVE.md` at the next change. It also says how many cards and headings have no valid id. [`wahss repair --write`](#repair) adds the ids.
 
 If a registered project has lost its `PLAN.md`, `wahss init` in the folder, or with `--project NAME`, creates a new one.
 
@@ -57,7 +59,7 @@ One line per project, with the number of cards in each column and the number tha
 wahss doc-title "My project – Plan"
 ```
 
-Changes the first line of `PLAN.md`, the `#` heading. `--archive` changes it in `ARCHIVE.md`.
+Changes the first line of `PLAN.md`, the `#` heading. `--archive` changes it in `PLAN-ARCHIVE.md`.
 
 ## Read
 
@@ -68,7 +70,7 @@ wahss list --due
 wahss list --archive
 ```
 
-Lists the cards, column by column, with section headings marked `---`. `--due` lists the cards whose `Planned` date is today or earlier, in every column but Done. `--archive` lists the titles in `ARCHIVE.md`.
+Lists the cards, column by column, with section headings marked `---`. `--due` lists the cards whose `Planned` date is today or earlier, in every column but Done. `--archive` lists the titles in `PLAN-ARCHIVE.md`.
 
 ```bash
 wahss show ID
@@ -112,7 +114,7 @@ wahss add "Renew the certificate" --type task --planned 2030-01-31
 | `--type` | `story`, `task`, `bug` |
 | `--value` | `high`, `medium`, `low` |
 | `--size` | `XS`, `S`, `M`, `L`, `XL` |
-| `--assigned` | `human`, `code`, `chat`, `design` |
+| `--assigned` | `human`, `code`, `chat`, `design`, or somebody in [the list of the project](#people-and-agents), by id or name |
 | `--planned` | A date, `YYYY-MM-DD` |
 | `--body` | The text |
 | `--column` | The column |
@@ -171,7 +173,7 @@ wahss comment ID --delete KEY
 
 Adds, changes or deletes a comment. `wahss show` prints the key of each comment. The key changes when the comment does, so read the card again before you change the same comment twice. You can add a comment while the card is open on the board. The server sets the time.
 
-The author is `terminal` when a person writes the comment in a terminal, otherwise `code`. A person is assumed when both input and output are a terminal and no agent has set `CLAUDECODE`, `AI_AGENT`, `GEMINI_CLI`, `CODEX_THREAD_ID` or `CURSOR_AGENT`. A script, or text through a pipe, gives `code`. So does a terminal inside an editor if the editor's agent extension sets one of them there. An agent that sets none of them and runs `wahss` in a real terminal is shown as Terminal.
+The author is `terminal` when a person writes the comment in a terminal, otherwise `code`, or the agent's own id if the project [has named it](#people-and-agents). A person is assumed when both input and output are a terminal and no agent has set `CLAUDECODE`, `AI_AGENT`, `GEMINI_CLI`, `CODEX_THREAD_ID`, `CURSOR_AGENT` or `WAHSS_AGENT`. A script, or text through a pipe, gives `code`. So does a terminal inside an editor if the editor's agent extension sets one of them there. An agent that sets none of them and runs `wahss` in a real terminal is shown as Terminal.
 
 ```bash
 wahss move ID doing
@@ -186,7 +188,7 @@ wahss archive ID
 wahss delete ID
 ```
 
-`archive` moves the card to `ARCHIVE.md`. **`delete` removes it for good,** without a copy.
+`archive` moves the card to `PLAN-ARCHIVE.md`. **`delete` removes it for good,** without a copy.
 
 ### Text from a file
 
@@ -210,6 +212,8 @@ wahss move HEADING-ID doing --with-cards
 
 A section heading has an id like a card, and `edit --title`, `move` and `delete` work on it. `move` takes only the heading, and the cards under it stay where they are. `--with-cards` takes them along.
 
+A card belongs to the heading above it, so a heading takes over the cards below it, down to the next heading. The answer says when that happens, and usually gives a command that puts them under a heading of their own. It never happens to a heading without `--position`. Only a heading without cards can take over others. For one that has cards the move is refused, with or without `--with-cards`, and the message says what to do instead. When you delete a heading, its cards end up under the one above, or at the top without a heading.
+
 ```bash
 wahss column add "Ready for deploy" --before done
 wahss column rename "Ready for deploy" "Ready to ship"
@@ -217,6 +221,34 @@ wahss column delete "Ready to ship"
 ```
 
 A built-in column that is missing, such as `waiting`, goes to its usual place. A column of your own goes last, unless `--before` says otherwise. Only your own columns can be renamed, and their id changes with the name. You can delete your own columns and Discovery, Waiting and Later, when they have no cards and no text.
+
+## People and agents
+
+```bash
+wahss team
+wahss team rename human "Robin"
+wahss team add person "Kim Berg"
+wahss team add agent Codex
+wahss team rename codex "Codex in the cloud"
+wahss team delete codex
+```
+
+`wahss team` lists who can take a card in the project: the id, whether it is a person or an agent, the name, and the number of cards outside Done. It also says how comments that you write from there are signed. `--json` works here.
+
+`human`, `code`, `chat` and `design` are always there. You can give them a name, and add more. `--assigned` then takes the id or the name, in upper or lower case, and the card gets the id.
+
+- **With one agent,** `wahss team rename code Codex` is enough: its comments are signed `code` and shown with the name.
+- **With several agents,** add the others. A comment is then signed with the id of the agent that writes it. Codex is recognized as `codex` and Gemini CLI as `gemini`. For any other, set `WAHSS_AGENT` to its id where it runs. An agent that is not in the list signs as `code`, and nobody can sign as a person this way. `wahss team` says what your comments are signed with.
+- **On the board,** the same names are in the settings.
+- **The names are written in `PLAN.md`,** where everybody who can read the file sees them. See [the file format](format.md#people-and-agents).
+- **The id** is made from the name: `Kim Berg` gives `kim-berg`. It never changes, also when the name does. `--id` chooses another. It is required when the name has other letters than a to z, with or without accents, or starts with a digit.
+- **`add` needs `person` or `agent`,** so that an agent is never added as a person by mistake.
+- **`rename` and `delete`** take the id or the name.
+- **`delete` is refused** while somebody has cards outside Done, and the message lists them. Cards in Done and comments keep the id, see below. For `human`, `code`, `chat` and `design` it only removes the name.
+- **After `delete`, the cards in Done still have the id,** as history. The board and `wahss show` say that nobody has it, and there is nothing to correct. If somebody new would get the id, or a name that reads the same, `add` is refused and says how many cards have it. `--id kim` gives those cards to the new one. For somebody else, choose another id, and another name if the name is what the cards have.
+- **If cards already have the new name,** written by hand, they now belong to that person or agent. `rename` and `add` say how many, outside Done and in Done.
+- **Some words cannot be a name or an id,** since they mean something else: see [the file format](format.md#people-and-agents).
+- **If a card has the name and not the id,** written by hand, `rename` and `delete` are refused when the card would lose its assignee. The message says how to give it the id.
 
 ## Many changes at once
 
@@ -263,7 +295,26 @@ wahss repair
 wahss repair --write
 ```
 
-Run it after you have added or copied cards in the file by hand. It finds cards and section headings whose id is missing, empty, incomplete or used twice, and field names in Swedish from [older versions](format.md#older-swedish-names). Without `--write` it only reports. It also reports values it does not know and column headings in code blocks or comments. Those you correct yourself.
+Run it after you have added or copied cards in the file by hand. It finds cards and section headings whose id is missing, empty, incomplete or used twice, and field names in Swedish from [older versions](format.md#older-swedish-names). Without `--write` it only reports. It also reports values it does not know, column headings in code blocks or comments, and lines that look like [a person or an agent](#people-and-agents) but are not read as one. Those you correct yourself.
+
+## Prune the archive
+
+```bash
+wahss prune-archive
+wahss prune-archive --write
+```
+
+`PLAN-ARCHIVE.md` grows for as long as you work. The command shows the months before the current one and the three before it, and how many cards they have. `--write` removes them. Other `##` sections stay. A month also stays, whole, if it has a `#` line outside code blocks and HTML comments, a `##` line in a code block or an HTML comment, or a block that is never closed.
+
+`--write` is refused unless the file is in the latest commit exactly as it is, so what it removes is in git. It does not commit the shorter file, but prints the command that does.
+
+To find a card that was removed, search for its id or for words exactly as they are in the file. Upper and lower case matter:
+
+```bash
+git log --oneline -S "words from the card" -- PLAN-ARCHIVE.md ARCHIVE.md
+```
+
+The last line is the commit that archived it, and `git show` on that commit shows the card. The command has the old name too, since the file may have had it then.
 
 ## Locks
 
@@ -290,12 +341,15 @@ wahss end
 - `--position first`, `--position last` or a number, where 1 is the top. Section headings count.
 - `--section "Heading"` puts the card last under that heading.
 
-Use one of them, not both. A section moved with `--with-cards` never lands in the middle of another section. It goes to the closest place above.
+Use one of them, not both. A section moved with `--with-cards` never lands in the middle of another section. It goes to the closest place above. That can be the top of the column, and if there are cards without a heading there, nothing is moved.
 
 ### Values
 
 - Swedish names of options and values from older versions, such as `sist` for `last`, are still read.
 - An option must have a value. `--size` with nothing after it is an error, and `--size ""` clears the field.
+- An option that the command does not have is an error, and nothing is saved. The message says what to use instead, or which command has the option. The same goes for a word too many, such as a title without quotation marks, and for an option that is there twice with different values. Only `--project` may be: the last one counts.
+- Commands that only read, and `pause`, `resume` and `end`, say what they left out, and go on. So do `repair` and `prune-archive` without `--write`. `wahss team` is an exception: a word or an option it does not know is an error.
+- Only `wahss apply` has `--check`. Other commands have no preview: `wahss delete CARD-ID --dry-run` is an error, and deletes nothing.
 - A title, a comment or a step that starts with a hyphen goes after `--`: `wahss add -- "--verbose does nothing"`. An option's value goes after `=`: `--title="--verbose does nothing"`.
 - Titles are plain text, without HTML tags. The symbols 🔴 🟡 🟢 🟠 🔵 🟣 ⚪ ⚠️ ✅ ❗ are removed from titles, since the board has fields for what they usually mean.
 
@@ -309,6 +363,8 @@ Use one of them, not both. A section moved with `--with-cards` never lands in th
 
 Results go to standard output, with tabs between the parts. Everything else, such as errors, warnings and hints, goes to standard error and starts with `wahss:`. If a card was archived because Done was full, it says so there.
 
+**Control characters are shown as `\u001b`,** and so are the marks that turn the direction of text, also in a pipe or a file. A `PLAN.md` from somebody else can then not change your terminal. Tabs and line breaks are as they are. `--json` still has the exact text, so read a card that way if you are going to change its text and `wahss show` says that it has such characters.
+
 If the connection breaks after a change was sent, the message says that the outcome is unknown. Read the card before you try again.
 
 ## Settings
@@ -317,13 +373,14 @@ If the connection breaks after a change was sent, the message says that the outc
 |---|---|---|---|
 | `PORT` | `5004` | `wahss start` | The port |
 | `WAHSS_URL` | `http://127.0.0.1:5004` | All other commands, and `wahss mcp` | Where the server is |
+| `WAHSS_AGENT` | – | Commands that write, and `wahss mcp` | The id of the agent that writes, for its comments. See [People and agents](#people-and-agents) |
 | `WAHSS_CONFIG` | `~/.wahss/config.json` | `wahss start` | The list of projects |
 | `WAHSS_STATE_DIR` | `~/.wahss/state`, or `logs/` in a clone of the repository | `wahss start` | History, settings and tab order |
 | `WAHSS_LOCK_FILE` | `~/.wahss/active-lock.json` | `wahss begin`, `wahss end` and every change | Where your own lock is noted |
 | `WAHSS_HOST` | `127.0.0.1` | `wahss start` | The address the server listens on. **Leave it as it is:** there is no sign-in, so any other address opens your boards to the network. See [SECURITY.md](../SECURITY.md#what-is-known-and-intended) |
 | `WAHSS_REMOTE_CONFIG` | `~/.wahss/remote.json` | The remote process | Its settings. See [claude-ai.md](claude-ai.md) |
 
-For a second server, for example to try something out, set the first five, for the server and in every terminal where you use it. Otherwise a lock on one server is sent to the other. `wahss begin` and `wahss end` remind you when `WAHSS_LOCK_FILE` is set. Two servers must not share the same projects.
+For a second server, for example to try something out, set all of these except `WAHSS_AGENT`, `WAHSS_HOST` and `WAHSS_REMOTE_CONFIG`, for the server and in every terminal where you use it. Otherwise a lock on one server is sent to the other. `wahss begin` and `wahss end` remind you when `WAHSS_LOCK_FILE` is set. Two servers must not share the same projects.
 
 In a clone, the server also reads these variables from a file called `.env` in the root of the clone. The other commands do not, and a variable that is already set wins. If the server behaves in a way you did not expect, look there.
 
@@ -335,9 +392,8 @@ These are for Wahssboard's own tests, and are not meant to be set: `WAHSS_HOOK_S
 {
   "projects": [
     { "name": "my-project", "path": "~/code/my-project/PLAN.md", "color": "#0a7" }
-  ],
-  "agents": { "code": "Claude", "chat": "Assistant" }
+  ]
 }
 ```
 
-`path` starts with `/` or `~/`. `color` is optional. `agents` is optional and changes what the board calls the agents.
+`path` starts with `/` or `~/`. `color` is optional.
