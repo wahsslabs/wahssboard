@@ -88,6 +88,9 @@
   },
   "settings": {
     "title": "Inställningar",
+    "allProjects": "Alla projekt",
+    "onlyProject": "Bara {project}",
+    "columnsHint": "Kolumnerna står i projektets PLAN.md. Vilka som är dolda gäller bara din board.",
     "newCards": "Nya kort",
     "defaultAssigned": "Tilldelad som standard",
     "keepInDone": "Behåll i Done",
@@ -167,10 +170,10 @@
     "none": "Ingen"
   },
   "team": {
-    "heading": "Namn i {project}",
+    "heading": "Namn",
     "yourName": "Ditt namn",
     "agentName": "Agentens namn",
-    "hint": "Sparas i PLAN.md, där alla som kan läsa filen ser dem. Ett tomt fält ger det vanliga namnet.",
+    "hint": "Gäller i alla projekt. Sparas på datorn som kör boarden, inte i PLAN.md. Ett tomt fält ger det vanliga namnet.",
     "more": "Fler personer och agenter",
     "newPersonButton": "Ny person…",
     "newAgentButton": "Ny agent…",
@@ -179,13 +182,18 @@
     "add": "Lägg till",
     "id": "Id på korten",
     "removeHeading": "Ta bort {name}?",
-    "removeBody": "Raden i PLAN.md tas bort. Kort i Done och äldre kommentarer behåller id:t {id}.",
+    "removeBody": "Kort i Done och äldre kommentarer behåller id:t {id}.",
     "remove": "Ta bort",
     "removeNameHeading": "Ta bort namnet {name}?",
     "removeNameBody": "Det blir {name} igen.",
     "removeName": "Ta bort namnet",
     "removeNameNamed": "Ta bort namnet {name}",
-    "notSaved": "Namnet i {project} sparades inte. {message}"
+    "notSaved": "Namnet sparades inte. {message}",
+    "gained": {
+      "one": "{count} kort hade redan id:t {id} och hör nu dit.",
+      "other": "{count} kort hade redan id:t {id} och hör nu dit."
+    },
+    "unread": "Korten i {projects} gick inte att läsa. Något av dem kan ha id:t {id}."
   },
   "card": {
     "priorityTitle": "Värde: {value}",
@@ -595,16 +603,11 @@
     "team-id-signs": "ett id har små bokstäver a till z, siffror, punkter, bindestreck och understreck. Det börjar med en bokstav och har högst 32 tecken. Ingenting sparades",
     "team-id-taken": "{who} har redan id:t ”{id}”. Ingenting sparades. Skriv ett annat id",
     "team-taken": "”{word}” betyder redan {who}. Ingenting sparades. Välj något annat",
-    "team-id-on-cards": "det finns redan kort som är tilldelade ”{id}”, i Done eller någon annanstans: {count}. Ingenting sparades. Skriv {id} som id för att ge dem till den nya. Är det någon annan, skriv ett annat id, och byt namn också om det här kommer tillbaka",
-    "team-cards-would-move": "namnet skulle ändra vem som har de här korten: {cards}. Ingenting sparades",
+    "team-id-on-cards": "det finns redan kort som är tilldelade ”{id}”, i Done eller någon annanstans: {count}. Ingenting sparades. Skriv {id} som id för att ge dem till den nya. Är det någon annan, skriv ett annat id",
     "team-unknown": "{who} finns inte längre i listan. Ingenting sparades",
-    "team-id-lines": "id:t ”{id}” står på flera rader i PLAN.md: {lines}. Ingenting sparades. Ta först bort alla utom en",
     "team-name-same": "{who} heter redan så",
     "team-no-name": "{who} har inget namn att ta bort",
     "team-has-cards": "{who} har kort utanför Done ({count}): {cards}. Ingenting sparades. Ge dem till någon annan först",
-    "team-name-on-cards": "de här korten har namnet {who} skrivet för hand och skulle bli utan ägare: {cards}. Ingenting sparades. Ge dem till någon annan och tillbaka igen, eller kör wahss edit KORT-ID --assigned {id}",
-    "team-text-below": "texten under raden i PLAN.md hör till den (rad {line}). Ingenting sparades. Flytta eller ta bort den texten först",
-    "team-header-open": "texten före första kolumnen i PLAN.md har en HTML-kommentar eller ett kodblock som aldrig stängs, så namnet skulle inte läsas. Ingenting sparades. Stäng det först",
     "done-keep-invalid": "doneKeep ska vara ett av {choices} (fick {value})",
     "restart-not-service": "servern körs inte som en tjänst som boarden kan starta om. Starta om den där du startade den",
     "restart-fresh": "servern kör redan koden på disken",
@@ -627,7 +630,7 @@
     "warn-value-extra": "värdet ”{value}” har mer än ordet. Skriv bara ”{word}” och lägg resten i texten",
     "warn-value": "okänt värde ”{value}”. Tillåtna: {allowed}",
     "warn-type": "okänd typ ”{value}”. Tillåtna: {allowed}",
-    "warn-assigned": "okänd ansvarig ”{value}”. Tillåtna: {allowed}",
+    "warn-assigned": "den ansvariga ”{value}” är inget id. Skriv id:t för en person eller en agent, till exempel human",
     "warn-size": "okänd storlek ”{value}”. Tillåtna: {allowed}",
     "warn-planned": "det planerade datumet ”{value}” är inget datum. Skriv det som ÅÅÅÅ-MM-DD",
     "warn-html": "HTML som inte är tillåten i texten: {found}"

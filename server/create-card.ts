@@ -13,6 +13,7 @@ import {
 } from './board-rules.ts';
 import { canonicalFieldValue } from './fields.ts';
 import { assigneeId, unknownAssignee } from './team.ts';
+import type { Member } from './team.ts';
 import { positionTypeError, stringTypeError, headerTitlePrefixError } from './write-fields.ts';
 import { takenBy } from './patch-core.ts';
 
@@ -56,6 +57,8 @@ export interface CreateOpts {
   path: string;
   projectName: string;
   parsed: Plan;
+  /** Who can get the card (team.ts). */
+  team: Member[];
   body: Record<string, any>;
   req: ReqLike;
   deps: CreateDeps;
@@ -112,7 +115,7 @@ function optionalString(v: any, fieldName: string): { ok: true; value: string | 
 export function createCardCore(opts: CreateOpts & { deferWrite: true }): CoreFail | CreateDeferred;
 export function createCardCore(opts: CreateOpts & { deferWrite?: false; was: ReadVersion; }): CoreFail | CreateWritten;
 export function createCardCore({
-  path, projectName, parsed, body, req, deps, deferWrite = false, was,
+  path, projectName, parsed, team, body, req, deps, deferWrite = false, was,
 }: CreateOpts): CoreFail | CreateDeferred | CreateWritten {
   const {
     autoArchiveOverflow, appendEvent, writerFromReq, finishWrite,
@@ -174,8 +177,8 @@ export function createCardCore({
   if (!aRes.ok) return aRes;
   if (aRes.value) {
     // An id or a name from the team. The id is stored.
-    const a = assigneeId(parsed.team, aRes.value);
-    if (a === null) return { ok: false, status: 400, notFound: true, error: unknownAssignee(parsed.team, aRes.value) };
+    const a = assigneeId(team, aRes.value);
+    if (a === null) return { ok: false, status: 400, error: unknownAssignee(team, aRes.value) };
     assigned = a;
   }
 

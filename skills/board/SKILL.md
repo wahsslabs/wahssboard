@@ -37,7 +37,7 @@ A board may lack some of these columns or have others. `wahss list` shows the on
    - A request for a change: take the card back with `wahss edit ID --column doing --assigned code` (or your own id, see step 2), make the change, and finish it as below. The comment that hands it over says what you changed.
    - An approval: move the card to Done.
    If Backlog has a heading for what the person has to do, read the cards under it as well: an answer there may let a waiting card go on.
-2. **Choose.** If the person named a card, take that one. Otherwise take the top card in Backlog that is assigned to you or to nobody. `wahss team` lists the people and agents of the project, and says what your comments are signed with: that id is you, usually `code`. In a chat you are `chat`, unless the project has named you. A card assigned to anyone else is not yours to start.
+2. **Choose.** If the person named a card, take that one. Otherwise take the top card in Backlog that is assigned to you or to nobody. `wahss team` lists the people and agents, and says what your comments are signed with: that id is you, usually `code`. In a chat you are `chat`, unless the list has an agent for you. A card assigned to anyone else is not yours to start.
 3. **Read the whole card.** `wahss show ID`. The text says what the card is. The comments under it are its history, newest first, and a decision there can change what you should build.
 4. **Move it to Doing before you begin**, not when you are done. `wahss move ID doing`. Doing should always show what is actually going on. If the card has no size, set it: `wahss edit ID --size S`. Leave the assignee as it is. If the work has no card, create one first. Typos and one-line fixes do not need a card.
 5. **Do the work.** Status, findings and questions go in a comment: `wahss comment ID "..."`. Do not put them at the top of the card's text. Change the text only when what the card is has changed.
@@ -91,7 +91,7 @@ wahss add "Export keeps the order the user chose" --type bug --body "The CSV is 
 | type | `story` (new or changed behavior), `task` (other work), `bug` | Whoever creates the card |
 | size | `XS` (a line), `S` (minutes), `M` (a day by hand), `L` (days), `XL` (a week or more, consider splitting it) | The one who does the work, when they start it. In a chat, leave it empty |
 | value | `high`, `medium`, `low` | The person. Leave it empty unless they told you |
-| assigned | `code`, `human`, `chat`, `design`, or somebody the project has added (`wahss team`, or `team` in `wahssboard_list_projects`) | Who does the next step. Empty means not decided |
+| assigned | `code`, `human`, `chat`, `design`, or somebody who has been added (`wahss team`, or `team` in `wahssboard_list_projects`) | Who does the next step. Empty means not decided |
 | planned | `YYYY-MM-DD` | The first day the card can be acted on |
 
 The server sets the added, started and completed dates and the id. The order of Backlog is the person's priority: do not rearrange it. The exception is what belongs under a heading for the person, see above.
@@ -134,7 +134,7 @@ If the server is not running, start it or ask the person to. Do not edit `PLAN.m
 
 - **Deleting.** `wahss delete` removes a card for good, without a copy. Archive instead, and only when asked.
 - **Moving to Later**, merging cards, closing a card as no longer relevant.
-- **The names of people and agents.** Add, rename or remove one with `wahss team` only when asked. They are saved in `PLAN.md`, where everybody who can read the file sees them.
+- **The names of people and agents.** Add, rename or remove one with `wahss team` only when asked. The list is the same in every project, and is not saved in `PLAN.md`, which only has the ids.
 - **Other projects' boards.** You may add a new card there if you have confirmed the problem. Say in the body where it came from. Do not edit or move their cards unless asked.
 
 A card that has moved or disappeared was most likely moved by the person, or archived automatically. Check `wahss history` and `wahss list --archive` before you treat it as an error, and do not move it back.

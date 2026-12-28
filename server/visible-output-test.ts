@@ -90,7 +90,7 @@ const BAD = 'x\u001b[2J\u001b]0;own\u0007\u007f\u009b31m\u202ey\u2066z\u200fq';
 const BAD_TEXT = `${BAD}\r!`;
 const [A, B, C, D, E] = ['1', '2', '3', '4', '5'].map(n => `${n.repeat(8)}-1111-4111-8111-111111111111`);
 const card = (title: string, id: string, text = `text ${BAD_TEXT}`) => `### ${title}\n${text}\n- **Assigned:** ${BAD}\n- **Id:** ${id}\n`;
-const PLAN = `# P ${BAD}\n\n- **Agent codex:** Codex ${BAD}\n\n## Backlog\n\n${card(`One ${BAD}`, A, `text ${BAD}\n\n- [ ] item ${BAD}`)}- **Planned:** 2020-01-01\n\n> - **2026-01-01 10:00 code:** first ${BAD}\n\n`
+const PLAN = `# P ${BAD}\n\n## Backlog\n\n${card(`One ${BAD}`, A, `text ${BAD}\n\n- [ ] item ${BAD}`)}- **Planned:** 2020-01-01\n\n> - **2026-01-01 10:00 code:** first ${BAD}\n\n`
   + `### Section ${BAD}\n- **Id:** ${B}\n\n${card(`Two ${BAD}`, C)}\n## Own ${BAD}\n\n${card(`Three ${BAD}`, D)}\n## Doing\n\n${card(`Four ${BAD}`, E)}\n## Done\n`;
 const ARCHIVE = `# P – Archive\n\n## 2020-01\n\n### Old ${BAD}\nx\n\n## Not a month ${BAD}\n\n### Other\nx\n`;
 
@@ -99,7 +99,7 @@ const plan = join(dir, 'P', 'PLAN.md'), archive = join(dir, 'P', 'PLAN-ARCHIVE.m
 for (const p of ['P', 'Gone', 'New \u001b[31m']) mkdirSync(join(dir, p));
 const reset = () => { writeFileSync(plan, PLAN); writeFileSync(archive, ARCHIVE); };
 reset();
-writeFileSync(join(dir, 'config.json'), JSON.stringify({ projects: [{ name: 'P', path: plan }] }));
+writeFileSync(join(dir, 'config.json'), JSON.stringify({ projects: [{ name: 'P', path: plan }], team: [{ id: 'codex', kind: 'agent', name: `Codex ${BAD}` }] }));
 for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-qm', 'x']]) spawnSync('git', args, { cwd: join(dir, 'P') });
 const port = await new Promise<number>(r => {
   const probe = createServer();

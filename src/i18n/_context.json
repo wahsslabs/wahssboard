@@ -244,6 +244,17 @@
     "description": "Name of the gear button in the header and its menu.",
     "max_length": 14
   },
+  "settings.allProjects": {
+    "description": "Heading over the settings that are the same in every project.",
+    "max_length": 24
+  },
+  "settings.onlyProject": {
+    "description": "Heading over the settings that only concern the project that is open.",
+    "placeholders": "{project} is the name of the project."
+  },
+  "settings.columnsHint": {
+    "description": "Under the heading Extra columns in the settings menu. Says where the columns are kept, and that hiding one does not change the file."
+  },
   "settings.newCards": {
     "description": "Section heading in the settings menu.",
     "max_length": 20
@@ -445,8 +456,7 @@
     "max_length": 12
   },
   "team.heading": {
-    "description": "Heading of the section in the settings menu where the people and agents of ONE project get names. Shown in capitals.",
-    "placeholders": "{project} is the name of the project."
+    "description": "Heading of the section in the settings menu with the names of the people and agents. Shown in capitals."
   },
   "team.yourName": {
     "description": "Label of the field for the name of the user, a person.",
@@ -515,7 +525,15 @@
   },
   "team.notSaved": {
     "description": "Error above the board, when a name written in the settings was refused after the menu was closed or the project changed.",
-    "placeholders": "{project} is the name of the project. {message} is the reason, a whole sentence."
+    "placeholders": "{message} is the reason, a whole sentence."
+  },
+  "team.gained": {
+    "description": "Message above the board, when a person or an agent was added with an id that cards already had.",
+    "placeholders": "{count} is the number of cards. {id} is an id such as kim."
+  },
+  "team.unread": {
+    "description": "Message above the board, when a person or an agent was added or removed and some projects could not be read.",
+    "placeholders": "{projects} is one or more names of projects. {id} is an id such as kim."
   },
   "card.priorityTitle": {
     "description": "Tooltip on a card with a value set. 'Value' is how much the card is worth to the project, not an amount.",
@@ -1707,17 +1725,9 @@
     "description": "Error in the settings when a name for a person or an agent could not be saved.",
     "placeholders": "{id} is an id. {count} is the number of cards."
   },
-  "serverText.team-cards-would-move": {
-    "description": "Error in the settings when a name for a person or an agent could not be saved.",
-    "placeholders": "{cards} is titles of cards."
-  },
   "serverText.team-unknown": {
     "description": "Error in the settings when a name for a person or an agent could not be saved.",
     "placeholders": "{who} is a person or an agent."
-  },
-  "serverText.team-id-lines": {
-    "description": "Error in the settings when a name for a person or an agent could not be saved.",
-    "placeholders": "{id} is an id. {lines} is line numbers."
   },
   "serverText.team-name-same": {
     "description": "Error in the settings when a name for a person or an agent could not be saved.",
@@ -1729,18 +1739,7 @@
   },
   "serverText.team-has-cards": {
     "description": "Error in the settings when a name for a person or an agent could not be saved.",
-    "placeholders": "{who} is a person or an agent. {count} is the number of cards. {cards} is titles of cards."
-  },
-  "serverText.team-name-on-cards": {
-    "description": "Error in the settings when a name for a person or an agent could not be saved.",
-    "placeholders": "{who} is a person or an agent. {cards} is titles of cards. {id} is an id."
-  },
-  "serverText.team-text-below": {
-    "description": "Error in the settings when a name for a person or an agent could not be saved.",
-    "placeholders": "{line} is a line number."
-  },
-  "serverText.team-header-open": {
-    "description": "Error in the settings when a name for a person or an agent could not be saved."
+    "placeholders": "{who} is a person or an agent. {count} is the number of cards. {cards} is titles of cards, each with its project in parentheses."
   },
   "serverText.done-keep-invalid": {
     "description": "Error from the server when a change could not be saved.",
@@ -1822,7 +1821,7 @@
   },
   "serverText.warn-assigned": {
     "description": "Warning on a card, under its title.",
-    "placeholders": "{value} is what stands in the file. {allowed} is the allowed words or tags, never translated."
+    "placeholders": "{value} is what stands in the file."
   },
   "serverText.warn-size": {
     "description": "Warning on a card, under its title.",

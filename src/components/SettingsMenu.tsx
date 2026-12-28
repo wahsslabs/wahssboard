@@ -44,7 +44,8 @@ function BoardNameRow({ name, onChange }: { name: string; onChange: (name: strin
 }
 
 // The settings: who a new card is assigned to, theme and language, how many cards Done
-// keeps, and for the project the names (TeamSettings.tsx) and the columns.
+// keeps, the names (TeamSettings.tsx), and for the project the columns. Two headings say what is
+// for all projects and what is only for the one that is open.
 //
 // TWO PORTALS, each for a reason:
 // 1. Board draws this component INTO the header (`headerActionsEl` in App.tsx), because the
@@ -155,137 +156,144 @@ export default function SettingsMenu({ settings, onSettingsChange, doneKeep, onD
           className="toolbar-menu settings-menu outline-hidden"
           style={{ position: 'fixed', left: pos.left, top: pos.top, right: 'auto', zIndex: 80 }}
         >
-          <div className="toolbar-menu-head">{t('settings.newCards')}</div>
-          <label className="settings-row" data-fidelity="settings-row">
-            <span>{t('settings.defaultAssigned')}</span>
-            <select
-              data-fidelity="settings-default-assigned"
-              className="toolbar-select"
-              value={assignedForNew(settings.defaultAssigned, team)}
-              onChange={e => onSettingsChange({ defaultAssigned: e.target.value })}
-            >
-              {assignedDefaultOptions(team).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          </label>
-          <div className="toolbar-menu-head divided">Done</div>
-          <label className="settings-row">
-            <span>{t('settings.keepInDone')}</span>
-            <select
-              data-fidelity="settings-done-keep"
-              className="toolbar-select"
-              value={doneKeep}
-              onChange={e => chooseDoneKeep(Number(e.target.value))}
-            >
-              {DONE_KEEP_CHOICES.map(n => <option key={n} value={n}>{tn('settings.cardCount', n)}</option>)}
-            </select>
-          </label>
-          <div className="settings-hint">{t('settings.doneHint')}</div>
-          {doneKeepError && <div data-fidelity="settings-done-keep-error" className="settings-hint text-(--prio-high)">{doneKeepError}</div>}
-          <div className="toolbar-menu-head divided">{t('settings.appearance')}</div>
-          <label className="settings-row">
-            <span>{t('settings.theme')}</span>
-            <select
-              data-fidelity="settings-theme"
-              className="toolbar-select"
-              value={settings.theme}
-              onChange={e => onSettingsChange({ theme: e.target.value })}
-            >
-              {THEME_OPTIONS.map(o => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
-            </select>
-          </label>
-          <label className="settings-row">
-            <span>{t('settings.language')}</span>
-            <select
-              data-fidelity="settings-language"
-              className="toolbar-select"
-              value={settings.language}
-              onChange={e => onSettingsChange({ language: e.target.value })}
-            >
-              {languageOptions().map(o => <option key={o.value} value={o.value} lang={o.lang}>{o.label}</option>)}
-            </select>
-          </label>
-          <BoardNameRow name={settings.boardName} onChange={boardName => onSettingsChange({ boardName })} />
-          {/* The header of a touch screen has no room for the name. */}
-          {mobileUx && <div className="settings-hint">{t('settings.boardNameHint')}</div>}
-          {board && <TeamSettings project={projectName} team={team} onSave={onTeamOp} onLateError={onLateError} onDialog={openTeamDialog} />}
-          {board && <div className="toolbar-menu-head divided">{t('settings.extraColumns')}</div>}
-          {togglableColumns.map(col => {
-            // Counted as in colsToUnhide: a column that is always shown again must not have
-            // a box that can be unticked.
-            const holds = columnHolds(col);
-            const can = columnActions(col, togglableIds);
-            return (
-              <div key={col.id} className="toolbar-menu-row" data-fidelity="settings-col-row">
-                <label
-                  className={`toolbar-menu-check${holds ? ' forced' : ''}`}
-                  title={holds?.hint}
-                >
-                  <input
-                    type="checkbox"
-                    checked={!!holds || !hiddenColIds.has(col.id)}
-                    disabled={!!holds}
-                    onChange={() => onToggleColHidden(col.id)}
-                  />
-                  <Icon name={columnIconName(col.id)} size={13} />
-                  <span className="toolbar-menu-name" title={col.name}>{col.name}</span>
-                  {holds && <span className="toolbar-menu-count">{holds.count}</span>}
-                </label>
-                {can.rename && (
-                  <button
-                    type="button"
-                    data-column-rename=""
-                    className="settings-col-btn"
-                    onClick={() => openDialog({ action: 'rename', column: col })}
-                    title={t('column.renameNamed', { name: col.name })}
-                    aria-label={t('column.renameNamed', { name: col.name })}
-                  >
-                    <Icon name="pencil" size={13} />
-                  </button>
-                )}
-                {can.remove && !holds && (
-                  <button
-                    type="button"
-                    data-column-delete=""
-                    className="settings-col-btn"
-                    onClick={() => openDialog({ action: 'delete', column: col })}
-                    title={t('column.removeNamed', { name: col.name })}
-                    aria-label={t('column.removeNamed', { name: col.name })}
-                  >
-                    <Icon name="trash" size={13} />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-          {missingColumns.map(def => (
-            <button
-              key={def.id}
-              type="button"
-              data-fidelity="settings-col-add"
-              className="toolbar-menu-row add-col"
-              onClick={() => onAddColumn(def.id)}
-              title={t('settings.addColumnTitle', { name: shortLabel(def.name) })}
-            >
-              <Icon name="plus" size={13} className="add-col-plus" />
-              <Icon name={columnIconName(def.id)} size={13} />
-              <span>{shortLabel(def.name)}</span>
-              <span className="toolbar-menu-count">{t('settings.addColumn')}</span>
-            </button>
-          ))}
-          {board && (
-            <button
-              type="button"
-              data-fidelity="settings-col-new"
-              className="toolbar-menu-row add-col"
-              onClick={() => openDialog({ action: 'add' })}
-            >
-              <Icon name="plus" size={13} className="add-col-plus" />
-              <span>{t('settings.newColumn')}</span>
-            </button>
-          )}
-          <div className="toolbar-menu-foot">
-            {t('settings.footnote')}
+          <div role="group" aria-labelledby="settings-all">
+            <div id="settings-all" className="settings-scope">{t('settings.allProjects')}</div>
+            <div className="toolbar-menu-head">{t('settings.newCards')}</div>
+            <label className="settings-row" data-fidelity="settings-row">
+              <span>{t('settings.defaultAssigned')}</span>
+              <select
+                data-fidelity="settings-default-assigned"
+                className="toolbar-select"
+                value={assignedForNew(settings.defaultAssigned, team)}
+                onChange={e => onSettingsChange({ defaultAssigned: e.target.value })}
+              >
+                {assignedDefaultOptions(team).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </label>
+            <div className="toolbar-menu-head divided">Done</div>
+            <label className="settings-row">
+              <span>{t('settings.keepInDone')}</span>
+              <select
+                data-fidelity="settings-done-keep"
+                className="toolbar-select"
+                value={doneKeep}
+                onChange={e => chooseDoneKeep(Number(e.target.value))}
+              >
+                {DONE_KEEP_CHOICES.map(n => <option key={n} value={n}>{tn('settings.cardCount', n)}</option>)}
+              </select>
+            </label>
+            <div className="settings-hint">{t('settings.doneHint')}</div>
+            {doneKeepError && <div data-fidelity="settings-done-keep-error" className="settings-hint text-(--prio-high)">{doneKeepError}</div>}
+            <div className="toolbar-menu-head divided">{t('settings.appearance')}</div>
+            <label className="settings-row">
+              <span>{t('settings.theme')}</span>
+              <select
+                data-fidelity="settings-theme"
+                className="toolbar-select"
+                value={settings.theme}
+                onChange={e => onSettingsChange({ theme: e.target.value })}
+              >
+                {THEME_OPTIONS.map(o => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
+              </select>
+            </label>
+            <label className="settings-row">
+              <span>{t('settings.language')}</span>
+              <select
+                data-fidelity="settings-language"
+                className="toolbar-select"
+                value={settings.language}
+                onChange={e => onSettingsChange({ language: e.target.value })}
+              >
+                {languageOptions().map(o => <option key={o.value} value={o.value} lang={o.lang}>{o.label}</option>)}
+              </select>
+            </label>
+            <BoardNameRow name={settings.boardName} onChange={boardName => onSettingsChange({ boardName })} />
+            {/* The header of a touch screen has no room for the name. */}
+            {mobileUx && <div className="settings-hint">{t('settings.boardNameHint')}</div>}
+            {board && <TeamSettings team={team} onSave={onTeamOp} onLateError={onLateError} onDialog={openTeamDialog} />}
           </div>
+          {board && (
+            <div role="group" aria-labelledby="settings-project">
+              <div id="settings-project" className="settings-scope">{t('settings.onlyProject', { project: projectName })}</div>
+              <div className="toolbar-menu-head">{t('settings.extraColumns')}</div>
+              <div className="settings-hint">{t('settings.columnsHint')}</div>
+              {togglableColumns.map(col => {
+                // Counted as in colsToUnhide: a column that is always shown again must not have
+                // a box that can be unticked.
+                const holds = columnHolds(col);
+                const can = columnActions(col, togglableIds);
+                return (
+                  <div key={col.id} className="toolbar-menu-row" data-fidelity="settings-col-row">
+                    <label
+                      className={`toolbar-menu-check${holds ? ' forced' : ''}`}
+                      title={holds?.hint}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!!holds || !hiddenColIds.has(col.id)}
+                        disabled={!!holds}
+                        onChange={() => onToggleColHidden(col.id)}
+                      />
+                      <Icon name={columnIconName(col.id)} size={13} />
+                      <span className="toolbar-menu-name" title={col.name}>{col.name}</span>
+                      {holds && <span className="toolbar-menu-count">{holds.count}</span>}
+                    </label>
+                    {can.rename && (
+                      <button
+                        type="button"
+                        data-column-rename=""
+                        className="settings-col-btn"
+                        onClick={() => openDialog({ action: 'rename', column: col })}
+                        title={t('column.renameNamed', { name: col.name })}
+                        aria-label={t('column.renameNamed', { name: col.name })}
+                      >
+                        <Icon name="pencil" size={13} />
+                      </button>
+                    )}
+                    {can.remove && !holds && (
+                      <button
+                        type="button"
+                        data-column-delete=""
+                        className="settings-col-btn"
+                        onClick={() => openDialog({ action: 'delete', column: col })}
+                        title={t('column.removeNamed', { name: col.name })}
+                        aria-label={t('column.removeNamed', { name: col.name })}
+                      >
+                        <Icon name="trash" size={13} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              {missingColumns.map(def => (
+                <button
+                  key={def.id}
+                  type="button"
+                  data-fidelity="settings-col-add"
+                  className="toolbar-menu-row add-col"
+                  onClick={() => onAddColumn(def.id)}
+                  title={t('settings.addColumnTitle', { name: shortLabel(def.name) })}
+                >
+                  <Icon name="plus" size={13} className="add-col-plus" />
+                  <Icon name={columnIconName(def.id)} size={13} />
+                  <span>{shortLabel(def.name)}</span>
+                  <span className="toolbar-menu-count">{t('settings.addColumn')}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                data-fidelity="settings-col-new"
+                className="toolbar-menu-row add-col"
+                onClick={() => openDialog({ action: 'add' })}
+              >
+                <Icon name="plus" size={13} className="add-col-plus" />
+                <span>{t('settings.newColumn')}</span>
+              </button>
+              <div className="toolbar-menu-foot">
+                {t('settings.footnote')}
+              </div>
+            </div>
+          )}
         </div>,
         document.body
       )}

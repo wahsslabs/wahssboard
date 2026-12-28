@@ -6,7 +6,7 @@
 // protocol on stdout, and one foreign line breaks it. The same goes for what is imported here.
 
 import { dirname, join, resolve } from 'node:path';
-import { couldBeId } from '../../server/team.ts';
+import { asId } from '../../server/team.ts';
 
 // The server when WAHSS_URL is not set.
 export const DEFAULT_BASE_URL = 'http://127.0.0.1:5004';
@@ -33,12 +33,12 @@ export function commentClient(stdinTTY: boolean | undefined, stdoutTTY: boolean 
   return AGENT_ENV.some(name => env[name]) ? 'cli' : 'terminal';
 }
 
-// Which agent writes: the value of X-Wahss-Agent. The server only uses it when the project has an
+// Which agent writes: the value of X-Wahss-Agent. The server only uses it when there is an
 // agent with that id. An agent that is started by another has the variables of both, and then
 // neither is sent. The same for a WAHSS_AGENT that is not in the form of an id.
 export function agentFromEnv(env: Record<string, string | undefined>): string | undefined {
   const own = env.WAHSS_AGENT?.trim();
-  if (own) return couldBeId(own) ? own.toLowerCase() : undefined;
+  if (own) return asId(own) ?? undefined;
   const set = AGENT_ENV.filter(name => env[name] && name !== 'AI_AGENT');
   return set.length === 1 ? AGENT_ID.get(set[0]) : undefined;
 }

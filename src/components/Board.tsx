@@ -27,7 +27,7 @@ import TeamDialog, { type TeamDialogTarget } from './TeamDialog.tsx';
 import ColumnDialog, { type ColumnDialogTarget } from './ColumnDialog.tsx';
 import LooseCardsDialog from './LooseCardsDialog.tsx';
 import { keepBoard, keptBoard } from '../lib/boardKeep.ts';
-import { getBoard, saveBoard, patchCard, archiveCard, createCard, deleteCard, createHeader, createColumn, renameColumn, deleteColumn, applyOps, changeTeam, subscribePauseWait, isWaitingForPause } from '../lib/api.ts';
+import { getBoard, saveBoard, patchCard, archiveCard, createCard, deleteCard, createHeader, createColumn, renameColumn, deleteColumn, applyOps, changeTeam, getTeam, subscribePauseWait, isWaitingForPause } from '../lib/api.ts';
 import * as pendingSaves from '../lib/pendingSaves.ts';
 import type { ItemChange } from '../lib/pendingSaves.ts';
 import { createCardSaver, findCard, type SaveBoard } from '../lib/cardSave.ts';
@@ -41,7 +41,7 @@ import type { BoardFilters } from '../lib/boardFilter.ts';
 import { onShown } from '../lib/onShown.ts';
 import { missingPlanPath, failedRead, oneAtATime, READ_LIMIT_MS } from '../lib/boardRead.ts';
 import { subscribeFailures, failureIn, setFailure } from '../lib/newCardDrafts.ts';
-import { mergeWriteResponse } from '../lib/boardMerge.ts';
+import { mergePoll, mergeWriteResponse } from '../lib/boardMerge.ts';
 import { computeSectionMove, sectionCardIds } from '../../server/section-move.ts';
 import { colsToUnhide, columnHolds } from '../lib/hiddenColumns.ts';
 import { columnActions, columnErrorText, type ColumnOp } from '../lib/columnForm.ts';
@@ -60,6 +60,7 @@ import { assignedForNew } from '../lib/assigned.ts';
 import type { LastWriter } from '../lib/team.ts';
 import { t, tn, rich } from '../lib/i18n.ts';
 import { isFileConflict } from '../lib/serverText.ts';
+import type { Member } from '../../server/team.ts';
 import { TeamContext, useTeam } from '../lib/useTeam.ts';
 
 // The board from GET /api/board and the answers from writes. The server adds more fields
@@ -180,7 +181,7 @@ export default function Board({
   doneKeep: number; onDoneKeepChange: (value: number) => Promise<void>;
   // A name that was refused after its field was gone. Here the message would go with the board, when
   // the user changes project.
-  onNameError: (project: string, message: string) => void;
+  onNameError: (message: string) => void;
   headerActionsEl: HTMLElement | null;
 }) {
   const [board, setBoard] = useState<BoardData | null>(() => keptBoard(projectName));
@@ -266,6 +267,8 @@ export default function Board({
   // it turns off when the pointer is over a card in the column.
   const [hoverColumnId, setHoverColumnId] = useState<string | null>(null);
   const lastSaveRef = useRef(0);
+  // How many times the names were read or changed here (handleTeamOp).
+  const nameChangesRef = useRef(0);
   // Always the latest board. The drag handlers are called many times between renders and
   // would otherwise see an old one.
   const boardRef = useRef<BoardData | null>(null);
@@ -444,7 +447,7 @@ export default function Board({
       if (!local && !loadFailedRef.current && Date.now() - firstAskedRef.current < READ_LIMIT_MS) return;
       const reading = readings.begin(again);
       if (!reading) return;
-      const saves = pendingSaves.getVersion();
+      const saves = pendingSaves.getVersion(), names = nameChangesRef.current;
       try {
         const fresh = await getBoard(projectName);
         if (!reading.isNewest()) return;
@@ -470,15 +473,10 @@ export default function Board({
         if (boardRef.current?.mtime !== local.mtime || pendingSaves.getVersion() !== saves) return;
         // These can change without PLAN.md changing, so they are updated BEFORE the mtime
         // is compared. Otherwise an open tab would never show that the server's code is
-        // old, that a queued write failed, or that the last id has been repaired.
-        if (fresh.server || fresh.repair || fresh.queue) {
-          setBoard(prev => (prev ? {
-            ...prev,
-            ...(fresh.server && { server: fresh.server }),
-            ...(fresh.repair && { repair: fresh.repair }),
-            ...(fresh.queue && { queue: fresh.queue }),
-          } : prev));
-        }
+        // old, that a queued write failed, that the last id has been repaired, or a name that
+        // was changed in another project.
+        const ownNames = nameChangesRef.current !== names;
+        setBoard(prev => mergePoll(prev, fresh, { ownNames }));
         if (Math.abs(fresh.mtime - local.mtime) <= 1 && !isKeptRef.current) return; // no change
         isKeptRef.current = false;
         // `writer` tells whether the change came through the server, from the user or an
@@ -493,7 +491,7 @@ export default function Board({
           setPendingUpdate({ board: fresh });
         } else {
           setPendingUpdate(null);
-          setBoard(fresh);
+          setBoard(prev => (prev ? { ...fresh, team: mergePoll(prev, fresh, { ownNames }).team } : fresh));
         }
       } catch (e: any) {
         // Not in the middle of a drag or a write, as above.
@@ -898,16 +896,26 @@ export default function Board({
     setFocusAfterDialog({ columnId: focusColumnId });
   }
 
-  // A change of the people and agents. Rejected with a finished text and the server's `code`, after
-  // the board has been read again: somebody may be gone from the list.
+  // A change of the people and agents, in every project. PLAN.md is not written. Rejected with a
+  // finished text and the server's `code`, after the list has been read again: somebody may be gone.
   async function handleTeamOp(op: TeamOp, signal?: AbortSignal): Promise<void> {
     try {
-      await runMutation(() => changeTeam(projectName, op, signal), { rethrow: true });
+      const answer = await changeTeam(op, signal);
+      showTeam(answer);
+      const notices = [
+        ...(answer.gained ? [tn('team.gained', answer.gained, { id: answer.member.id })] : []),
+        ...(op.action !== 'rename' && !answer.member.builtIn && answer.unread?.length ? [t('team.unread', { projects: answer.unread.join(', '), id: answer.member.id })] : []),
+      ];
+      if (notices.length) setWriteNotices(notices);
     } catch (e: any) {
-      const fresh = await getBoard(projectName).catch(() => null);
-      if (fresh) setBoard(fresh);
+      const fresh = await getTeam().catch(() => null);
+      if (fresh) showTeam(fresh);
       throw Object.assign(new Error(teamErrorText(e, readTeam((fresh ?? boardRef.current)?.team))), { code: e.body?.code });
     }
+  }
+  function showTeam({ team: list }: { team: Member[] }) {
+    nameChangesRef.current++;
+    setBoard(prev => (prev ? { ...prev, team: list } : prev));
   }
   const [teamDialog, setTeamDialog] = useState<TeamDialogTarget | null>(null);
 
@@ -1228,7 +1236,7 @@ export default function Board({
           projectName={projectName}
           onTeamOp={handleTeamOp}
           onTeamDialog={setTeamDialog}
-          onLateError={message => onNameError(projectName, message)}
+          onLateError={onNameError}
         />,
         headerActionsEl
       )
@@ -1709,7 +1717,6 @@ export default function Board({
       {teamDialog && (
         <TeamDialog
           target={teamDialog}
-          waiting={pauseWait}
           onSubmit={handleTeamOp}
           onDone={() => { setTeamDialog(null); setFocusAfterDialog({ columnId: null }); }}
         />

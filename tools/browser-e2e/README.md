@@ -39,7 +39,7 @@ The scenarios are listed at the top of each file, with the same codes as in the 
 |---|---|
 | `smoke.ts` | The board loads, a card can be opened, saved and moved, and nothing is fetched from outside the server. |
 | `foreign-file.ts` | A `PLAN.md` or `PLAN-ARCHIVE.md` written by someone else cannot run code, fetch anything or insert elements the format does not have. |
-| `agent-names.ts` | The people and agents in `PLAN.md` have their names everywhere on the board, and are changed in Settings. |
+| `agent-names.ts` | The people and agents in `config.json` have their names everywhere on the board, and are changed in Settings. |
 | `appearance.ts` | The contrast of grey text, the icons, and how unsaved and locked rows look. |
 | `archive-409.ts` | Archiving when the file has changed, and how drafts are kept, restored and discarded. |
 | `card-move.ts` | Moving a card with the menu instead of dragging, also with the keyboard only. |

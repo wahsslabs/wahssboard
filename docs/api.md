@@ -37,7 +37,7 @@ curl -s -X POST http://127.0.0.1:5004/api/cards/my-project \
 | Header | Value |
 |---|---|
 | `X-Wahss-Client` | `cli` (recorded as `code`), `terminal` (a person at the command line), `chat` or `cowork`. Anything else, or nothing, is recorded as the person at the board. It is a label, not a proof |
-| `X-Wahss-Agent` | The id of the agent that writes, for example `codex`. A comment is signed with it if the project has an agent with that id in [`team`](#people-and-agents). It cannot be a person |
+| `X-Wahss-Agent` | The id of the agent that writes, for example `codex`. A comment is signed with it if there is an agent with that id in [`team`](#people-and-agents). It cannot be a person |
 | `X-Wahss-Lock-Id` | The id of a lock you hold, so that your own changes go through |
 | `X-Wahss-Force` | `1` writes past a lock that has been abandoned |
 | `X-Wahss-Wait` | `1` says that you will wait for the lock. The board then tells the person that somebody wants to write |
@@ -46,16 +46,16 @@ curl -s -X POST http://127.0.0.1:5004/api/cards/my-project \
 
 - **A field that belongs to another call**, for example `markdown` when you create a card, is refused with `400`, and nothing is saved. The message lists what the call takes. `null`, `""` and `false` are let through.
 - **Unknown fields** in a body are refused for `X-Wahss-Client: cli` and ignored for everyone else. Check your spelling against `writeFields` in `GET /api/projects`, which lists the fields the running server accepts for each kind of write.
-- **`mtime`** is optional on every write except repair. Send the `mtime` you got when you read the board, and the write is refused with `409` if the file has changed since. For `X-Wahss-Client: cli` it is only checked by `PUT /api/board/:project` and repair.
+- **`mtime`** is optional on every write except repair and the calls for [people and agents](#people-and-agents), which do not take it. Send the `mtime` you got when you read the board, and the write is refused with `409` if the file has changed since. For `X-Wahss-Client: cli` it is only checked by `PUT /api/board/:project` and repair.
 - **Without `mtime` the last write wins.** Nothing is checked for a new title, a new `description`, other fields, a move, archiving, a renamed column or a whole layout: what somebody else saved after you read it is replaced. Send `mtime` with all of these. A new `markdown`, and a change to a comment or an item, are protected by their keys instead.
-- **The `DELETE` calls for a card, a column and a person or an agent take no `mtime`.** A card is deleted as it is now, also if it has changed since you read it. To protect it, send a `delete` operation to `POST /api/apply/:project` with `mtime`. A column is only deleted while it is empty, and a person or an agent while no card outside Done needs it.
+- **The `DELETE` calls for a card and a column take no `mtime`.** A card is deleted as it is now, also if it has changed since you read it. To protect it, send a `delete` operation to `POST /api/apply/:project` with `mtime`. A column is only deleted while it is empty.
 - **A card without an id of its own**, written by hand, gets one from its title. If another card has the same title or id, that id could come to mean the other card. Every write to such a card is refused with `409` and the code `card-id-shared`. If no other card has it, only a change that would give the card another id is refused, such as a new title: `400` and the code `id-would-change`. [Repair](#repair) the file, and read the board again.
 
 ## Endpoints
 
 | Method and path | Body | Does |
 |---|---|---|
-| `GET /api/projects` | | The projects with `counts` per column, `due` and [`team`](#people-and-agents), and also `writeFields`, `allowedHtmlTags` and `restartCommand` |
+| `GET /api/projects` | | The projects with `counts` per column and `due`, and also [`team`](#people-and-agents), `writeFields`, `allowedHtmlTags` and `restartCommand` |
 | `POST /api/projects` | `dir`, `name` | Adds a folder as a project, like `wahss init`. `dir` is an absolute path. If `PLAN.md` was already there, `repair.idIssues` is the number of cards and headings to [repair](#repair) |
 | `GET /api/board/:project` | | The board: `columns` with their cards, `mtime`, `due`, `team`, `locks`, `queue` and more |
 | `PUT /api/board/:project` | `columns`, `mtime`, `skipAutoArchive` | [The whole layout](#the-whole-layout) |
@@ -70,9 +70,10 @@ curl -s -X POST http://127.0.0.1:5004/api/cards/my-project \
 | `POST /api/columns/:project` | `name`, `before`, `columnId`, `mtime` | Adds a [column](#columns) |
 | `PATCH /api/columns/:project/:columnId` | `name`, `mtime` | Renames a column |
 | `DELETE /api/columns/:project/:columnId` | | Deletes an empty column |
-| `POST /api/team/:project` | `kind`, `name`, `id`, `mtime` | Adds a [person or an agent](#people-and-agents) |
-| `PATCH /api/team/:project/:id` | `name`, `mtime` | Changes the name |
-| `DELETE /api/team/:project/:id` | | Deletes somebody who has no cards outside Done |
+| `GET /api/team` | | The [people and agents](#people-and-agents) |
+| `POST /api/team` | `kind`, `name`, `id` | Adds a person or an agent |
+| `PATCH /api/team/:id` | `name` | Changes the name |
+| `DELETE /api/team/:id` | | Deletes somebody who has no cards outside Done |
 | `POST /api/doc-title/:project` | `title`, `file`, `mtime` | Changes the first line of `PLAN.md` (`"file": "plan"`) or `PLAN-ARCHIVE.md` (`"archive"`) |
 | `GET /api/archive/:project` | | `PLAN-ARCHIVE.md` as it is, as `text/markdown`. Windows line endings become LF. The header `X-Wahss-Archive` has the name of the file, which is `ARCHIVE.md` in a project [from an earlier version](format.md#the-archive). `404` if there is none |
 | `GET /api/prune/:project` | | What [pruning the archive](#prune-the-archive) would remove |
@@ -149,7 +150,7 @@ The meaning of the fields, the text and the ids is described in [the file format
 | `markdown` | Only on a change. The whole text as it should stand in the file, for a card where `markdown` is not `null`. Only the lines that differ are written. `""` empties the text. Not together with the other fields for the text or the checklist |
 | `markdownKey` | Required with `markdown`: the card's `markdownKey` when you read the text. If the text has changed since then, the answer is `409` with the code `markdown-changed`, and nothing is saved |
 | `prependBody`, `appendBody` | Only on a change. Adds text before or after what is there |
-| `type`, `value`, `size`, `assigned`, `planned` | The fields. `""` or `null` clears one. `assigned` takes an id or a name in [`team`](#people-and-agents), and the id is saved. `priority` is another name for `value` |
+| `type`, `value`, `size`, `assigned`, `planned` | The fields. `""` or `null` clears one. `assigned` takes an id or a name in [`team`](#people-and-agents), and the id is saved. The value that the card already has is also accepted. `priority` is another name for `value` |
 | `column` | A column's id or name |
 | `position` | A number, **where 0 is the top**. Section headings count |
 | `section` | The title of a section heading. The card goes last under it. Not together with `position` |
@@ -201,27 +202,29 @@ Read the id in the answer's `column`. Do not work it out from the name.
 
 ## People and agents
 
-`GET /api/board/:project` has everybody who can take a card in `team`:
+The list is the same in every project. It is saved in [`~/.wahss/config.json`](format.md#people-and-agents), not in `PLAN.md`. `GET /api/team` has everybody who can take a card:
 
 ```json
-[
-  { "id": "human", "kind": "person", "name": "Robin", "builtIn": true },
-  { "id": "code", "kind": "agent", "name": null, "builtIn": true },
-  { "id": "codex", "kind": "agent", "name": "Codex", "builtIn": false }
-]
+{
+  "team": [
+    { "id": "human", "kind": "person", "name": "Robin", "builtIn": true, "cards": 2 },
+    { "id": "code", "kind": "agent", "name": null, "builtIn": true, "cards": 5 },
+    { "id": "codex", "kind": "agent", "name": "Codex", "builtIn": false, "cards": 0 }
+  ],
+  "unread": []
+}
 ```
 
-`human`, `code`, `chat` and `design` are always there, and `name` is `null` for one that has none. `GET /api/projects` has only those with a name, without `builtIn`, and `null` if the plan cannot be read. The names stand in [`PLAN.md`](format.md#people-and-agents).
+`human`, `code`, `chat` and `design` are always there, and `name` is `null` for one that has none. `cards` is the number of cards outside Done in all projects. `unread` names the projects whose `PLAN.md` cannot be read now, so their cards are not counted. `GET /api/projects` and `GET /api/board/:project` have the same list in `team`, without `cards`.
 
 - **Add:** `{ "kind": "agent", "name": "Codex" }`. The id is made from the name, or is the one in `id`.
-  A refusal has a `code` and its values in `params`.
-  `409` if cards already have that id, or the name, from somebody who was deleted. They are in `cards`. Send the word they have as `id` to give them to the new one.
+  `409` if cards already have the id that was made from the name. They are in `cards`. Send it as `id` to give them to the new one.
 - **Rename:** `{ "name": "Codex in the cloud" }`. The id stays.
-- **Delete:** no body. `409` lists the cards that stop it in `cards`, with `id`, `title` and `column`. `human`, `code`, `chat` and `design` only lose their name.
+- **Delete:** no body. `409` lists the cards that stop it in `cards`, with `project`, `id`, `title` and `column`. `human`, `code`, `chat` and `design` only lose their name.
 
-`:id` can also be the name. Encode it for the URL. The answer has the changed one in `member`, and the new `team`. `gained` is how many cards already had the name or the id and now belong to that person or agent: `{ "open": 2, "done": 1 }`, where `open` is outside Done.
+`:id` can also be the name. Encode it for the URL. The answer has the changed one in `member`, the new `team` and `unread`. When you add somebody with an `id` that cards already have, `gained` is the number of those cards in all projects, Done included. It is left out when there are none. A refusal has a `code` and its values in `params`. A pause never stops these calls.
 
-A card's `assigned` is the id, also when its line in the file has the name. A value that nobody in `team` has is given as it stands, with a warning.
+A card's `assigned` is the id. A value in the form of an id is given in lower case, without a warning, also when `team` does not have it. Anything else is given as it stands, with a warning.
 
 ## Status codes
 
@@ -267,7 +270,7 @@ Every answer also has some of `ok`, `project`, `path`, `mtime`, `writer`, `card`
 
 A project is paused while it commits, so that nothing is written in the middle. `POST /api/pause/:project` starts a pause of `ttlSeconds` (600 if you leave it out, at most 1800) and returns `holder`, which you use to release it. The project is paused until every holder has released it or its time is out.
 
-During a pause every write gets `423` with `pause`. A client that cannot wait sends `X-Wahss-Defer: 1` to `POST /api/apply/:project`. The change is then checked and queued, and the answer is `202` with `queueId`. **It is not saved yet.** It is saved when the pause is released, before any later change.
+During a pause every write to the project gets `423` with `pause`. [People and agents](#people-and-agents) are not in a project and can still be changed. A client that cannot wait sends `X-Wahss-Defer: 1` to `POST /api/apply/:project`. The change is then checked and queued, and the answer is `202` with `queueId`. **It is not saved yet.** It is saved when the pause is released, before any later change.
 
 `GET /api/queue/:project` shows what happened. Each entry has `queueId` and `status`:
 

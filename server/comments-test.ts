@@ -15,6 +15,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { parsePlan, serializePlan } from './parser.ts';
+import { readTeam } from './team.ts';
 import { patchCardCore } from './patch-core.ts';
 import { createCardCore } from './create-card.ts';
 import { deleteColumn } from './column-ops.ts';
@@ -52,7 +53,7 @@ const deps: any = { columnNotFoundMsg: () => ({ error: 'x' }), sectionNotFoundMs
 const patch = (text: string, body: Record<string, any>, id = 'x1'): any => {
   const parsed = parsePlan(text);
   const foundCard = parsed.columns.flatMap(c => c.cards).find(c => c.id === id)!;
-  return patchCardCore({ parsed, cardId: id, foundCard, body, projectName: 'P', deps });
+  return patchCardCore({ team: readTeam(), parsed, cardId: id, foundCard, body, projectName: 'P', deps });
 };
 const cardOf = (text: string, id: string) => parsePlan(text).columns.flatMap(c => c.cards).find(c => c.id === id)!;
 
@@ -206,7 +207,7 @@ const cardOf = (text: string, id: string) => parsePlan(text).columns.flatMap(c =
   eq([cardOf(replaced.out, 'x1').description, cardOf(replaced.out, 'x1').markdown], [FAKE, null], 'forgery: the text is shown as it was written and can be edited');
   eq(patch(replaced.out, { description: FAKE }).out, replaced.out, 'forgery: the same text again changes no byte');
   const newCard = createCardCore({
-    path: '/x', projectName: 'P', parsed: parsePlan(oneLine), body: { title: 'New', description: FAKE, column: 'doing' },
+    team: readTeam(), path: '/x', projectName: 'P', parsed: parsePlan(oneLine), body: { title: 'New', description: FAKE, column: 'doing' },
     req: { headers: {} }, deps, deferWrite: true,
   }) as any;
   const card = parsePlan(newCard.out).columns.find(c => c.id === 'doing')!.cards[0];

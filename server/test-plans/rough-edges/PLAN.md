@@ -2,15 +2,6 @@
 
 Everything here is something a person or a tool has written by mistake. The plan must still be readable, and nothing may change when it is saved.
 
-- **Agent bot:** The first of two
-- **Agent bot:** Bot
-- **Agent Codex:** An id in upper case
-<!-- - **Agent old:** Old -->
-
-```
-- **Person example:** Only an example
-```
-
 ## Backlog
 
 ### Same field twice
@@ -35,9 +26,10 @@ Copied from the card above and never changed.
 - **Id:** rough-2
 
 ### Values that do not fit
-Four fields, four mistakes.
+Five fields, five mistakes.
 - **Value:** high (ask first)
 - **Type:** chore
+- **Assigned:** Kim Berg
 - **Added:** 2033-01-04 (about)
 - **Planned:** next week
 - **Id:** rough-3
@@ -46,6 +38,7 @@ Four fields, four mistakes.
 The names are right, the values are not.
 - **Värde:** Hög
 - **Type:** Bug
+- **Assigned:** Codex
 - **Id:** rough-4
 > - **2033-01-05 10:15:30+01:00 gpt-5.2 (edited 2033-01-05 10:20Z code_x; pinned):** Written by another tool.
 

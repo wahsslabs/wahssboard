@@ -853,10 +853,10 @@ if (CONFIG_ROOT.length) {
   const wrongField = theCard(p, 'The word on the wrong field');
   checks.push([wrongField.type === 'hög' && wrongField.size === 'människa', 'value words on Type and Size are not translated']);
   const own = [theCard(p, 'The object\'s word'), theCard(p, 'More own word')];
-  checks.push([JSON.stringify(own.map(k => [k.priority, k.assigned])) === JSON.stringify([['constructor', '__proto__'], ['toString', 'hasOwnProperty']]),
-    'names on Object.prototype as a value: the model gives the raw value as text']);
-  checks.push([own.every(k => k.warningCodes.map(w => w.code).join() === 'warn-value,warn-assigned'),
-    'names on Object.prototype as a value: they give a warning as unknown values']);
+  checks.push([JSON.stringify(own.map(k => [k.priority, k.assigned])) === JSON.stringify([['constructor', '__proto__'], ['toString', 'hasownproperty']]),
+    'names on Object.prototype as a value: the model gives text, and an assignee that can be an id in lower case']);
+  checks.push([own.map(k => k.warningCodes.map(w => w.code).join()).join(' | ') === 'warn-value,warn-assigned | warn-value',
+    'names on Object.prototype as a value: they give a warning, except for an assignee that can be an id']);
   const blank = theCard(p, 'Whitespace');
   checks.push([blank.type === 'bug' && blank.priority === 'high' && blank.assigned === 'human',
     'spaces around key and value: the fields are read']);

@@ -203,29 +203,29 @@
     {
       "name": "allowedHtmlTags is missing in the response",
       "file": "server/index.ts",
-      "from": "  res.json({ projects: out, restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: ALLOWED_HTML_TAGS });",
-      "to": "  res.json({ projects: out, restartCommand: restartCommand(), writeFields: WRITE_FIELDS });",
+      "from": "  res.json({ projects: out, team: readTeam(cfg.team), restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: ALLOWED_HTML_TAGS });",
+      "to": "  res.json({ projects: out, team: readTeam(cfg.team), restartCommand: restartCommand(), writeFields: WRITE_FIELDS });",
       "command": "node server/e2e-write-test.ts"
     },
     {
       "name": "the list of tags is a copy by hand that has drifted",
       "file": "server/index.ts",
-      "from": "  res.json({ projects: out, restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: ALLOWED_HTML_TAGS });",
-      "to": "  res.json({ projects: out, restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: ['br', 'strong', 'em', 'ul', 'ol', 'li', 's', 'u'] });",
+      "from": "  res.json({ projects: out, team: readTeam(cfg.team), restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: ALLOWED_HTML_TAGS });",
+      "to": "  res.json({ projects: out, team: readTeam(cfg.team), restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: ['br', 'strong', 'em', 'ul', 'ol', 'li', 's', 'u'] });",
       "command": "node server/e2e-write-test.ts"
     },
     {
       "name": "the list of tags has more than the sanitizer accepts",
       "file": "server/index.ts",
-      "from": "  res.json({ projects: out, restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: ALLOWED_HTML_TAGS });",
-      "to": "  res.json({ projects: out, restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: [...ALLOWED_HTML_TAGS, 'div'] });",
+      "from": "  res.json({ projects: out, team: readTeam(cfg.team), restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: ALLOWED_HTML_TAGS });",
+      "to": "  res.json({ projects: out, team: readTeam(cfg.team), restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: [...ALLOWED_HTML_TAGS, 'div'] });",
       "command": "node server/e2e-write-test.ts"
     },
     {
       "name": "the list of tags is empty, as if no HTML were allowed",
       "file": "server/index.ts",
-      "from": "  res.json({ projects: out, restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: ALLOWED_HTML_TAGS });",
-      "to": "  res.json({ projects: out, restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: [] });",
+      "from": "  res.json({ projects: out, team: readTeam(cfg.team), restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: ALLOWED_HTML_TAGS });",
+      "to": "  res.json({ projects: out, team: readTeam(cfg.team), restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: [] });",
       "command": "node server/e2e-write-test.ts"
     },
     {
@@ -1554,8 +1554,8 @@
     {
       "name": "repair: allowed during a pause",
       "file": "server/index.ts",
-      "from": "new Set(['pause'])",
-      "to": "new Set(['pause', 'repair'])",
+      "from": "new Set(['pause', 'team'])",
+      "to": "new Set(['pause', 'team', 'repair'])",
       "command": "node server/e2e-write-test.ts"
     },
     {
@@ -3220,8 +3220,8 @@
     {
       "name": "fields, new card: assigned is stored as it was sent",
       "file": "server/create-card.ts",
-      "from": "    const a = assigneeId(parsed.team, aRes.value);",
-      "to": "    const a = assigneeId(parsed.team, aRes.value) === null ? null : aRes.value.toLowerCase();",
+      "from": "    const a = assigneeId(team, aRes.value);",
+      "to": "    const a = assigneeId(team, aRes.value) === null ? null : aRes.value.toLowerCase();",
       "command": "node server/create-card-test.ts"
     },
     {
@@ -7323,13 +7323,6 @@
       "command": "node server/plan-race-test.ts"
     },
     {
-      "name": "write: a change of the team overwrites what somebody saved after the read",
-      "file": "server/index.ts",
-      "from": "replaceProjectFile(ctx.path, r.out, ctx.was);",
-      "to": "replaceProjectFile(ctx.path, r.out, readProjectVersion(ctx.path));",
-      "command": "node server/plan-race-test.ts"
-    },
-    {
       "name": "write: a new title overwrites what somebody saved after the read",
       "file": "server/index.ts",
       "from": "replaceProjectFile(path, out, ctx.was);",
@@ -7426,13 +7419,6 @@
       "from": "    notMoved(e);\n    return",
       "to": "    throw e;\n    return",
       "command": "node server/archive-file-test.ts"
-    },
-    {
-      "name": "doc-title: a title hides the names of the team",
-      "file": "server/index.ts",
-      "from": "k.id)]), team]);",
-      "to": "k.id)])]);",
-      "command": "node server/team-e2e-test.ts"
     },
     {
       "name": "prune: the programs of a repository inside a cloned one are run",
@@ -7855,63 +7841,42 @@
       "command": "node server/ignored-input-test.ts"
     },
     {
-      "name": "team, I1: a built-in one without a line gets a name",
+      "name": "team, I1: a built-in one without an entry gets a name",
       "file": "server/team.ts",
       "from": "name: null, builtIn: true }]));",
       "to": "name: id, builtIn: true }]));",
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team, I3: a line in an HTML comment is read",
+      "name": "team, I3: a name in config.json is only checked when it is written",
       "file": "server/team.ts",
-      "from": "mask[i] || fenced[i]);",
-      "to": "fenced[i]);",
+      "from": "|| nameProblem(name) !== null ||",
+      "to": "|| typeof name !== 'string' ||",
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team, I3: a line in a code block is read",
-      "file": "server/team.ts",
-      "from": "mask[i] || fenced[i]);",
-      "to": "mask[i]);",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team: a fence in an HTML comment opens a code block",
-      "file": "server/team.ts",
-      "from": "(mask[i] ? '' : line)",
-      "to": "line",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, I4: the name is only checked when it is written",
-      "file": "server/team.ts",
-      "from": "idError(id) !== null || nameError(name) !== null",
-      "to": "idError(id) !== null",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, I4: invisible characters are allowed in a name",
+      "name": "team, I3: invisible characters are allowed in a name",
       "file": "server/team.ts",
       "from": " && !INVISIBLE_RE.test(clean)",
       "to": "",
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team, I4: any character is allowed in a name",
+      "name": "team, I3: any character is allowed in a name",
       "file": "server/team.ts",
       "from": "NAME_RE.test(clean) && ",
       "to": "",
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team, I4: a name can have any length",
+      "name": "team, I3: a name can have any length",
       "file": "server/team.ts",
       "from": "if ([...clean].length > NAME_MAX)",
       "to": "if (false)",
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team: a line can make human an agent",
+      "name": "team, I7: an entry can make human an agent",
       "file": "server/team.ts",
       "from": "if (own !== null && own !== kind) return null;",
       "to": "",
@@ -7932,24 +7897,24 @@
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team: of two lines with the same id the first is read",
+      "name": "team: of two entries with the same id the first is read",
       "file": "server/team.ts",
       "from": "byId.set(member.id, member);",
       "to": "if (!byId.get(member.id)?.name) byId.set(member.id, member);",
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team, I5: a name goes before an id",
+      "name": "team, I4: a name goes before an id",
       "file": "server/team.ts",
-      "from": "  if (ids.has(id)) return id;\n  return names.get(nameKey(value)) ?? null;",
-      "to": "  return names.get(nameKey(value)) ?? (ids.has(id) ? id : null);",
+      "from": "if (team.some(m => m.id === id)) return id;",
+      "to": "if (team.some(m => m.id === id) && !team.some(m => m.id !== id && m.name !== null && nameKey(m.name) === nameKey(value))) return id;",
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team, I5: a name that two have means the first of them",
+      "name": "team, I4: a name that two have means the first of them",
       "file": "server/team.ts",
-      "from": "found.names.has(nameKey(name)) ? null : id",
-      "to": "found.names.get(nameKey(name)) ?? id",
+      "from": "named.length === 1 ? named[0].id",
+      "to": "named.length > 0 ? named[0].id",
       "command": "node server/team-test.ts"
     },
     {
@@ -7981,108 +7946,24 @@
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team, repair: a line that is almost right is not mentioned",
-      "file": "server/team.ts",
-      "from": "if (hidden[at] || !NEAR_RE.test(line)) return [];",
-      "to": "return [];",
-      "command": "node server/team-test.ts"
+      "name": "team, I5: cards are only looked for in the first column",
+      "file": "server/index.ts",
+      "from": "of parsePlan(readProjectFile(expandPath(path))).columns) {",
+      "to": "of parsePlan(readProjectFile(expandPath(path))).columns.slice(0, 1)) {",
+      "command": "node server/team-e2e-test.ts"
     },
     {
-      "name": "team, repair: a line in a comment or a code block is mentioned",
-      "file": "server/team.ts",
-      "from": "if (hidden[at] || !NEAR_RE.test(line))",
-      "to": "if (!NEAR_RE.test(line))",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, repair: two lines with the same id are not mentioned",
-      "file": "server/team.ts",
-      "from": "return last > at ? problem(",
-      "to": "return false && last > at ? problem(",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, I2: the result is not checked before the write",
+      "name": "team, I5: a card in Done stops a removal",
       "file": "server/team-ops.ts",
-      "from": "  if (wrong) return fail(500, `the list was not changed: ${wrong}. Nothing was saved`);\n",
-      "to": "",
+      "from": "cardsOf(cards.filter(k => k.column !== 'done'), member.id)",
+      "to": "cardsOf(cards, member.id)",
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team, I2: the check does not look at the cards",
+      "name": "team, I5: a card outside Done does not stop a removal",
       "file": "server/team-ops.ts",
-      "from": "if (body(after) !== body(before))",
-      "to": "if (false)",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, I2: the check does not look at the header",
-      "file": "server/team-ops.ts",
-      "from": "was.text !== is.text || ",
-      "to": "",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, I2: the check allows any number of blank lines",
-      "file": "server/team-ops.ts",
-      "from": " || Math.abs(was.blank - is.blank) > 1",
-      "to": "",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, I2: the check does not look at the list",
-      "file": "server/team-ops.ts",
-      "from": "if (JSON.stringify(after.team) !== JSON.stringify(expected))",
-      "to": "if (false)",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, I7: cards are only looked for in the first column",
-      "file": "server/team-ops.ts",
-      "from": "if (column.id === 'done') return;",
-      "to": "if (c > 0) return;",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, I7: a card in Done stops a change",
-      "file": "server/team-ops.ts",
-      "from": "    if (column.id === 'done') return;\n",
-      "to": "",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, I7: a card that would lose its assignee does not stop the change",
-      "file": "server/team-ops.ts",
-      "from": "  if (lost.length) {",
+      "from": "  if (left.length) {",
       "to": "  if (false) {",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, I7: only an assignee that is gone counts, not one that changes",
-      "file": "server/team-ops.ts",
-      "from": "now !== was || !after.team",
-      "to": "!after.team",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, add: the line is written where it is not read",
-      "file": "server/team-ops.ts",
-      "from": "return hiddenLines(out.slice(0, end + added.length))[at + added.indexOf(line)] ? null : out;",
-      "to": "return out;",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, add: the line goes between a line and its text",
-      "file": "server/team-ops.ts",
-      "from": "endOfItem(lines, last.at, end)",
-      "to": "last.at + 1",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team: a byte order mark counts as a blank line",
-      "file": "server/team-ops.ts",
-      "from": "/^[ \\t]*$/.test(line)",
-      "to": "line.trim() === ''",
       "command": "node server/team-test.ts"
     },
     {
@@ -8107,60 +7988,25 @@
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team: one of two lines with the same id is changed",
+      "name": "team, delete: one of two entries with the same id stays",
       "file": "server/team-ops.ts",
-      "from": "if (own.length > 1)",
-      "to": "if (false)",
+      "from": "entries.filter(entry => readEntry(entry)?.id !== member.id)",
+      "to": "entries.toSpliced(entries.findIndex(entry => readEntry(entry)?.id === member.id), 1)",
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team, delete: the text of a line is left to another",
-      "file": "server/team-ops.ts",
-      "from": "if (endOfItem(lines, at, end) > at + 1)",
-      "to": "if (false)",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, delete: the blank line stays",
-      "file": "server/team-ops.ts",
-      "from": " lines.splice(at, 1);\n  const left",
-      "to": " {}\n  const left",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team: a card gets the name and not the id in the model",
+      "name": "team, I1: an id that is not built in gives a warning on the card",
       "file": "server/parser.ts",
-      "from": "return assigneeId(team, raw) ?? raw;",
-      "to": "return canonicalFieldValue('Assigned', raw) ?? raw;",
+      "from": "asId(card.assigned) === null",
+      "to": "!['human', 'code', 'chat', 'design'].includes(card.assigned)",
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team: somebody in the list gives a warning on the card",
-      "file": "server/parser.ts",
-      "from": "if (!inTeam(team, norm)) {",
-      "to": "if (!team.some(m => m.builtIn && m.id === norm)) {",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, I5: a changed card stores the name",
+      "name": "team, I4: a changed card stores the name",
       "file": "server/patch-core.ts",
-      "from": "const canonical = typeof a === 'string' ? assigneeId(parsed.team, a) : null;",
-      "to": "const canonical = typeof a === 'string' && assigneeId(parsed.team, a) !== null ? a : null;",
+      "from": "foundCard.assigned : assigneeId(team, a);",
+      "to": "foundCard.assigned : assigneeId(team, a) === null ? null : a;",
       "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team: PATCH does not compare mtime",
-      "file": "server/index.ts",
-      "from": "  if (rejectUnknownFields(req, res, 'team.rename')) return;\n  const ctx = withPlan(req, res);",
-      "to": "  if (rejectUnknownFields(req, res, 'team.rename')) return;\n  const ctx = withPlan(req, res, { mtimeMode: 'none' });",
-      "command": "node server/team-e2e-test.ts"
-    },
-    {
-      "name": "team: POST does not compare mtime",
-      "file": "server/index.ts",
-      "from": "  if (rejectUnknownFields(req, res, 'team.create')) return;\n  const ctx = withPlan(req, res);",
-      "to": "  if (rejectUnknownFields(req, res, 'team.create')) return;\n  const ctx = withPlan(req, res, { mtimeMode: 'none' });",
-      "command": "node server/team-e2e-test.ts"
     },
     {
       "name": "team: a card that is sent back with its id is refused",
@@ -8177,18 +8023,11 @@
       "command": "node server/team-e2e-test.ts"
     },
     {
-      "name": "team: the warning on every card has the whole list",
+      "name": "team: a message has the whole of a long list",
       "file": "server/team.ts",
       "from": "const SHOWN = 20;",
       "to": "const SHOWN = Infinity;",
       "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team: the whole list is gone through for every card",
-      "file": "server/team.ts",
-      "from": "    lookups.set(team, found);\n",
-      "to": "",
-      "command": "node server/linear-time-test.ts"
     },
     {
       "name": "team: a curly apostrophe makes another name",
@@ -8219,81 +8058,25 @@
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team, I8: somebody new gets the cards of somebody who is gone",
+      "name": "team, I6: somebody new gets the cards of somebody who is gone",
       "file": "server/team-ops.ts",
-      "from": "  if (inherited) return inherited;\n",
-      "to": "",
+      "from": "  if (inherited.length && !given) {",
+      "to": "  if (false) {",
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team, I8: an id that was asked for is refused too",
+      "name": "team, I6: an id that was asked for is refused too",
       "file": "server/team-ops.ts",
-      "from": "couldBeId(word) && word !== askedFor",
-      "to": "couldBeId(word)",
+      "from": "if (inherited.length && !given)",
+      "to": "if (inherited.length)",
       "command": "node server/team-test.ts"
     },
     {
-      "name": "team, I8: any id that was asked for is a yes",
-      "file": "server/team-ops.ts",
-      "from": "couldBeId(word) && word !== askedFor",
-      "to": "couldBeId(word) && !askedFor",
+      "name": "team, I1: an assignee that cannot be an id is never a warning",
+      "file": "server/parser.ts",
+      "from": "card.assigned && asId(card.assigned) === null",
+      "to": "false",
       "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, I8: a name written by hand counts as an old id",
-      "file": "server/team-ops.ts",
-      "from": "couldBeId(word) && word !== askedFor",
-      "to": "word !== askedFor",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, I8: the advice leaves out the name",
-      "file": "server/team-ops.ts",
-      "from": "${byName ? 'another name, and' : '--id with'}",
-      "to": "${'--id with'}",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team, delete: a line with a tab goes along",
-      "file": "server/team-ops.ts",
-      "from": "&& lines[at] === ''",
-      "to": "&& isBlank(lines[at])",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "repair: an old assignee in Done is a warning",
-      "file": "server/repair-ids.ts",
-      "from": ".filter(w => w !== old)",
-      "to": "",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "repair: an unknown assignee is never a warning",
-      "file": "server/repair-ids.ts",
-      "from": "col === 'done' ? card.warnings",
-      "to": "true ? card.warnings",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "during a commit, an unknown assignee on a new card gets no advice",
-      "file": "server/create-card.ts",
-      "from": "notFound: true, error: unknownAssignee",
-      "to": "error: unknownAssignee",
-      "command": "node server/team-e2e-test.ts"
-    },
-    {
-      "name": "during a commit, an unknown assignee on a changed card gets no advice",
-      "file": "server/patch-core.ts",
-      "from": "notFound: typeof a === 'string', ",
-      "to": "",
-      "command": "node server/team-e2e-test.ts"
-    },
-    {
-      "name": "during a commit, an assignee that is no text gets the advice to wait",
-      "file": "server/patch-core.ts",
-      "from": "notFound: typeof a === 'string', ",
-      "to": "notFound: true, ",
-      "command": "node server/team-e2e-test.ts"
     },
     {
       "name": "output: the C1 characters are written raw",
@@ -8371,55 +8154,6 @@
       "from": "if (hasControl(shown)) {",
       "to": "if (false) {",
       "command": "node server/visible-output-test.ts"
-    },
-    {
-      "name": "team: the cards in Done are counted with the others",
-      "file": "server/team-ops.ts",
-      "from": "gained[column.id === 'done' ? 'done' : 'open']++",
-      "to": "gained.open++",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team: cards that were already theirs are counted as new",
-      "file": "server/team-ops.ts",
-      "from": "before.team.some(m => m.id === assigned) || after.columns",
-      "to": "after.columns",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team: a new line ends up in a comment that starts in the last item",
-      "file": "server/team-ops.ts",
-      "from": "    inBlock = hidden[i];\n",
-      "to": "",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "team: the comment below the last item belongs to it",
-      "file": "server/team-ops.ts",
-      "from": "    inBlock &&= hidden[i];\n",
-      "to": "    inBlock = hidden[i];\n",
-      "command": "node server/team-test.ts"
-    },
-    {
-      "name": "wahss team: nothing is said about the cards that came along",
-      "file": "bin/wahss.ts",
-      "from": "if (!gained || gained.open + gained.done === 0) return;",
-      "to": "if (gained) return;",
-      "command": "node server/team-e2e-test.ts"
-    },
-    {
-      "name": "team: the API does not say what cards came along",
-      "file": "server/index.ts",
-      "from": "    gained: r.gained,\n",
-      "to": "",
-      "command": "node server/team-e2e-test.ts"
-    },
-    {
-      "name": "team: an item directly after a comment in the last one belongs to it",
-      "file": "server/team-ops.ts",
-      "from": "    inBlock &&= hidden[i];\n",
-      "to": "",
-      "command": "node server/team-test.ts"
     },
     {
       "name": "output: bytes are read as latin1",
@@ -8583,7 +8317,7 @@
       "command": "node server/client-state-test.ts"
     },
     {
-      "name": "signature, I6: an agent can sign as a person",
+      "name": "signature, I7: an agent can sign as a person",
       "file": "server/team.ts",
       "from": "m.kind === 'agent' && m.id === id",
       "to": "m.id === id",
@@ -8606,8 +8340,8 @@
     {
       "name": "signature: a batch does not say which agent it is",
       "file": "server/apply.ts",
-      "from": "commentStamp(req, parsed.team, now)",
-      "to": "commentStamp({ headers: { ...req.headers, 'x-wahss-agent': undefined } }, parsed.team, now)",
+      "from": "commentStamp(req, team, now)",
+      "to": "commentStamp({ headers: { ...req.headers, 'x-wahss-agent': undefined } }, team, now)",
       "command": "node server/team-e2e-test.ts"
     },
     {
@@ -8634,7 +8368,7 @@
     {
       "name": "signature: WAHSS_AGENT with other letters is sent",
       "file": "bin/lib/client-rules.ts",
-      "from": "couldBeId(own) ? own.toLowerCase() : undefined",
+      "from": "asId(own) ?? undefined",
       "to": "own.toLowerCase()",
       "command": "node server/team-e2e-test.ts"
     },
@@ -8644,6 +8378,174 @@
       "from": "...errorBody(r), ...(r.cards",
       "to": "error: r.error, ...(r.cards",
       "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team, I1: an id in upper case stays so in the model",
+      "file": "server/team.ts",
+      "from": "?? asId(value) ?? value;",
+      "to": "?? value;",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I2: a change drops the keys in config.json that the server does not know",
+      "file": "server/project-registry.ts",
+      "from": "writeRegistry({ ...loadConfig(), team });",
+      "to": "writeRegistry({ projects: loadConfig().projects, team });",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team, I2: a list that is not a list is written over",
+      "file": "server/project-registry.ts",
+      "from": "if (cfg.team !== undefined && !Array.isArray(cfg.team))",
+      "to": "if (false)",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team, I2: adding drops an entry that is not right",
+      "file": "server/team-ops.ts",
+      "from": "entries: [...entries, { id: member.id",
+      "to": "entries: [...entries.filter(readEntry), { id: member.id",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I2: renaming drops an entry that is not right",
+      "file": "server/team-ops.ts",
+      "from": ": entries.map(entry",
+      "to": ": entries.filter(readEntry).map(entry",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I2: removing drops an entry that is not right",
+      "file": "server/team-ops.ts",
+      "from": "entries.filter(entry => readEntry(entry)?.id !== member.id)",
+      "to": "entries.filter(entry => ![undefined, member.id].includes(readEntry(entry)?.id))",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I4: an unknown assignee is accepted on a changed card",
+      "file": "server/patch-core.ts",
+      "from": "} else if (!same) {",
+      "to": "} else if (false) {",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I4: what the card already has is refused",
+      "file": "server/patch-core.ts",
+      "from": "const same = typeof a === 'string' && readAssignee(a) === foundCard.assigned;",
+      "to": "const same = false;",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I6: an id that comes back unchanged is taken for a name",
+      "file": "server/patch-core.ts",
+      "from": "same && asId(a) !== null ? foundCard.assigned : assigneeId(team, a)",
+      "to": "assigneeId(team, a)",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I6: cards in Done do not count when somebody is added",
+      "file": "server/team-ops.ts",
+      "from": "const inherited = cardsOf(cards, member.id);",
+      "to": "const inherited = cardsOf(cards.filter(k => k.column !== 'done'), member.id);",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I6: the API does not say that the new one got cards",
+      "file": "server/index.ts",
+      "from": ", ...(r.gained ? { gained: r.gained } : {})",
+      "to": "",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "wahss team add: nothing is said about the cards that the new one got",
+      "file": "bin/wahss.ts",
+      "from": "    if (gained) process",
+      "to": "    if (false) process",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "the log takes the id of a person or an agent for a project",
+      "file": "server/index.ts",
+      "from": "(?!team\\/)",
+      "to": "",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team, I5: cards are only looked for in the first project",
+      "file": "server/index.ts",
+      "from": "of loadConfig().projects) {",
+      "to": "of loadConfig().projects.slice(0, 1)) {",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team: a project that cannot be read stops a change",
+      "file": "server/index.ts",
+      "from": "} catch { unread.push(name); }",
+      "to": "} catch (e) { throw e; }",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "wahss team delete: nothing is said about a project that cannot be read",
+      "file": "bin/wahss.ts",
+      "from": "member.id}\\n`);\n    sayUnread(unread);",
+      "to": "member.id}\\n`);",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team: a paused project with the same name as an id stops a change",
+      "file": "server/index.ts",
+      "from": "new Set(['pause', 'team'])",
+      "to": "new Set(['pause'])",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "GET /api/team counts the cards in Done",
+      "file": "server/index.ts",
+      "from": "const open = cards.filter(k => k.column !== 'done');",
+      "to": "const open = cards;",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "wahss team: --project is let through",
+      "file": "bin/wahss.ts",
+      "from": "if (opts.project !== undefined) die('wahss team does",
+      "to": "if (false) die('wahss team does",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "wahss team: an older server is not noticed",
+      "file": "bin/wahss.ts",
+      "from": "if (!serverHasTeam) die(",
+      "to": "if (false) die(",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "board, names: an old poll takes a new name back",
+      "file": "src/lib/boardMerge.ts",
+      "from": "const same = ownNames || ",
+      "to": "const same = ",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board, names: every card is drawn again at every poll",
+      "file": "src/lib/boardMerge.ts",
+      "from": " || JSON.stringify(fresh.team) === JSON.stringify(prev.team)",
+      "to": "",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board, names: a poll does not bring a name that was changed elsewhere",
+      "file": "src/lib/boardMerge.ts",
+      "from": "team: same ? prev.team : fresh.team",
+      "to": "team: prev.team",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "board, names: an id is taken for a project",
+      "file": "src/lib/api.ts",
+      "from": "(?!team\\/)",
+      "to": "",
+      "command": "node server/client-state-test.ts"
     },
     {
       "name": "headings: a heading that has cards takes over others",

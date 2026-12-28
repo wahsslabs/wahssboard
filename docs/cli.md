@@ -114,7 +114,7 @@ wahss add "Renew the certificate" --type task --planned 2030-01-31
 | `--type` | `story`, `task`, `bug` |
 | `--value` | `high`, `medium`, `low` |
 | `--size` | `XS`, `S`, `M`, `L`, `XL` |
-| `--assigned` | `human`, `code`, `chat`, `design`, or somebody in [the list of the project](#people-and-agents), by id or name |
+| `--assigned` | `human`, `code`, `chat`, `design`, or somebody you have [added](#people-and-agents), by id or name |
 | `--planned` | A date, `YYYY-MM-DD` |
 | `--body` | The text |
 | `--column` | The column |
@@ -233,22 +233,24 @@ wahss team rename codex "Codex in the cloud"
 wahss team delete codex
 ```
 
-`wahss team` lists who can take a card in the project: the id, whether it is a person or an agent, the name, and the number of cards outside Done. It also says how comments that you write from there are signed. `--json` works here.
+`wahss team` lists who can take a card: the id, whether it is a person or an agent, the name, and the number of cards outside Done in all projects. The list is the same in every project, so it works in any folder, and `--project` is refused. It also says how comments that you write from there are signed. `--json` works here.
 
 `human`, `code`, `chat` and `design` are always there. You can give them a name, and add more. `--assigned` then takes the id or the name, in upper or lower case, and the card gets the id.
 
 - **With one agent,** `wahss team rename code Codex` is enough: its comments are signed `code` and shown with the name.
 - **With several agents,** add the others. A comment is then signed with the id of the agent that writes it. Codex is recognized as `codex` and Gemini CLI as `gemini`. For any other, set `WAHSS_AGENT` to its id where it runs. An agent that is not in the list signs as `code`, and nobody can sign as a person this way. `wahss team` says what your comments are signed with.
-- **On the board,** the same names are in the settings.
-- **The names are written in `PLAN.md`,** where everybody who can read the file sees them. See [the file format](format.md#people-and-agents).
+- **On the board,** the same names are in the settings, under All projects.
+- **The names are saved on the computer that runs the board,** in `~/.wahss/config.json`. `PLAN.md` only has the ids. A pause does not stop a change. See [the file format](format.md#people-and-agents).
+- **A cloud session or another computer** does not have your names. It shows the id as text, without a warning. Add the same one there with `wahss team add agent Codex --id codex`.
+- **In a shared repository,** give each person an id of their own. `human` means whoever reads the board.
 - **The id** is made from the name: `Kim Berg` gives `kim-berg`. It never changes, also when the name does. `--id` chooses another. It is required when the name has other letters than a to z, with or without accents, or starts with a digit.
 - **`add` needs `person` or `agent`,** so that an agent is never added as a person by mistake.
 - **`rename` and `delete`** take the id or the name.
-- **`delete` is refused** while somebody has cards outside Done, and the message lists them. Cards in Done and comments keep the id, see below. For `human`, `code`, `chat` and `design` it only removes the name.
-- **After `delete`, the cards in Done still have the id,** as history. The board and `wahss show` say that nobody has it, and there is nothing to correct. If somebody new would get the id, or a name that reads the same, `add` is refused and says how many cards have it. `--id kim` gives those cards to the new one. For somebody else, choose another id, and another name if the name is what the cards have.
-- **If cards already have the new name,** written by hand, they now belong to that person or agent. `rename` and `add` say how many, outside Done and in Done.
+- **`delete` is refused** while somebody has cards outside Done in any project, and the message lists them. Cards in Done and comments keep the id, see below. For `human`, `code`, `chat` and `design` it only removes the name.
+- **After `delete`, the cards in Done still have the id,** as history. The board and `wahss show` show the id as text, and there is nothing to correct.
+- **If cards already have the id** of somebody new, in Done or elsewhere, `add` is refused and says how many. `--id kim` gives those cards to the new one, and `add` says how many they were. For somebody else, choose another id.
+- **If a `PLAN.md` cannot be read,** its cards are not counted. `wahss team` names the project, and so do `add` and `delete`. It does not stop the change.
 - **Some words cannot be a name or an id,** since they mean something else: see [the file format](format.md#people-and-agents).
-- **If a card has the name and not the id,** written by hand, `rename` and `delete` are refused when the card would lose its assignee. The message says how to give it the id.
 
 ## Many changes at once
 
@@ -374,7 +376,7 @@ If the connection breaks after a change was sent, the message says that the outc
 | `PORT` | `5004` | `wahss start` | The port |
 | `WAHSS_URL` | `http://127.0.0.1:5004` | All other commands, and `wahss mcp` | Where the server is |
 | `WAHSS_AGENT` | – | Commands that write, and `wahss mcp` | The id of the agent that writes, for its comments. See [People and agents](#people-and-agents) |
-| `WAHSS_CONFIG` | `~/.wahss/config.json` | `wahss start` | The list of projects |
+| `WAHSS_CONFIG` | `~/.wahss/config.json` | `wahss start` | The list of projects, and of [people and agents](#people-and-agents) |
 | `WAHSS_STATE_DIR` | `~/.wahss/state`, or `logs/` in a clone of the repository | `wahss start` | History, settings and tab order |
 | `WAHSS_LOCK_FILE` | `~/.wahss/active-lock.json` | `wahss begin`, `wahss end` and every change | Where your own lock is noted |
 | `WAHSS_HOST` | `127.0.0.1` | `wahss start` | The address the server listens on. **Leave it as it is:** there is no sign-in, so any other address opens your boards to the network. See [SECURITY.md](../SECURITY.md#what-is-known-and-intended) |
@@ -392,8 +394,11 @@ These are for Wahssboard's own tests, and are not meant to be set: `WAHSS_HOOK_S
 {
   "projects": [
     { "name": "my-project", "path": "~/code/my-project/PLAN.md", "color": "#0a7" }
+  ],
+  "team": [
+    { "id": "codex", "kind": "agent", "name": "Codex" }
   ]
 }
 ```
 
-`path` starts with `/` or `~/`. `color` is optional.
+`path` starts with `/` or `~/`. `color` is optional, and so is `team`, see [the file format](format.md#people-and-agents).

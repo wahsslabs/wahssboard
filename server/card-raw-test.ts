@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parsePlan, serializePlan } from './parser.ts';
+import { readTeam } from './team.ts';
 import { patchCardCore } from './patch-core.ts';
 import { repairPlanText } from './repair-ids.ts';
 import { buildEditOp } from '../bin/lib/mcp-tools.ts';
@@ -190,7 +191,7 @@ const patch = (text: string, body: Record<string, any>, id = 'x1'): any => {
   // A whole text is sent with the key of the text that was read (checklist-test.ts tests the
   // key).
   const sent = typeof body.markdown === 'string' ? { markdownKey: foundCard.markdownKey, ...body } : body;
-  try { return patchCardCore({ parsed, cardId: id, foundCard, body: sent, projectName: 'P', deps, stamp }); } catch (e) { return { ok: false, status: `THROWN: ${e.message}`, error: '' }; }
+  try { return patchCardCore({ team: readTeam(), parsed, cardId: id, foundCard, body: sent, projectName: 'P', deps, stamp }); } catch (e) { return { ok: false, status: `THROWN: ${e.message}`, error: '' }; }
 };
 const outOf = (r: any): string => (r.ok ? r.out : `REFUSED ${r.status}`);
 const withRow = (card: string[], at: number, ...rows: string[]) => [...card.slice(0, at), ...rows, ...card.slice(at)];

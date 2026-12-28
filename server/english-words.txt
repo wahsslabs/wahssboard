@@ -14,7 +14,7 @@ checklist checklists checkout checks choices choose chooses cite claude claudeco
 cli client clients close closed closes closest closing cloudflareaccess code codes codex col colgroup
 collapsed cols column columns com combined comes command commands comment commented comments commit
 commits committed committing commondir completed computer conditional config conflict connect
-connection contain content continuing control cooldown copy core correct corrupt could count counts
+connection contain content continuing control cooldown copy core correct corrupt could count counted counts
 cover covers cowork cr create created creates crlf current cursor cut cuts dashes data datalist date day
 days dd decides default defaults defer del delete device deleted deletes deleting deny deploy depth derived
 description design desktop destroyed details dev development dfn dialog did differ different differs digit
@@ -29,7 +29,7 @@ follows font footer for forbidden force form format formatting found four frame 
 from full function gained gave gemini generic get gets getuid gi git gitdir give given gives go goes gone
 good got gt gu guess gui had hand has hash have head header headers heading headings held help here hex hgroup
 hidden high history holder hook host how hr href html http https human hyphen hyphens id identity
-ids if iframe ignorable ignore image img in includes incomplete indented index info init inline input ins
+ids if iframe ignorable ignore image img in included includes incomplete indented index info init inline input ins
 inside install instead instructions intended intention internal interpreted interrupted into invalid invisible
 is isindex iso issuer it item items its itself iy job jose js json jsonl just jwks jwt kanban kbd keep
 keeps kept key keygen keys kickstart kim kind know label lacks lands large larger last later latest latin launch

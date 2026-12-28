@@ -1,4 +1,4 @@
-// Who can be assigned a card. One list, the people and agents of the project (lib/team.ts), from
+// Who can be assigned a card. One list, the people and agents (lib/team.ts), from
 // which the panel, the filter and the settings get theirs.
 import { NO_NAMES, BUILT_IN_IDS, nameOf, type Team } from './team.ts';
 import { englishValue } from './fieldValues.ts';

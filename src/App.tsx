@@ -478,7 +478,7 @@ export default function App() {
           onSettingsChange={changeSettings}
           doneKeep={doneKeep}
           onDoneKeepChange={changeDoneKeep}
-          onNameError={(project, message) => setNameErrors(prev => [...prev, t('team.notSaved', { project, message })])}
+          onNameError={message => setNameErrors(prev => [...prev, t('team.notSaved', { message })])}
           headerActionsEl={headerActionsEl}
         />
       </main>

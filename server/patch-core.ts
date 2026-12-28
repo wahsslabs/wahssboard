@@ -15,7 +15,8 @@ import {
   isValidPlannedDate, stripStatusEmojiFromTitle,
 } from './board-rules.ts';
 import { LEGACY_VALUE_KEY, canonicalFieldValue } from './fields.ts';
-import { assigneeId, unknownAssignee } from './team.ts';
+import { asId, assigneeId, readAssignee, unknownAssignee } from './team.ts';
+import type { Member } from './team.ts';
 import { sanitizeHtml, findTitleTags, titleTagsMessage } from './html-sanitize.ts';
 import { positionTypeError, stringTypeError, headerTitlePrefixError } from './write-fields.ts';
 import { cardsTaken, computeSectionMove, defaultSectionSlot, sectionCardIds, snapToSectionSlot } from './section-move.ts';
@@ -57,9 +58,9 @@ const itemTexts = (rows: string[]) => rows.map(row => sanitizeHtml(parseItemLine
 /**
  * `body` is the body of the request or a translated op, without types: every field is
  * checked here, except that the caller has already normalized `body.column`. `stamp` is
- * required from whoever lets the comment fields through.
+ * required from whoever lets the comment fields through. `team` is who can get the card (team.ts).
  */
-export function patchCardCore({ parsed, cardId, foundCard, body, projectName, deps, stamp }: { parsed: Plan; cardId: string; foundCard: Card; body: Record<string, any>; projectName: string; deps: PatchDeps; stamp?: CommentStamp; }): CoreFail | PatchDone {
+export function patchCardCore({ parsed, team, cardId, foundCard, body, projectName, deps, stamp }: { parsed: Plan; team: Member[]; cardId: string; foundCard: Card; body: Record<string, any>; projectName: string; deps: PatchDeps; stamp?: CommentStamp; }): CoreFail | PatchDone {
   const { columnNotFoundMsg, sectionNotFoundMsg } = deps;
 
   // The place FIRST: a field of the wrong type would fall through every check below, and the
@@ -133,10 +134,12 @@ export function patchCardCore({ parsed, cardId, foundCard, body, projectName, de
     }
   }
   // Who IS TO do the card. An empty value clears it. An id or a name from the team is accepted,
-  // and the id is stored.
+  // and the id is stored. So is the value that the card already has, since the plan can have ids
+  // from another computer. Such an id goes before somebody here with the same word as a name.
   if ('assigned' in body) {
     const a = body.assigned;
-    const canonical = typeof a === 'string' ? assigneeId(parsed.team, a) : null;
+    const same = typeof a === 'string' && readAssignee(a) === foundCard.assigned;
+    const canonical = typeof a !== 'string' ? null : same && asId(a) !== null ? foundCard.assigned : assigneeId(team, a);
     if (a === null || a === '') {
       newRaw = removeMetadataInRaw(newRaw, 'Assigned');
       delete updatedMetadata['Assigned'];
@@ -145,8 +148,8 @@ export function patchCardCore({ parsed, cardId, foundCard, body, projectName, de
       if (failure) return failure;
       if (!repeatedFields.has('Assigned')) newRaw = ensureMetadataInRaw(newRaw, 'Assigned', canonical);
       updatedMetadata['Assigned'] = canonical;
-    } else {
-      return { ok: false, status: 400, notFound: typeof a === 'string', error: unknownAssignee(parsed.team, a) };
+    } else if (!same) {
+      return { ok: false, status: 400, error: unknownAssignee(team, a) };
     }
   }
   // 'priority' is an older name of `value`. The old field `Prioritet:` is removed at the same

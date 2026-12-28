@@ -5,11 +5,12 @@ import express from 'express';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { loadConfig, findProject, expandPath, registerProject, RegistryError } from './project-registry.ts';
+import { loadConfig, findProject, expandPath, registerProject, saveTeam, RegistryError } from './project-registry.ts';
 import { parsePlan, serializePlan, normalizeLineEndings, columnDef, PlanParseError } from './parser.ts';
 import { addColumn, renameColumn, deleteColumn, firstTextLine } from './column-ops.ts';
+import { readTeam } from './team.ts';
 import { addMember, deleteMember, renameMember } from './team-ops.ts';
-import type { TeamOpDone, TeamOpFail } from './team-ops.ts';
+import type { AssignedCard, TeamOpDone, TeamOpFail } from './team-ops.ts';
 import { ALLOWED_HTML_TAGS } from './html-sanitize.ts';
 import { patchCardCore, takenNotice } from './patch-core.ts';
 import { bypassesLock, cardToHeading, commentStamp } from './card-changes.ts';
@@ -56,6 +57,8 @@ if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
   console.error(`PORT must be a whole number from 1 to 65535 (got "${process.env.PORT}"). Nothing was started. For example: PORT=5005 wahss start`);
   process.exit(1);
 }
+
+const currentTeam = () => readTeam(loadConfig().team);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -115,7 +118,8 @@ function conflictLine(req: Request, status: number, body: any) {
   } else if ('diskMtime' in b) {
     kind = 'mtime';
   }
-  const m = /^\/api\/[^/]+\/([^/]+)/.exec(req.path);
+  // `/api/team/<id>` has no project.
+  const m = /^\/api\/(?!team\/)[^/]+\/([^/]+)/i.exec(req.path);
   let project = null;
   if (m) { try { project = decodeURIComponent(m[1]); } catch { project = m[1]; } }
   // Without the project in the path (POST /api/lock) it is in the body.
@@ -530,7 +534,7 @@ function executeQueued(entry: QueueEntry, attempt = 1): ApplyFail | ApplyWritten
   const req = { method: 'POST', headers };
   try {
     if (!projectFileExists(path)) return { ok: false, status: 404, ...message('plan-missing') };
-    return applyOps({ path, projectName: proj.name, ops: entry.ops, req, deps: applyDeps, now: new Date(entry.enqueuedAt) });
+    return applyOps({ path, projectName: proj.name, team: currentTeam(), ops: entry.ops, req, deps: applyDeps, now: new Date(entry.enqueuedAt) });
   } catch (e) {
     // Somebody saved the file meanwhile, and nothing was saved here. Nobody waits for the answer
     // who could send the change again.
@@ -566,7 +570,8 @@ router.use((req, res, next) => {
 // The check for pauses, before every route. While the project is paused no write to
 // `/api/<resource>/<project>…` reaches a route: it gets 423, or is queued. It does not list the
 // routes that write, so a new one is covered without anybody thinking of it. Only the pause
-// itself is exempt. Reading always works. The paths of the locks have a lock id and never a
+// itself is exempt, and the people and agents, who are not in a project: `/api/team/codex` is not
+// the project "codex". Reading always works. The paths of the locks have a lock id and never a
 // project.
 //
 // When the project is NOT paused, the queue is executed before the request goes on, so that a
@@ -575,7 +580,7 @@ router.use((req, res, next) => {
 //
 // Case does not matter in the paths, since it does not in Express: `/API/cards/X` would
 // otherwise get past the pause.
-const PAUSE_EXEMPT_RESOURCES = new Set(['pause']);
+const PAUSE_EXEMPT_RESOURCES = new Set(['pause', 'team']);
 const DEFERRABLE_PATH_RE = /^\/api\/apply\/[^/]+\/?$/i;
 function wantsDefer(req: ReqLike) {
   return req.headers['x-wahss-defer'] === '1';
@@ -634,7 +639,7 @@ function enqueueApply(req: Request, res: Response, proj: Project, p: Pause) {
   // a commit the file can be an older version, so an error that depends on what is in the file
   // (`notFound`) says so, and the client must not create the card again. Other errors do not go
   // away by waiting.
-  const tested = applyOps({ path: pro.path, projectName: proj.name, ops: body.ops, req, deps: applyDeps, dryRun: true });
+  const tested = applyOps({ path: pro.path, projectName: proj.name, team: currentTeam(), ops: body.ops, req, deps: applyDeps, dryRun: true });
   if (!tested.ok) {
     if (tested.notFound) {
       tested.error = `${tested.error}. The project is committing, and the file may be an older version meanwhile. `
@@ -817,7 +822,6 @@ router.get('/api/projects', (_req, res) => {
     // A plan that may not be read exists: the board says why when it is opened.
     let ok = true;
     try { ok = projectFileExists(path); } catch { /* ProjectFileError */ }
-    let parsed = null;
     let counts = null;
     // null = could not be counted (no file, or an error in it), 0 = nothing is due. The
     // difference matters: a project that cannot be read must not look as if nothing is due.
@@ -825,7 +829,7 @@ router.get('/api/projects', (_req, res) => {
     if (ok) {
       try {
         const raw = readProjectFile(path);
-        parsed = parsePlan(raw);
+        const parsed = parsePlan(raw);
         counts = Object.fromEntries(parsed.columns.map(c => [c.id, c.cards.filter(card => !card.isHeader).length]));
         due = dueCards(parsed.columns).length;
       } catch {
@@ -838,9 +842,6 @@ router.get('/api/projects', (_req, res) => {
       exists: ok,
       counts,
       due,
-      // The people and agents that stand in the file. The built-in ones without a name are the same
-      // everywhere. null as for `due`.
-      team: parsed ? parsed.team.filter(m => m.name !== null).map(({ id, kind, name }) => ({ id, kind, name })) : null,
       path,
       // The mtime of the latest write through the server, or `null` if it has never written the
       // file, which means "unknown" and not "changed by somebody else".
@@ -854,7 +855,7 @@ router.get('/api/projects', (_req, res) => {
   // allowedHtmlTags: the set that the sanitizing uses, so that no client needs a copy of it.
   //
   // restartCommand: how this very server is restarted.
-  res.json({ projects: out, restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: ALLOWED_HTML_TAGS });
+  res.json({ projects: out, team: readTeam(cfg.team), restartCommand: restartCommand(), writeFields: WRITE_FIELDS, allowedHtmlTags: ALLOWED_HTML_TAGS });
 });
 
 // Adds a folder as a project (`wahss init`, project-registry.ts). Only the server writes the
@@ -957,9 +958,9 @@ router.get('/api/board/:project', (req, res) => {
     repair: { idIssues: countIdIssues(parsed) },
     // How many changes are queued, and which failed.
     queue: writeQueue.summary(proj.name),
-    // Who can take a card in this project (team.ts). The board has the usual names of the
-    // built-in ones (src/lib/team.ts).
-    team: parsed.team,
+    // Who can take a card, the same in every project (team.ts). The board has the usual names of
+    // the built-in ones (src/lib/team.ts).
+    team: currentTeam(),
     columns
   });
 });
@@ -1222,10 +1223,11 @@ router.patch('/api/cards/:project/:cardId', async (req, res) => {
 
   // Passed in, since a hoisted function does not know that they have been checked.
   function doPatch(proj: Project, foundCard: Card, was: ReadVersion) {
+  const team = currentTeam();
   const core = patchCardCore({
-    parsed, cardId, foundCard, body, projectName: proj.name,
+    parsed, team, cardId, foundCard, body, projectName: proj.name,
     deps: { columnNotFoundMsg, sectionNotFoundMsg },
-    stamp: commentStamp(req, parsed.team, new Date()),
+    stamp: commentStamp(req, team, new Date()),
   });
   if (!core.ok) return res.status(core.status).json(errorBody(core));
   const { out, protectedId, movedIds, updatedColIdx, updatedCardIdx, fromColId, isMove, changedFields, notices } = core;
@@ -1297,7 +1299,7 @@ router.post('/api/cards/:project', (req, res) => {
 
   const parsed = parsePlan(was.text);
   const result = createCardCore({
-    path, projectName: proj.name, parsed, body, req, deps: cardCoreDeps, was,
+    path, projectName: proj.name, parsed, team: currentTeam(), body, req, deps: cardCoreDeps, was,
   });
   if (!result.ok) return res.status(result.status).json(errorBody(result));
   res.json({
@@ -1373,7 +1375,7 @@ router.post('/api/apply/:project', (req, res) => {
   // have executed changes that were queued.)
   if (pro.check) {
     const tested = applyOps({
-      path, projectName: proj.name, ops: body.ops, req,
+      path, projectName: proj.name, team: currentTeam(), ops: body.ops, req,
       deps: { ...applyDeps, shouldNotePendingWriter: () => false },
       dryRun: true,
     });
@@ -1382,7 +1384,7 @@ router.post('/api/apply/:project', (req, res) => {
   }
 
   const result = applyOps({
-    path, projectName: proj.name, ops: body.ops, req, deps: applyDeps,
+    path, projectName: proj.name, team: currentTeam(), ops: body.ops, req, deps: applyDeps,
   });
   if (!result.ok) return sendApplyFailure(res, result);
   res.json({
@@ -1540,38 +1542,51 @@ router.delete('/api/columns/:project/:columnId', (req, res) => {
   });
 });
 
-// Adds, renames and deletes a person or an agent. The work and its checks are in team-ops.ts. The
-// id in the path can also be the name.
-function sendTeam(req: Request<{ project: string; }>, res: Response, ctx: NonNullable<ReturnType<typeof withPlan>>, r: TeamOpFail | TeamOpDone) {
-  if (!r.ok) return res.status(r.status).json({ ...errorBody(r), ...(r.cards ? { cards: r.cards } : {}) });
-  replaceProjectFile(ctx.path, r.out, ctx.was);
-  const { newStat, reparsed } = finishWrite(ctx.path, ctx.proj.name, req);
-  // The columns too, since a name on a card can now be read.
-  res.json({
-    project: ctx.proj.name,
-    path: ctx.path,
-    mtime: newStat.mtimeMs,
-    writer: 'me',
-    member: r.member,
-    gained: r.gained,
-    team: reparsed.team,
-    columns: columnsToJson(reparsed.columns)
-  });
+// The people and agents (team.ts), the same in every project. They are in config.json and not in a
+// plan, so a paused project does not stop a change. From the reading to the write everything is
+// synchronous, so no other request can write in between.
+router.get('/api/team', (_req, res) => {
+  const { cards, unread } = assignedCards();
+  const open = cards.filter(k => k.column !== 'done');
+  // `cards`: how many somebody has outside Done, in all projects.
+  res.json({ team: currentTeam().map(m => ({ ...m, cards: open.filter(k => k.assigned === m.id).length })), unread });
+});
+
+// Every card with an assignee, in all projects. `unread` are the projects whose plan cannot be read
+// now. They never stop a change, but the answer has them.
+function assignedCards(): { cards: AssignedCard[]; unread: string[]; } {
+  const cards: AssignedCard[] = [];
+  const unread: string[] = [];
+  for (const { name, path } of loadConfig().projects) {
+    try {
+      for (const column of parsePlan(readProjectFile(expandPath(path))).columns) {
+        for (const { id, title, assigned } of column.cards) {
+          if (assigned !== null) cards.push({ project: name, id, title, column: column.id, assigned });
+        }
+      }
+    } catch { unread.push(name); }
+  }
+  return { cards, unread };
 }
-router.post('/api/team/:project', (req, res) => {
+
+// The work and its checks are in team-ops.ts. `:id` can also be the name.
+function sendTeam(res: Response, r: TeamOpFail | TeamOpDone, unread: string[] = []) {
+  if (!r.ok) return res.status(r.status).json({ ...errorBody(r), ...(r.cards ? { cards: r.cards } : {}) });
+  saveTeam(r.entries);
+  res.json({ member: r.member, team: readTeam(r.entries), unread, ...(r.gained ? { gained: r.gained } : {}) });
+}
+router.post('/api/team', (req, res) => {
   if (rejectUnknownFields(req, res, 'team.create')) return;
-  const ctx = withPlan(req, res);
-  if (ctx) sendTeam(req, res, ctx, addMember(ctx.original, req.body || {}));
+  const { cards, unread } = assignedCards();
+  sendTeam(res, addMember(loadConfig().team ?? [], req.body || {}, cards), unread);
 });
-router.patch('/api/team/:project/:id', (req, res) => {
+router.patch('/api/team/:id', (req, res) => {
   if (rejectUnknownFields(req, res, 'team.rename')) return;
-  const ctx = withPlan(req, res);
-  if (ctx) sendTeam(req, res, ctx, renameMember(ctx.original, req.params.id, (req.body || {}).name));
+  sendTeam(res, renameMember(loadConfig().team ?? [], req.params.id, (req.body || {}).name));
 });
-router.delete('/api/team/:project/:id', (req, res) => {
-  // No mtime, as for a column: whether somebody has cards is checked in the file as it is now.
-  const ctx = withPlan(req, res, { mtimeMode: 'none' });
-  if (ctx) sendTeam(req, res, ctx, deleteMember(ctx.original, req.params.id));
+router.delete('/api/team/:id', (req, res) => {
+  const { cards, unread } = assignedCards();
+  sendTeam(res, deleteMember(loadConfig().team ?? [], req.params.id, cards), unread);
 });
 
 // Creates a missing PLAN.md for a project in the list (bootstrap-plan.ts). An existing file
@@ -1622,14 +1637,6 @@ router.post('/api/doc-title/:project', (req, res) => {
   const out = heading + (lineEnd === -1 ? '' : text.slice(lineEnd));
   if (out === text) {
     return res.json({ project: proj.name, path, file, title: heading, changed: false });
-  }
-  if (file === 'plan') {
-    // A new title must never change how the rest of the file is read.
-    const [before, after] = [text, out].map(t => {
-      const { columns, team } = parsePlan(t);
-      return JSON.stringify([columns.map(c => [c.id, c.cards.map(k => k.id)]), team]);
-    });
-    if (before !== after) return res.status(400).json({ error: 'the new title would change how the rest of the file is read. Nothing was saved' });
   }
   if (archive) writeArchive(path, out, archive);
   else replaceProjectFile(path, out, ctx.was);

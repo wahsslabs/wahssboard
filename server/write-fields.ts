@@ -61,10 +61,10 @@ export const WRITE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   // PATCH /api/columns/:project/:columnId renames an own column.
   'columns.rename': ['name', 'mtime'],
 
-  // POST /api/team/:project adds a person or an agent (team-ops.ts), and PATCH
-  // /api/team/:project/:id changes the name. The id never changes.
-  'team.create': ['kind', 'name', 'id', 'mtime'],
-  'team.rename': ['name', 'mtime'],
+  // POST /api/team adds a person or an agent (team-ops.ts), and PATCH /api/team/:id changes
+  // the name. The id never changes.
+  'team.create': ['kind', 'name', 'id'],
+  'team.rename': ['name'],
 
   // POST /api/pause/:project (`wahss pause`). `holder` owns the pause, and the same holder
   // extends it.

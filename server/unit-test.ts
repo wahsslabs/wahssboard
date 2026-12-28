@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync,
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { parsePlan, newCardRaw, isColumnHeadingLine } from './parser.ts';
+import { readTeam } from './team.ts';
 import { setTitleInRaw } from './card-raw.ts';
 import { createHeaderCore } from './create-card.ts';
 import { looseMove, looseOps, looseErrorText } from '../src/lib/looseCards.ts';
@@ -944,13 +945,12 @@ const cardAssignedBad = parsePlan(`## 📋 Backlog
 
 ### Wrong
 Blah.
-- **Assigned:** robot
+- **Assigned:** Kim Berg
 `).columns[0].cards[0];
 contains(cardAssignedBad.warningCodes, w => w.code === 'warn-assigned',
-  'assigned: an unknown value is flagged');
-// The message lists every valid value
-contains(cardAssignedBad.warnings, w => w.includes('human') && w.includes('code') && w.includes('chat') && w.includes('design'),
-  'assigned: the message lists all four valid values');
+  'assigned: a value that cannot be an id is flagged');
+contains(cardAssignedBad.warnings, w => w.includes('"Kim Berg" is not an id') && w.includes('human'),
+  'assigned: the message says what is wrong and gives an example');
 
 // The field is optional
 const cardNoAssigned = parsePlan(`## 📋 Backlog
@@ -2234,8 +2234,8 @@ import { WRITE_FIELDS, LEGACY_SERVER_FIELDS, REMOVED_ENDPOINTS, unknownWriteFiel
     'headers.create': ['column', 'title', 'position', 'mtime'],
     'columns.create': ['columnId', 'name', 'before', 'mtime'],
     'columns.rename': ['name', 'mtime'],
-    'team.create': ['kind', 'name', 'id', 'mtime'],
-    'team.rename': ['name', 'mtime'],
+    'team.create': ['kind', 'name', 'id'],
+    'team.rename': ['name'],
     'pause.create': ['ttlSeconds', 'holder'],
     'doc.title': ['title', 'file', 'mtime'],
     'plan.create': [],
@@ -3217,7 +3217,7 @@ import {
   };
   const patch = (text: string, id: string, body: Record<string, unknown>): any => {
     const parsed = parsePlan(text);
-    return patchCardCore({ parsed, cardId: id, foundCard: parsed.columns.flatMap(c => c.cards).find(k => k.id === id)!, body, projectName: 'P', deps });
+    return patchCardCore({ team: readTeam(), parsed, cardId: id, foundCard: parsed.columns.flatMap(c => c.cards).find(k => k.id === id)!, body, projectName: 'P', deps });
   };
   for (let round = 0; round < 8000; round++) {
     let n = 0;

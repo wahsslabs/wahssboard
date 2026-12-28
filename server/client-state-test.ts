@@ -36,8 +36,8 @@ import { t, tn } from '../src/lib/i18n.ts';
 import {
   readDismissed, dismissIds, visibleFailures, writerLabel, describeOps, failureReason,
 } from '../src/lib/queueBanner.ts';
-import { mergeWriteResponse } from '../src/lib/boardMerge.ts';
-import { readTeam, nameOf, renameOp, agentName, genitive, lastWriterOf, teamErrorText } from '../src/lib/team.ts';
+import { mergePoll, mergeWriteResponse } from '../src/lib/boardMerge.ts';
+import { NO_NAMES, readTeam, nameOf, renameOp, agentName, genitive, lastWriterOf, teamErrorText } from '../src/lib/team.ts';
 import { NEWEST, shortTime, authorOf, editableComment, oneLine } from '../src/lib/comments.ts';
 import { getRows, updateRows } from '../src/lib/rowStore.ts';
 import { write, open, send, drop, hasUnsent, onlyOnWay, looseTexts, inFile, newTextId, rowOf, sendable, toChange, slotKind, slotKey, onlyUnseen, type Kind, type Rows, type Slot } from '../src/lib/rowEdits.ts';
@@ -589,9 +589,8 @@ await withPausedServer(async (server) => {
     renameColumn: m => renameColumn('P', 'later', { name: 'New', mtime: m }),
     repairIds: m => api.repairIds('P', m),
     applyOps: m => api.applyOps('P', { ops: [], mtime: m }),
-    changeTeam: () => api.changeTeam('P', { action: 'add', kind: 'agent', name: 'Codex' }),
   };
-  const NOT_QUEUED = ['listProjects', 'getBoard', 'getArchive', 'getRepair', 'restartServer', 'subscribePauseWait', 'isWaitingForPause', '__setPauseTimingForTest', '__pauseTimingForTest', '__resetQueuesForTest'];
+  const NOT_QUEUED = ['listProjects', 'getTeam', 'changeTeam', 'getBoard', 'getArchive', 'getRepair', 'restartServer', 'subscribePauseWait', 'isWaitingForPause', '__setPauseTimingForTest', '__pauseTimingForTest', '__resetQueuesForTest'];
   eq(Object.keys(api).sort(), [...Object.keys(AHEAD), ...NOT_QUEUED].sort(), 'borrowing: every write in api.ts has a row here');
   // The same call with other bodies: an item and a comment carry no mtime, so the server
   // never compares them with the file.
@@ -615,7 +614,7 @@ await withPausedServer(async (server) => {
       });
     }
     // Without an agent, and with the same reading as the card write: it still borrows.
-    if (['archiveCard', 'deleteCard', 'deleteColumn', 'changeTeam'].includes(name) || name in WITHOUT_MTIME) continue;
+    if (['archiveCard', 'deleteCard', 'deleteColumn'].includes(name) || name in WITHOUT_MTIME) continue;
     await withPausedServer(async (server) => {
       const a = write(100);
       const b = patchCard('P', 'B', { title: 'b', mtime: 100 });
@@ -636,6 +635,22 @@ await withPausedServer(async (server) => {
       await Promise.allSettled([a, b]);
       eq(server.log, [200, lands ? 200 : 409], `borrowing: ${name} behind an archiving ${lands ? 'borrows and lands' : 'gets its own 409'}`);
     });
+  }
+  // The names are no project's, also when an id is the same word as a project that is being committed.
+  {
+    const held = globalThis.fetch;
+    const sent: string[] = [];
+    globalThis.fetch = (async (url: string, o?: RequestInit) => {
+      if (!o?.method) return new Response('{}');
+      sent.push(`${o.method} ${url}`);
+      return url.includes('/cards/') ? new Response(JSON.stringify({ pause: {} }), { status: 423 }) : new Response('{"team":[]}');
+    }) as typeof fetch;
+    const card = archiveCard('codex', 'A').catch(() => null);
+    const team = await Promise.race([api.changeTeam({ action: 'delete', member: { ...NO_NAMES.get('code')!, id: 'codex' } }), slept(500).then(() => 'held')]);
+    eq([team, sent.includes('DELETE api/team/codex')], [{ team: [] }, true], 'changeTeam: does not wait for the project with the same name as the id');
+    globalThis.fetch = (async () => new Response('{}')) as typeof fetch;
+    await card;
+    globalThis.fetch = held;
   }
   // The chain: borrowing goes on through several writes of our own and is broken by one
   // without an mtime.
@@ -760,13 +775,19 @@ pendingSaves.__resetForTest();
   eq(mergeWriteResponse(prev, { mtime: 2, queue: { queued: 0, failed: [] } }).queue, { queued: 0, failed: [] },
     'mergeWriteResponse: an answer with its own queue wins');
   eq(mergeWriteResponse(null, { mtime: 2 }).queue, undefined, 'mergeWriteResponse: without prev and without queue, queue is undefined');
-  // Most write answers do not have the list, and the one from a change of it does.
+  // The answer to a write does not have the list of people and agents.
   const withTeam = { mtime: 1, team: [{ id: 'code', kind: 'agent', name: 'Robo' }] };
   eq(mergeWriteResponse(withTeam, { mtime: 2, columns: [] }).team, withTeam.team, 'mergeWriteResponse: team is kept when the write answer does not have it');
-  eq(mergeWriteResponse(withTeam, { mtime: 2, team: [] }).team, [], 'mergeWriteResponse: an answer with its own team wins');
+  // A poll updates what is not in PLAN.md, and leaves the cards and the mtime alone.
+  const polled = mergePoll({ ...withTeam, columns: ['old'], queue: 1 }, { mtime: 2, columns: ['new'], queue: 2, server: 3, team: [] });
+  eq([polled.mtime, polled.columns, polled.queue, polled.server, polled.team], [1, ['old'], 2, 3, []], 'mergePoll: the names and the banners are new, the cards are not');
+  const copy = structuredClone(withTeam);
+  eq(mergePoll(withTeam, copy).team === withTeam.team, true, 'mergePoll: the same names are the same object, so no card is drawn again');
+  eq(mergePoll(withTeam, { mtime: 2, team: [] }, { ownNames: true }).team, withTeam.team, 'mergePoll: an answer that was on its way when a name was changed here does not take it back');
+  eq([mergePoll(withTeam, { mtime: 2 }).team, mergePoll(null, copy)], [withTeam.team, null], 'mergePoll: an older server sends no list, and there may be no board');
 }
 
-// ── team.ts and assigned.ts: the people and agents of the project ──
+// ── team.ts and assigned.ts: the people and agents ──
 {
   const person = (id: string, name: string | null) => ({ id, kind: 'person', name });
   const agent = (id: string, name: string | null) => ({ id, kind: 'agent', name });
@@ -821,10 +842,10 @@ pendingSaves.__resetForTest();
   eq(tail([], 'kim'), [['ingen', 'Ej tilldelad'], ['kim', 'kim']], 'filter: the chosen value stays in the list when nobody has it');
   eq([tail([], 'ingen').length, tail([], 'code').length], [1, 1], 'CONTROL a chosen value that is in the list is not added');
 
-  // The default assignee is one setting for all projects, and the people are the project's.
+  // The default assignee can be somebody who has been removed.
   const withCodex = readTeam([agent('codex', 'Codex')]);
   eq([assignedForNew('codex', withCodex), assignedForNew('codex', readTeam([])), assignedForNew('', withCodex), assignedForNew('human', withCodex), assignedForNew('constructor', withCodex)],
-    ['codex', 'code', '', 'human', 'code'], 'assignedForNew: somebody who is not in this project becomes code');
+    ['codex', 'code', '', 'human', 'code'], 'assignedForNew: somebody who is not in the list becomes code');
 
   // A field for a name in the settings.
   const kim = readTeam([person('kim', 'Kim')]).get('kim')!, code = configured.get('code')!, design = configured.get('design')!;
@@ -836,7 +857,6 @@ pendingSaves.__resetForTest();
   const refused = (code: string, params: object, status = 409) => teamErrorText({ status, body: { error: 'English', code, params }, message: 'English' }, configured);
   eq(refused('team-name-same', { id: 'human', who: 'human' }), 'Människa heter redan så.', 'teamErrorText: a built-in one without a name');
   eq(refused('team-name-same', { id: 'code', who: 'Robo' }), 'Robo heter redan så.', 'teamErrorText: one with a name');
-  eq(teamErrorText({ status: 423, body: {}, message: '423' }, configured), t('columnForm.stillPaused'), 'teamErrorText: the project still commits');
   eq(teamErrorText({ message: 'Failed to fetch' }, configured), t('columnForm.noServer'), 'teamErrorText: no answer');
   eq(teamErrorText({ status: 500, body: { error: 'x' }, message: 'x' }, configured), 'Kunde inte spara ändringen: x', 'teamErrorText: another error');
 }

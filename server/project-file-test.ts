@@ -391,7 +391,6 @@ try {
     ['POST', 'apply/:project', { ops: [{ op: 'delete', id: 'h:1' }] }],
     ['GET', 'repair/:project'], ['POST', 'repair/:project', { write: true, mtime: 1 }],
     ['POST', 'columns/:project', { name: 'New' }], ['PATCH', 'columns/:project/:columnId', { name: 'New' }], ['DELETE', 'columns/:project/:columnId'],
-    ['POST', 'team/:project', { kind: 'agent', name: 'New' }], ['PATCH', 'team/:project/:id', { name: 'New' }], ['DELETE', 'team/:project/:id'],
     ['POST', 'doc-title/:project', { title: 'X' }], ['POST', 'headers/:project', { title: 'X', column: 'backlog' }],
     ['GET', 'archive/:project'], ['GET', 'prune/:project'], ['POST', 'prune/:project', {}],
   ];

@@ -35,6 +35,7 @@ One file for each branch, `plan-changes/BRANCH.json`. This one hands over a card
 ```
 
 - **A card that exists** is named by its whole id, from the line `- **Id:**` in `PLAN.md`. If cards have no such line, run `wahss repair --write` on your computer and commit.
+- **`assigned`** is an id, since the cloud session does not have your [list of names](format.md#people-and-agents). If your list does not have the id, the whole file is refused, and `--check` shows it. Add it with the same id, for example `wahss team add agent Codex --id codex`.
 - **A new card** has no id until the file is applied. `"ref": "slow"` gives it a name in this file, and `"$slow"` is that card further down.
 
 All operations and fields: [Many changes at once](cli.md#many-changes-at-once).

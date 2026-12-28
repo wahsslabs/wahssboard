@@ -22,7 +22,7 @@ function eq(got: unknown, expected: unknown, label: string) {
 }
 
 const card = (id: string) => `### Card ${id}\nText.\n- **Id:** ${id}\n- **Type:** task\n\n`;
-const PLAN = `# P\n\n- **Agent codex:** Codex\n\n## Backlog\n\n${card('b:1')}${card('b:2')}## Doing\n\n## Own\n\n## Done\n\n`;
+const PLAN = `# P\n\n## Backlog\n\n${card('b:1')}${card('b:2')}## Doing\n\n## Own\n\n## Done\n\n`;
 const THEIRS = '### By hand\nTheirs.\n- **Id:** x:1\n- **Type:** task\n\n';
 const theirs = (text: string) => text.replace('## Doing\n', `${THEIRS}## Doing\n`);
 
@@ -46,9 +46,6 @@ const routes: Record<string, { plan?: string; made?: string; run: (call: Call, p
   'POST columns/:project': { made: '## New column\n', run: (call, p) => call('POST', `columns/${p}`, { name: 'New column' }) },
   'PATCH columns/:project/:columnId': { made: '## Renamed\n', run: (call, p) => call('PATCH', `columns/${p}/own`, { name: 'Renamed' }) },
   'DELETE columns/:project/:columnId': { run: (call, p) => call('DELETE', `columns/${p}/own`) },
-  'POST team/:project': { made: 'Robin\n', run: (call, p) => call('POST', `team/${p}`, { kind: 'person', name: 'Robin' }) },
-  'PATCH team/:project/:id': { made: 'Other\n', run: (call, p) => call('PATCH', `team/${p}/codex`, { name: 'Other' }) },
-  'DELETE team/:project/:id': { run: (call, p) => call('DELETE', `team/${p}/codex`) },
   'POST doc-title/:project': { made: '# Title\n', run: (call, p) => call('POST', `doc-title/${p}`, { title: 'Title' }) },
   'POST headers/:project': { made: '### New heading\n', run: (call, p) => call('POST', `headers/${p}`, { title: 'New heading', column: 'backlog' }) },
 };

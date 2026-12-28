@@ -202,7 +202,7 @@ Comments keep a conversation about a card apart from its text. You write them on
 wahss comment export-to-csv "The columns are in the right order now. Dates are next."
 ```
 
-The newest comment is first, with the author and the time. The author is you on the board, Terminal when you write with `wahss comment` in a terminal, and the agent when it writes. In the settings you give yourself and the agent names, and can add more people and agents. **The names are saved in `PLAN.md`,** so everybody who can read the repository sees them. An agent can add a comment while you have the card open. Comments are stored in `PLAN.md` with the card, and follow it to the archive.
+The newest comment is first, with the author and the time. The author is you on the board, Terminal when you write with `wahss comment` in a terminal, and the agent when it writes. In the settings you give yourself and the agent names, and can add more people and agents. The names are the same in every project. **They are saved on your computer,** and `PLAN.md` only has the ids. An agent can add a comment while you have the card open. Comments are stored in `PLAN.md` with the card, and follow it to the archive.
 
 Status, findings and questions go in a comment, not at the top of the card's text. The text says what the card is, and the comments say what has happened to it.
 
@@ -270,7 +270,7 @@ A git worktree belongs to the project of its main checkout. Commands you run in 
 | | |
 |---|---|
 | `PLAN.md`, `PLAN-ARCHIVE.md` | In each project. The [format](docs/format.md) |
-| `~/.wahss/config.json` | The list of projects |
+| `~/.wahss/config.json` | The list of projects, and of people and agents |
 | `~/.wahss/state` | Settings, tab order, hidden columns, and a log of which cards were changed. If you run a clone of the repository, this is `logs/` in the clone |
 
 `wahss history` shows the cards that were archived or deleted in the last 30 days. For what a card said before, look in `git log -p PLAN.md`.

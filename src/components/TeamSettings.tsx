@@ -1,8 +1,8 @@
-// The names in the settings menu. First the two that most projects need, the user's own and the
+// The names in the settings menu. First the two that most people need, the user's own and the
 // agent's, as fields. Under them, folded away until somebody has been added, the list where more
 // people and agents are added, renamed and removed (TeamDialog.tsx).
 //
-// The names belong to the project and are saved in its PLAN.md, so the section says both.
+// The names are used in every project and are not in any PLAN.md, and the section says both.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import Icon from './Icon.tsx';
 import type { TeamDialogTarget } from './TeamDialog.tsx';
@@ -13,11 +13,11 @@ const KINDS = ['person', 'agent'] as const;
 type Save = (op: TeamOp) => Promise<void>;
 
 // Saved with Enter and when the field is left, also by closing the menu. An empty field is the usual
-// name, so the line in PLAN.md is removed. An error that comes when the menu is closed goes to
+// name, so the saved one is removed. An error that comes when the menu is closed goes to
 // `onLateError`: the text is gone, and it must not look saved. The project may have been changed
-// by then, so App shows it, with the name of the project.
+// by then, so App shows it.
 function NameField({ label, member, onSave, onLateError }: { label: string; member: TeamMember; onSave: Save; onLateError: (message: string) => void }) {
-  // null: not changed, and the field shows the name in the file.
+  // null: not changed, and the field shows the saved name.
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -83,14 +83,14 @@ function NameField({ label, member, onSave, onLateError }: { label: string; memb
   );
 }
 
-export default function TeamSettings({ project, team, onSave, onLateError, onDialog }: {
-  project: string; team: Team; onSave: Save; onLateError: (message: string) => void; onDialog: (target: TeamDialogTarget) => void;
+export default function TeamSettings({ team, onSave, onLateError, onDialog }: {
+  team: Team; onSave: Save; onLateError: (message: string) => void; onDialog: (target: TeamDialogTarget) => void;
 }) {
   const others = [...team.values()].filter(m => m.id !== 'human' && m.id !== 'code');
   const [open, setOpen] = useState(others.some(m => m.name));
   return (
     <>
-      <div className="toolbar-menu-head divided wrap-anywhere">{t('team.heading', { project })}</div>
+      <div className="toolbar-menu-head divided">{t('team.heading')}</div>
       <NameField label={t('team.yourName')} member={team.get('human')!} onSave={onSave} onLateError={onLateError} />
       <NameField label={t('team.agentName')} member={team.get('code')!} onSave={onSave} onLateError={onLateError} />
       <div id="settings-names-hint" className="settings-hint">{t('team.hint')}</div>

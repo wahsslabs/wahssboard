@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { parsePlan } from './parser.ts';
+import { readTeam } from './team.ts';
 import { createCardCore as createIn, createHeaderCore } from './create-card.ts';
 import { readProjectVersion } from './project-file.ts';
 import type { CreateDeps } from './create-card.ts';
@@ -54,7 +55,7 @@ function truthy(v, label) {
 
   const parsed = parsePlan(readFileSync(planPath, 'utf8'));
   const result: any = createCardCore({
-    path: planPath, projectName: 'Test', parsed,
+    team: readTeam(), path: planPath, projectName: 'Test', parsed,
     body: { title: 'New via core', description: 'body-text', type: 'bug' },
     req: {} as any, deps,
   });
@@ -89,7 +90,7 @@ function truthy(v, label) {
     // Ideas".
     writeFileSync(planPath, SECT, 'utf8');
     const sres = createCardCore({
-      path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
+      team: readTeam(), path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
       body: { title: 'Section card', section: 'Decided' }, req: {} as any, deps,
     });
     truthy(sres.ok, 'section: creating with --section is ok');
@@ -106,7 +107,7 @@ function truthy(v, label) {
     // (b) The last section: last in the column.
     writeFileSync(planPath, SECT, 'utf8');
     createCardCore({
-      path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
+      team: readTeam(), path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
       body: { title: 'Last in ideas', section: '💡 Ideas' }, req: {} as any, deps,
     });
     const bAfter = readFileSync(planPath, 'utf8');
@@ -117,7 +118,7 @@ function truthy(v, label) {
     // the caller does not expect the card.
     writeFileSync(planPath, SECT, 'utf8');
     const bad: any = createCardCore({
-      path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
+      team: readTeam(), path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
       body: { title: 'Wrong section', section: 'No such' }, req: {} as any, deps,
     });
     eq(bad.ok, false, 'section: an unknown heading is rejected');
@@ -129,7 +130,7 @@ function truthy(v, label) {
 
     // (d) --section with --position: one question, two answers.
     const both: any = createCardCore({
-      path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
+      team: readTeam(), path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
       body: { title: 'Both', section: 'Decided', position: 1 }, req: {} as any, deps,
     });
     eq(both.ok, false, 'section: --section with --position is rejected');
@@ -138,7 +139,7 @@ function truthy(v, label) {
     // (e) A section of only spaces fails too. Only reachable through the API, the CLI stops it
     // earlier.
     const blank: any = createCardCore({
-      path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
+      team: readTeam(), path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
       body: { title: 'Blank section', section: '   ' }, req: {} as any, deps,
     });
     eq(blank.ok, false, 'section: a section of only spaces is rejected (no silent fallback)');
@@ -160,7 +161,7 @@ function truthy(v, label) {
     // (a) <table> in the description: 400, nothing written.
     writeFileSync(planPath, HTML_PLAN, 'utf8');
     const rej: any = createCardCore({
-      path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
+      team: readTeam(), path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
       body: { title: 'Table card', description: '<table><tr><td>Espresso</td><td>1 234</td></tr></table>' },
       req: {} as any, deps,
     });
@@ -173,7 +174,7 @@ function truthy(v, label) {
     // (b) In backticks it passes and is kept escaped on disk.
     writeFileSync(planPath, HTML_PLAN, 'utf8');
     const span = createCardCore({
-      path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
+      team: readTeam(), path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
       body: { title: 'Span card', description: 'doc-syntax `<table>` in backticks' },
       req: {} as any, deps,
     });
@@ -184,7 +185,7 @@ function truthy(v, label) {
     // (c) A tag in the title gives 400.
     writeFileSync(planPath, HTML_PLAN, 'utf8');
     const trej: any = createCardCore({
-      path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
+      team: readTeam(), path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
       body: { title: 'Fix <table> the bug' }, req: {} as any, deps,
     });
     eq(trej.ok, false, 'title-reject: a tag in the title is rejected');
@@ -196,7 +197,7 @@ function truthy(v, label) {
     // In backticks it is documentation and passes.
     writeFileSync(planPath, HTML_PLAN, 'utf8');
     const tdoc = createCardCore({
-      path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
+      team: readTeam(), path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
       body: { title: 'strips `<table>` silently' }, req: {} as any, deps,
     });
     truthy(tdoc.ok, 'title-doc: a tag in backticks in the title passes');
@@ -209,7 +210,7 @@ function truthy(v, label) {
     const trimmed = [{ id: 'old-card', title: 'Old card' }];
     const archDeps = { ...deps, autoArchiveOverflow: () => ({ plan: '', archived: trimmed }) };
     const ares: any = createCardCore({
-      path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
+      team: readTeam(), path: planPath, projectName: 'Test', parsed: parsePlan(readFileSync(planPath, 'utf8')),
       body: { title: 'Triggers trim' }, req: {} as any, deps: archDeps,
     });
     eq(ares.archived, trimmed, 'archived: the core passes the list of archived cards on to the response');
@@ -234,7 +235,7 @@ function truthy(v, label) {
     const post = (body): any => {
       writeFileSync(typeFile, TYPE_PLAN, 'utf8');
       return createCardCore({
-        path: typeFile, projectName: 'Test', parsed: parsePlan(readFileSync(typeFile, 'utf8')),
+        team: readTeam(), path: typeFile, projectName: 'Test', parsed: parsePlan(readFileSync(typeFile, 'utf8')),
         body: { ...body }, req: {} as any, deps,
       });
     };
@@ -243,7 +244,7 @@ function truthy(v, label) {
       const parsed = parsePlan(TYPE_PLAN);
       const foundCard = parsed.columns.flatMap(col => col.cards).find(k => k.title === 'Type test base');
       return patchCardCore({
-        parsed, cardId: foundCard.id, foundCard, body: { ...body }, projectName: 'Test',
+        team: readTeam(), parsed, cardId: foundCard.id, foundCard, body: { ...body }, projectName: 'Test',
         deps: { columnNotFoundMsg: () => ({ error: 'x' }), sectionNotFoundMsg: () => 'x' },
       });
     };
@@ -343,7 +344,7 @@ function truthy(v, label) {
       const parsed = parsePlan(PROBE_PLAN);
       const foundCard = parsed.columns.flatMap(col => col.cards).find(k => k.title === 'Tagprobe');
       const r = patchCardCore({
-        parsed, cardId: foundCard.id, foundCard, body: { description: body }, projectName: 'Test',
+        team: readTeam(), parsed, cardId: foundCard.id, foundCard, body: { description: body }, projectName: 'Test',
         deps: { columnNotFoundMsg: () => ({ error: 'x' }), sectionNotFoundMsg: () => 'x' },
       });
       // A rejected call counts as "not allowed".
@@ -451,7 +452,7 @@ function truthy(v, label) {
     const create = (body: string, deferWrite = true): any => {
       try {
         return createCardCore({
-          path: splan, projectName: 'Test', parsed: parsePlan(STRUCTURE),
+          team: readTeam(), path: splan, projectName: 'Test', parsed: parsePlan(STRUCTURE),
           body: { title: 'New', description: body, column: 'backlog', position: 1 }, req: {} as any, deps, deferWrite: deferWrite as any,
         });
       } catch (e) { return { ok: false, error: `THROWN: ${e.message}` }; }
@@ -460,7 +461,7 @@ function truthy(v, label) {
       try {
         const parsed = parsePlan(text);
         const foundCard = parsed.columns.flatMap(c => c.cards).find(k => k.title === title)!;
-        return patchCardCore({ parsed, cardId: foundCard.id, foundCard, body, projectName: 'Test', deps: pdeps });
+        return patchCardCore({ team: readTeam(), parsed, cardId: foundCard.id, foundCard, body, projectName: 'Test', deps: pdeps });
       } catch (e) { return { ok: false, error: `THROWN: ${e.message}` }; }
     };
     // Exactly one card is added, nothing else changes, and the new card is read with the
@@ -601,7 +602,7 @@ function truthy(v, label) {
         writeFileSync(splan, STRUCTURE, 'utf8');
         try {
           return createCardCore({
-            path: splan, projectName: 'Test', parsed,
+            team: readTeam(), path: splan, projectName: 'Test', parsed,
             body: { title: 'New', column: 'backlog', position: 1 }, req: {} as any, deps, deferWrite: deferWrite as any,
           });
         } catch (e) { return { ok: false, error: `THROWN: ${e.message}` }; }
@@ -656,13 +657,13 @@ function truthy(v, label) {
     const EMPTY = ['# P', '', '## Backlog', '', '## Doing', '', '## Done', ''].join('\n');
 
     const create = (text: string, body: Record<string, unknown>): any => createCardCore({
-      path: '/no/such', projectName: 'Test', parsed: parsePlan(text),
+      team: readTeam(), path: '/no/such', projectName: 'Test', parsed: parsePlan(text),
       body: { title: 'New', description: 'Body.', ...body }, req: {} as any, deps, deferWrite: true,
     });
     const edit = (text: string, title: string, body: Record<string, unknown>): any => {
       const parsed = parsePlan(text);
       const foundCard = parsed.columns.flatMap(c => c.cards).find(k => k.title === title)!;
-      return patchCardCore({ parsed, cardId: foundCard.id, foundCard, body, projectName: 'Test', deps: pdeps });
+      return patchCardCore({ team: readTeam(), parsed, cardId: foundCard.id, foundCard, body, projectName: 'Test', deps: pdeps });
     };
     const block = (text: string, title: string) => {
       const lines = text.split('\n');

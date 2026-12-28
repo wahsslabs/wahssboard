@@ -86,8 +86,10 @@ Five people who have chosen differently. Each example is the three lines to put 
 - **You ask first:** creating cards, archiving, deleting
 - **You do it:** writing on cards, moving cards, building, committing, pushing
 
-We are two, Kim and Sam, and I am the one you are working with now. What I have built with you, the other one reviews and approves. My own yes is not enough: the card stays in Review until a comment says, by name, that the other one has reviewed it. `human` does not say which of us, so write in the comment who should look. Run `git pull` before you change the plan, and commit and push `PLAN.md` soon afterwards.
+We are two, Kim and Sam, and I am the one you are working with now. What I have built with you, the other one reviews and approves. My own yes is not enough: the card stays in Review until a comment says, by name, that the other one has reviewed it. `human` means whoever reads the board, so assign a card to `kim` or `sam`, not to `human`, and write in the comment what to look at. Run `git pull` before you change the plan, and commit and push `PLAN.md` soon afterwards.
 ```
+
+The names are not in `PLAN.md`, so both Kim and Sam run `wahss team add person Kim --id kim` and `wahss team add person Sam --id sam` on their own computer.
 
 **Charlie lets the agent run everything except publishing,** and looks at the board now and then.
 

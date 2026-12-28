@@ -16,7 +16,7 @@ claude mcp add --scope user wahssboard -e WAHSS_URL=http://127.0.0.1:5005 -- wah
 
 | Tool | Does |
 |---|---|
-| `wahssboard_list_projects` | Lists the projects, how many cards each column has, how many are due, and the [people and agents](format.md#people-and-agents) that the project has named |
+| `wahssboard_list_projects` | Lists the projects, how many cards each column has and how many are due, and the [people and agents](format.md#people-and-agents) that have a name |
 | `wahssboard_list_cards` | Lists the cards in a project, one line each, without their text |
 | `wahssboard_show_card` | One card with its fields, text, checklist and comments |
 | `wahssboard_search_cards` | Searches all projects. `archive: true` includes archived cards |
@@ -75,4 +75,4 @@ Restart the MCP server after a change. If one of them cannot be read, the server
 
 ## Who wrote it
 
-Changes from Claude Code are recorded as `code`, like those from `wahss`. Changes from every other client are recorded as `chat`. A comment that a person writes with `wahss` in a terminal is recorded as `terminal`. The name is seen in the history, on comments and on the board. A comment can also be signed by an agent that the project has named: set `WAHSS_AGENT` to its id in the settings of the MCP server. See [People and agents](cli.md#people-and-agents).
+Changes from Claude Code are recorded as `code`, like those from `wahss`. Changes from every other client are recorded as `chat`. A comment that a person writes with `wahss` in a terminal is recorded as `terminal`. The name is seen in the history, on comments and on the board. A comment can also be signed by an agent in your list of names: set `WAHSS_AGENT` to its id in the settings of the MCP server. See [People and agents](cli.md#people-and-agents).

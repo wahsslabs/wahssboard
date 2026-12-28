@@ -1,5 +1,6 @@
 // Relative, so that the board works both at "/" and behind a proxy with a path prefix,
 // without knowing the prefix.
+import type { Member } from '../../server/team.ts';
 import type { TeamOp } from './team.ts';
 import { t } from './i18n.ts';
 import { serverError, serverText } from './serverText.ts';
@@ -69,8 +70,9 @@ function setWaiting(project: string, delta: number) {
   for (const cb of pauseListeners) { try { cb(project, n > 0); } catch { /* a failing listener does not stop the write */ } }
 }
 
+// The names are no project's (`api/team/<id>`), and an id can be the same word as a project.
 function projectOf(url: string): string | null {
-  const m = /^api\/[^/]+\/([^/?]+)/.exec(url);
+  const m = /^api\/(?!team\/)[^/]+\/([^/?]+)/.exec(url);
   if (!m) return null;
   try { return decodeURIComponent(m[1]); } catch { return null; }
 }
@@ -336,12 +338,14 @@ export function applyOps(project: string, body: { ops: Record<string, unknown>[]
   }, { onConflict, borrows: !onConflict });
 }
 
-// The people and agents of the project. No mtime: the server checks the change against the file as it
-// is, and a name does not depend on anything else in it.
-export function changeTeam(project: string, op: TeamOp, signal?: AbortSignal) {
+// The people and agents, the same in every project.
+export const getTeam = (): Promise<{ team: Member[] }> => fetchJson(`${BASE}/team`);
+/** `unread`: projects whose cards could not be looked at. `gained`: how many cards already had the id. */
+export type TeamAnswer = { member: Member; team: Member[]; unread?: string[]; gained?: number };
+export function changeTeam(op: TeamOp, signal?: AbortSignal): Promise<TeamAnswer> {
   const who = op.action === 'add' ? '' : `/${encodeURIComponent(op.member.id)}`;
   const body = op.action === 'add' ? { kind: op.kind, name: op.name, ...(op.id && { id: op.id }) } : op.action === 'rename' ? { name: op.name } : null;
-  return fetchJson(`${BASE}/team/${encodeURIComponent(project)}${who}`, {
+  return fetchJson(`${BASE}/team${who}`, {
     method: { add: 'POST', rename: 'PATCH', delete: 'DELETE' }[op.action],
     ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     signal

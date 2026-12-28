@@ -15,6 +15,7 @@
 
 import { assertProjectFileWritable, readProjectVersion, replaceProjectFile } from './project-file.ts';
 import { archivePath } from './archive-file.ts';
+import type { Member } from './team.ts';
 import { refuseSharedId, withoutShared } from './card-lookup.ts';
 import { parsePlan, serializePlan } from './parser.ts';
 import { normalizeColumnId, cardsToArchiveProtected } from './board-rules.ts';
@@ -98,6 +99,8 @@ export type ApplyWritten = { ok: true; before: string; results: ApplyResult[]; a
 export interface ApplyOpts {
   path: string;
   projectName: string;
+  /** Who can get a card (team.ts). */
+  team: Member[];
   ops: Op[];
   req: ReqLike;
   deps: ApplyDeps;
@@ -319,7 +322,7 @@ function opToCoreBody(op: Record<string, any>): Record<string, any> {
 // content never have it, since waiting does not help.
 export function applyOps(opts: ApplyOpts & { dryRun: true }): ApplyFail | ApplyDry;
 export function applyOps(opts: ApplyOpts & { dryRun?: false }): ApplyFail | ApplyWritten;
-export function applyOps({ path, projectName, ops, req, deps, dryRun = false, now = new Date() }: ApplyOpts): ApplyFail | ApplyDry | ApplyWritten {
+export function applyOps({ path, projectName, team, ops, req, deps, dryRun = false, now = new Date() }: ApplyOpts): ApplyFail | ApplyDry | ApplyWritten {
   const {
     columnNotFoundMsg, sectionNotFoundMsg, findCard, checkCardLocked, lockConflictBody,
     notePendingWriter, shouldNotePendingWriter, writerFromReq, appendEvent, purgeCard, finishWrite,
@@ -403,7 +406,7 @@ export function applyOps({ path, projectName, ops, req, deps, dryRun = false, no
 
     if (op.op === 'add') {
       const core = createCardCore({
-        path, projectName, parsed, body: opToCoreBody(op), req,
+        path, projectName, parsed, team, body: opToCoreBody(op), req,
         // With `deferWrite: true` only `columnNotFoundMsg` is read.
         deps: ({ columnNotFoundMsg } as CreateDeps), deferWrite: true,
       });
@@ -437,9 +440,9 @@ export function applyOps({ path, projectName, ops, req, deps, dryRun = false, no
 
     if (op.op === 'edit' || op.op === 'move') {
       const core = patchCardCore({
-        parsed, cardId, foundCard, body: opToCoreBody(op), projectName,
+        parsed, team, cardId, foundCard, body: opToCoreBody(op), projectName,
         deps: { columnNotFoundMsg, sectionNotFoundMsg },
-        stamp: commentStamp(req, parsed.team, now),
+        stamp: commentStamp(req, team, now),
       });
       if (!core.ok) return { ok: false, status: core.status, notFound: Boolean(core.notFound), ...inOp(i, op.op, core) };
       text = core.out;

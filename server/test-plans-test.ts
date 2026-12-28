@@ -84,25 +84,10 @@ const FORMS: Record<string, (text: string) => number> = {
   'file: a rule between columns': t => (t.match(/^---+\s*\n+## /gm) ?? []).length,
   'file: several blank lines in a row': t => (t.match(/\n\r?\n\r?\n/g) ?? []).length,
 
-  // ── People and agents ─────────────────────────────────────────────────────
-  'team: a person': count(/^- \*\*Person [a-z][\w.-]*:\*\* \S/),
-  'team: an agent': count(/^- \*\*Agent [a-z][\w.-]*:\*\* \S/),
-  'team: a name for a built-in one': count(/^- \*\*(Person human|Agent (code|chat|design)):\*\* \S/),
-  'team: an id in upper case': count(/^- \*\*(Person|Agent) [A-Z]\w*:\*\*/),
-  'team: a line in a comment': count(/^<!-- - \*\*(Person|Agent) /),
-  'team: a line in a code block': t => (t.match(/^```\n- \*\*(Person|Agent) /gm) ?? []).length,
-  'team: the same id twice': t => {
-    const ids = lines(t).map(l => /^- \*\*(?:Person|Agent) (\S+):\*\*/.exec(l)?.[1]).filter(Boolean);
-    return ids.length - new Set(ids).size;
-  },
-  'team: a card with somebody from the list': t => {
-    const ids = lines(t).map(l => /^- \*\*(?:Person|Agent) (\S+):\*\*/.exec(l)?.[1]).filter(id => id && id !== 'human');
-    return lines(t).filter(l => ids.some(id => l === `- **Assigned:** ${id}`)).length;
-  },
-  'team: a card with a name instead of the id': t => {
-    const names = lines(t).map(l => /^- \*\*(?:Person|Agent) \S+:\*\* (.*)$/.exec(l)?.[1]).filter(Boolean);
-    return lines(t).filter(l => names.some(name => l === `- **Assigned:** ${name}`)).length;
-  },
+  // ── Who has a card ───────────────────────────────────────────────────────
+  'assigned: somebody who is not built in': t => lines(t).filter(l => /^- \*\*Assigned:\*\* [a-z][a-z0-9._-]*$/.test(l) && !/ (human|code|chat|design)$/.test(l)).length,
+  'assigned: an id in upper case': value('Assigned', /[A-Z][a-z]*/),
+  'assigned: a name instead of the id': value('Assigned', /[A-Z][a-z]* [A-Z][a-z]*/),
 
   // ── Columns ───────────────────────────────────────────────────────────────
   ...Object.fromEntries(COLUMNS.flatMap(([name, emoji]) => [
@@ -331,14 +316,7 @@ const CHECKLISTS: Record<string, [string, number, boolean, string][]> = {
   'rough-edges': [],
 };
 
-// The people and agents that the lines give, without the built-in ones that have no name.
-const TEAM: Record<string, string[]> = {
-  orchard: ['person human Robin', 'person kim-berg Kim Berg', 'agent grok Grok 4.1'],
-  lighthouse: [], workshop: [], windows: [],
-  'rough-edges': ['agent bot Bot'],
-};
-
-// Who has the cards of the orchard. One line there has a name, and the model gives its id.
+// Who has the cards of the orchard. The plan says nothing about who kim-berg and grok are.
 const ORCHARD_ASSIGNED = ['human', 'design', null, 'kim-berg', 'chat', 'code', 'grok', null, 'human'];
 
 let failed = 0, passed = 0;
@@ -390,8 +368,10 @@ for (const p of found.plans) {
   eq(plan.columns.flatMap(c => c.cards).flatMap(k => k.comments.map(m => [k.id, m.author, m.at, m.text, m.edited ? `${m.edited.at} ${m.edited.author}` : ''])),
     COMMENTS[p.name], `${p.name}: comments`);
   eq(plan.columns.flatMap(c => c.cards).flatMap(k => k.checklist.map(i => [k.title, i.depth, i.done, i.text])), CHECKLISTS[p.name], `${p.name}: checklists`);
-  eq(plan.team.filter(m => m.name !== null).map(m => `${m.kind} ${m.id} ${m.name}`), TEAM[p.name], `${p.name}: people and agents`);
   if (p.name === 'orchard') eq(plan.columns.flatMap(c => c.cards).map(k => k.assigned), ORCHARD_ASSIGNED, 'orchard: who has the cards');
+  if (p.name === 'rough-edges') {
+    eq(plan.columns.flatMap(c => c.cards).filter(k => k.assigned).map(k => [k.assigned, k.warningCodes.some(w => w.code === 'warn-assigned')]), [['Kim Berg', true], ['codex', false]], 'rough-edges: a name instead of an id gives a warning, and an id in upper case does not');
+  }
   if (p.name !== 'lighthouse') continue;
   eq(plan.columns.flatMap(c => c.cards).map(k => [k.id, k.priority, k.size, k.type, k.assigned, k.added, k.planned, k.started, k.done]), LIGHTHOUSE,
     'lighthouse: Swedish fields are read as the English ones');

@@ -19,8 +19,11 @@ import { message } from './messages.ts';
 import type { Coded, Message } from './messages.ts';
 
 export type Project = { name: string; path: string; color?: string; };
-/** Unknown keys at the top are kept, but the server does not read them. */
-export type Registry = { projects: Project[]; };
+/**
+ * `team` is the people and agents, as they stand in the file (team.ts). Unknown keys at the top are
+ * kept, but the server does not read them.
+ */
+export type Registry = { projects: Project[]; team?: unknown[]; };
 
 /** The project list cannot be used. The server answers 503 with the message. */
 export class RegistryError extends Error {
@@ -45,6 +48,7 @@ export function entryExists(path: string) {
 
 function formError(cfg: any): string | null {
   if (!Array.isArray(cfg?.projects)) return '"projects" must be a list';
+  if (cfg.team !== undefined && !Array.isArray(cfg.team)) return '"team" must be a list';
   for (const [i, p] of cfg.projects.entries()) {
     if (typeof p?.name !== 'string') return `project ${i + 1} has no "name" (text)`;
     if (typeof p.path !== 'string' || !/^(\/|~\/)/.test(p.path)) {
@@ -118,6 +122,11 @@ function writeRegistry(cfg: Registry) {
     if (tmp) rmSync(tmp, { force: true });
     throw new RegistryError(`could not write the project list ${REGISTRY_PATH}: ${reasonOf(e)}`);
   }
+}
+
+/** Saves the people and agents. Everything else in the file stays. */
+export function saveTeam(team: unknown[]) {
+  writeRegistry({ ...loadConfig(), team });
 }
 
 // Which file a path really is: device and inode, so that symlinks, hard links and

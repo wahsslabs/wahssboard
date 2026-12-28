@@ -23,6 +23,7 @@ import { normalizeColumnId, resolveColumn } from './columns.ts';
 import { FIELD_ORDER, VALID_ASSIGNED, VALID_PRIORITIES, VALID_SIZES, VALID_TYPES, translateFieldLine } from './fields.ts';
 import { ALLOWED_HTML_TAGS } from './html-sanitize.ts';
 import { parsePlan, serializePlan } from './parser.ts';
+import { readTeam } from './team.ts';
 import type { Card, Plan } from './parser.ts';
 import { patchCardCore } from './patch-core.ts';
 
@@ -45,7 +46,7 @@ const parseError = (text: string): string => { try { parsePlan(text); return '';
 function patched(text: string, id: string, body: Record<string, unknown>): string {
   const parsed = parsePlan(text);
   const r = patchCardCore({
-    parsed, cardId: id, foundCard: cards(parsed).find(c => c.id === id) as Card, body, projectName: 'T',
+    team: readTeam(), parsed, cardId: id, foundCard: cards(parsed).find(c => c.id === id) as Card, body, projectName: 'T',
     deps: { columnNotFoundMsg: () => ({ error: 'no column' }), sectionNotFoundMsg: () => 'no section' },
   });
   return 'status' in r ? `${r.status}` : r.out;

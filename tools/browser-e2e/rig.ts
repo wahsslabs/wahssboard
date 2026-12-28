@@ -97,9 +97,10 @@ export async function boxOf(locator) {
 //
 //   extraProjects  [{ name, planText, color? }], added after the main project
 //   uiState        written to ui-state.json before the server starts
+//   team           [{ id, kind, name }], the people and agents in config.json
 //   archiveText    PLAN-ARCHIVE.md next to the plan; without it there is none
 //   serverPath     another server/index.ts than the repo's, usually from codeCopy
-export async function startRig({ prefix, projectName, planText, archiveText = null, extraProjects = [], uiState = null, serverPath = SERVER }) {
+export async function startRig({ prefix, projectName, planText, archiveText = null, extraProjects = [], uiState = null, team = null, serverPath = SERVER }) {
   const dir = mkdtempSync(resolve(tmpdir(), `wahss-${prefix}-`));
   const projDir = resolve(dir, projectName);
   const planPath = resolve(projDir, 'PLAN.md');
@@ -109,14 +110,16 @@ export async function startRig({ prefix, projectName, planText, archiveText = nu
   writeFileSync(planPath, planText, 'utf8');
   if (archiveText !== null) writeFileSync(archivePath, archiveText, 'utf8');
   const projects = [{ name: projectName, path: planPath }];
+  const extraPlanPaths: string[] = [];
   for (const extra of extraProjects) {
     const extraDir = resolve(dir, extra.name);
     mkdirSync(extraDir, { recursive: true });
     const extraPlan = resolve(extraDir, 'PLAN.md');
     writeFileSync(extraPlan, extra.planText, 'utf8');
+    extraPlanPaths.push(extraPlan);
     projects.push({ name: extra.name, path: extraPlan, ...(extra.color ? { color: extra.color } : {}) });
   }
-  writeFileSync(configPath, JSON.stringify({ projects }), 'utf8');
+  writeFileSync(configPath, JSON.stringify({ projects, ...(team && { team }) }), 'utf8');
   if (uiState) {
     mkdirSync(resolve(dir, 'logs'), { recursive: true });
     writeFileSync(resolve(dir, 'logs', 'ui-state.json'), JSON.stringify(uiState), 'utf8');
@@ -148,7 +151,7 @@ export async function startRig({ prefix, projectName, planText, archiveText = nu
     rmSync(dir, { recursive: true, force: true });
   }
   return {
-    url, dir, planPath, archivePath, projectName,
+    url, dir, configPath, extraPlanPaths, planPath, archivePath, projectName,
     bootLog: () => log,
     pause: (ttl = 600) => post(`/api/pause/${encodeURIComponent(projectName)}`, { ttlSeconds: ttl }),
     resume: () => fetch(`${url}/api/pause/${encodeURIComponent(projectName)}`, { method: 'DELETE' }),

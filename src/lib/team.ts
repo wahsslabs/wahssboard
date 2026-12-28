@@ -1,7 +1,7 @@
-// The people and agents of the project, for everything on the board that names somebody: the
+// The people and agents, for everything on the board that names somebody: the
 // Assigned lists, the front of a card, the comments, the banners and "edited by …".
 //
-// `team` in GET /api/board has the ids and the names (server/team.ts reads them from PLAN.md).
+// `team` in GET /api/board has the ids and the names (server/team.ts reads them from config.json).
 // Here they get an icon, and the built-in ones without a name their usual label. A Map and not an
 // object: a file can have any word as an assignee or an author, also `constructor`.
 //
@@ -78,7 +78,7 @@ export type TeamOp =
   | { action: 'rename'; member: TeamMember; name: string }
   | { action: 'delete'; member: TeamMember };
 
-/** What a changed name means. null: nothing. An empty name on a built-in one takes its line away, so
+/** What a changed name means. null: nothing. An empty name on a built-in one takes its name away, so
     that it has its usual name again. */
 export function renameOp(member: TeamMember, text: string): TeamOp | null {
   const name = text.trim();
@@ -90,7 +90,6 @@ export function renameOp(member: TeamMember, text: string): TeamOp | null {
     full stop. */
 export function teamErrorText(err: { status?: number; body?: any; message?: string }, team: Team): string {
   if (err.status === undefined) return t('columnForm.noServer');
-  if (err.status === 423) return t('columnForm.stillPaused');
   const params = err.body?.params;
   // The server has only the id of a built-in one without a name.
   const member = team.get(params?.id ?? '');

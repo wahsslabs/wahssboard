@@ -57,7 +57,10 @@ const QUEUES = ['P', 'P2', 'P3', 'P4', 'P5'];
 for (const p of [...QUEUES, 'Q', 'a/new', 'b/new']) mkdirSync(join(dir, p), { recursive: true });
 writeFileSync(join(dir, 'Q', 'PLAN.md'), PLAN.replaceAll('1111', '9999'));
 writeFileSync(textFile, 'from a file');
-writeFileSync(join(dir, 'config.json'), JSON.stringify({ projects: [...QUEUES.map(name => ({ name, path: join(dir, name, 'PLAN.md') })), { name: 'Q', path: join(dir, 'Q', 'PLAN.md') }] }));
+const CONFIG = join(dir, 'config.json');
+// Without a name for anybody.
+const NOBODY = JSON.stringify({ projects: [...QUEUES.map(name => ({ name, path: join(dir, name, 'PLAN.md') })), { name: 'Q', path: join(dir, 'Q', 'PLAN.md') }] });
+writeFileSync(CONFIG, NOBODY);
 
 const port = await new Promise<number>(r => {
   const probe = createServer();
@@ -66,7 +69,7 @@ const port = await new Promise<number>(r => {
 const url = `http://127.0.0.1:${port}`;
 const env = { ...process.env, HOME: dir, WAHSS_URL: url };
 const server = spawn('node', [join(ROOT, 'server/index.ts')], {
-  env: { ...env, PORT: String(port), WAHSS_CONFIG: join(dir, 'config.json'), WAHSS_STATE_DIR: join(dir, 'logs'), XPC_SERVICE_NAME: '' }, stdio: 'ignore',
+  env: { ...env, PORT: String(port), WAHSS_CONFIG: CONFIG, WAHSS_STATE_DIR: join(dir, 'logs'), XPC_SERVICE_NAME: '' }, stdio: 'ignore',
 });
 
 // Without what differs between two equal runs: made ids, and times (a time ahead is kept roughly).
@@ -81,6 +84,8 @@ async function send(method: string, path: string, body: unknown, headers = {}) {
   const res = await fetch(url + path, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
   return { status: res.status, body: await res.json() as any };
 }
+// The people and agents are in config.json, so nothing in a project puts them back.
+const sendTeam: typeof send = (...args) => { writeFileSync(CONFIG, NOBODY); return send(...args); };
 // One project, with a folder and a lock of its own.
 function place(name: string) {
   const folder = join(dir, name), lockFile = join(dir, `lock-${name}.json`);
@@ -187,6 +192,7 @@ try {
     await free();
     reset(plan);
     await before?.(name);
+    if (args[0] === 'team') writeFileSync(CONFIG, NOBODY);
     const { code, out } = await wahss(args, cwd && join(dir, cwd));
     return plain([code, out.replaceAll('b/new', 'a/new'), files(), await locks()]);
   };
@@ -234,8 +240,8 @@ try {
     const shown = await wahss([command, '--dry-run']);
     eq([shown.code, /Without --write/.test(shown.err), files()], [0, true, [PLAN, ARCHIVE]], `wahss ${command} --dry-run shows what it would do, as without the option`);
   };
-  // These answer with what the server has of all projects, or change its list.
-  const TOGETHER = ['init', 'history', 'projects'];
+  // These answer with what the server has of all projects, or change its file.
+  const TOGETHER = ['init', 'history', 'projects', ...Object.keys(COMMAND_FLAGS).filter(c => c.startsWith('team'))];
   const waiting = Object.keys(COMMAND_FLAGS).filter(c => !TOGETHER.includes(c));
   // The ones with the most options first, so that the queues end at about the same time.
   waiting.sort((a, b) => COMMAND_FLAGS[b].length - COMMAND_FLAGS[a].length);
@@ -364,8 +370,8 @@ try {
     'headers.create': { call: b => send('POST', '/api/headers/P', b), base: { column: 'backlog', title: 'H' }, samples: { column: 'doing', title: 'I', position: 0, mtime: 1 } },
     'columns.create': { call: b => send('POST', '/api/columns/P', b), base: { name: 'New' }, samples: { name: 'Newer', before: 'doing', mtime: 1 }, pairs: { columnId: need('columnId', 'waiting', {}) } },
     'columns.rename': { call: b => send('PATCH', '/api/columns/P/own', b), base: { name: 'New' }, samples: { name: 'Newer', mtime: 1 } },
-    'team.create': { call: b => send('POST', '/api/team/P', b), base: { kind: 'agent', name: 'New' }, samples: { kind: 'person', name: 'Newer', id: 'another', mtime: 1 } },
-    'team.rename': { call: b => send('PATCH', '/api/team/P/human', b), base: { name: 'New' }, samples: { name: 'Newer', mtime: 1 } },
+    'team.create': { call: b => sendTeam('POST', '/api/team', b), base: { kind: 'agent', name: 'New' }, samples: { kind: 'person', name: 'Newer', id: 'another' } },
+    'team.rename': { call: b => sendTeam('PATCH', '/api/team/human', b), base: { name: 'New' }, samples: { name: 'Newer' } },
     'pause.create': { call: b => send('POST', '/api/pause/P', b), base: {}, samples: { ttlSeconds: 1500, holder: 'a-holder-of-mine' } },
     'doc.title': { call: b => send('POST', '/api/doc-title/P', b), base: { title: 'N' }, samples: { title: 'O', file: 'archive', mtime: 1 } },
     'plan.create': { call: b => send('POST', '/api/plan/P', b), base: {}, samples: {} },

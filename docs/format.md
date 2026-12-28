@@ -231,7 +231,7 @@ It starts with a hyphen, and the name is spelled with a capital first letter. It
 | `Value` | `high`, `medium`, `low` | How much it is worth | The person who owns the plan |
 | `Size` | `XS`, `S`, `M`, `L`, `XL` | How much work it is | Whoever does the work |
 | `Type` | `story`, `task`, `bug` | A change in what the product does, other work, or a fault | Whoever creates the card |
-| `Assigned` | `human`, `code`, `chat`, `design` | Who takes the next step: a person, a coding agent, a chat assistant or a design tool. A project can [add more](#people-and-agents) | Anyone |
+| `Assigned` | `human`, `code`, `chat`, `design` | Who takes the next step: a person, a coding agent, a chat assistant or a design tool. You can [add more](#people-and-agents) | Anyone |
 | `Added` | `YYYY-MM-DD` | The card was created | The server |
 | `Planned` | `YYYY-MM-DD` | The first day the card can be worked on. It then counts as due | Anyone |
 | `Started` | `YYYY-MM-DD` | The card came to Doing for the first time | The server |
@@ -247,30 +247,32 @@ It starts with a hyphen, and the name is spelled with a capital first letter. It
 
 ## People and agents
 
-A card can always be assigned to `human`, `code`, `chat` and `design`. A project can name them, and add more people and agents, with lines in the text before the first column:
+A card can always be assigned to `human`, `code`, `chat` and `design`. You can give them a name, and add more people and agents. The names are not part of `PLAN.md`, which only has the id in `Assigned`. They are saved on the computer that runs the board, in the list `team` in `~/.wahss/config.json`, and are the same in every project:
 
-```markdown
-# Coffee timer – Plan
-
-- **Person human:** Robin
-- **Person kim-berg:** Kim Berg
-- **Agent codex:** Codex
-
-## Backlog
+```json
+{
+  "projects": [],
+  "team": [
+    { "id": "human", "kind": "person", "name": "Robin" },
+    { "id": "kim-berg", "kind": "person", "name": "Kim Berg" },
+    { "id": "codex", "kind": "agent", "name": "Codex" }
+  ]
+}
 ```
 
-[`wahss team`](cli.md#people-and-agents) writes the lines, and you can write them by hand. **The names are visible to everybody who can read the file.** In a public repository, that is everybody.
+[`wahss team`](cli.md#people-and-agents) writes the list, and you can edit it by hand.
 
-- **A line** starts with a hyphen, without indent, and has `Person` or `Agent`, an id and a name. It is read only in exactly this form. The lines can stand anywhere before the first column, except in a code block or an HTML comment.
+- **An entry** has `id`, `kind` (`person` or `agent`) and `name`. One that is not right is not read, and stays in the file.
 - **The id** is what `Assigned` has on a card. It has the same form as the author of a [comment](#comments): lower-case letters a to z, digits, `.`, `_` and `-`, starting with a letter, at most 32 characters. It never changes.
 - **The name** has at most 40 characters: letters and digits in any script, spaces and `. , ' & ( ) + / _ -`. It starts with a letter or a digit. Two names are the same if they only differ in upper and lower case, in the number of spaces, or in a straight or curly apostrophe.
 - **Words that can be neither an id nor a name,** in upper or lower case: `me`, `you`, `unknown`, `terminal`, `none`, `nobody`, `unassigned`, `all`, `anyone`, `everyone`, and the Swedish `du`, `ingen`, `alla` and `ej tilldelad`.
-- **A line for `human`, `code`, `chat` or `design`** only gives it a name. `human` is always a person, and the other three are agents.
-- **On a card, the name works too.** `- **Assigned:** Kim Berg` is read as `kim-berg`, in upper or lower case, if nobody else has that name. An id goes before a name. The line is not rewritten, and `wahss` and the API always write the id.
-- **Two lines with the same id:** the last one is read. The name cannot be changed until one of the lines is gone.
-- **A line that is almost right** is text, and is left as it is. `wahss repair` mentions it, and two lines with the same id.
+- **An entry for `human`, `code`, `chat` or `design`** only gives it a name. `human` is always a person, and the other three are agents.
+- **Two entries with the same id:** the last one is read.
+- **On a card,** a value in the form of an id is read in lower case, also when your list does not have it. A name is not looked up: `- **Assigned:** Kim Berg` is kept as it is, with a warning. `wahss` and the API take the id or the name, and write the id.
 
-A plan without the lines works exactly as before.
+**Without the list,** on another computer or in a cloud session, the id is shown as text, without a warning. To give it a name there, add it with the same id: `wahss team add agent Codex --id codex`.
+
+**In a shared repository,** give each person an id of their own, such as `kim` and `robin`. `human` means whoever reads the board, so everybody would see their own name on those cards.
 
 ## Ids
 
@@ -308,7 +310,7 @@ An edit of the title, the text or a field leaves the comments as they are.
 
 All of this stays in the file:
 
-- Text before the first column, except the lines with [people and agents](#people-and-agents).
+- Text before the first column.
 - Text directly under a column heading, before the first card. `wahss init` says how many columns have any.
 - HTML comments, `<!-- … -->`, on lines of their own. Fields inside one are not read.
 - `---` lines and blank lines.
@@ -324,7 +326,6 @@ Reading the file never changes it. When the server writes, it writes the whole f
 - **Changing a text** on one line changes that line only.
 - **Text the board cannot edit** is never replaced.
 - **Adding, renaming or deleting a column** changes no card. A column can be deleted only when it has no cards and no text.
-- **Adding, renaming or deleting a person or an agent** changes that line only, and at most one blank line beside it.
 
 Four things are normalized the first time the server writes to a file:
 
@@ -414,6 +415,5 @@ The column headings `Pausat` and `Pausat / under utredning` are read as Waiting,
 - **Field lines in a code block** are read as fields.
 - **An HTML comment that is never closed** hides the rest of its card, fields included. The card has a warning. The next card is not affected.
 - **Headings underlined with `---` or `===`** are not columns.
-- **Any line in the form of [a person or an agent](#people-and-agents)** before the first column is one: `- **Person responsible:** Kim` adds somebody with the id `responsible`. Write it in another way, for example without the bold text.
 - **A `##` with text after the name** is part of the name: `## Doing (this week)` is a column of your own, not Doing.
 - **Only the exact form of a comment is a comment,** and it counts in a code block too.

@@ -46,13 +46,13 @@ const thread = (n: string) => (n === 'Thread' ? [
     : n === 'Away' ? [commentLine('2026-12-24 09:00', 'human', 'the line that stays'), commentLine('2026-12-23 09:00', 'code', 'the line that goes')]
     : []);
 const PLAN_START = [
-  '# E2E-Comments – Plan', '', '- **Agent code:** Robin', '', '## Backlog', '',
+  '# E2E-Comments – Plan', '', '## Backlog', '',
   ...NAMES.flatMap(n => [`### Card-${n}`, `Text ${n}.`, '- **Type:** task', '- **Added:** 2026-08-01', `- **Id:** ${ID[n]}`, ...thread(n), '']),
   '### Card-Markdown', 'line one', '', '- [ ] an item', 'line four', '- **Type:** task', `- **Id:** ${ID.Markdown}`, commentLine('2026-12-24 09:00', 'code', 'On a Markdown card'), '',
   '## Doing', '', '## Review', '', '## Done', '',
 ].join('\n');
 
-const rig = await startRig({ prefix: 'comments', projectName: 'E2EComments', planText: PLAN_START });
+const rig = await startRig({ team: [{ id: 'code', kind: 'agent', name: 'Robin' }], prefix: 'comments', projectName: 'E2EComments', planText: PLAN_START });
 const chromium = await loadChromium();
 let browser = null;
 const disk = () => readFileSync(rig.planPath, 'utf8');

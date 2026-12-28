@@ -16,7 +16,6 @@ import { addColumn } from './column-ops.ts';
 import { splitFieldLine } from './fields.ts';
 import { findRejectableTags, findTitleTags, linksToText, replaceTags, sanitizeHtml } from './html-sanitize.ts';
 import { parsePlan } from './parser.ts';
-import { teamProblems } from './team.ts';
 
 let failed = 0, passed = 0;
 function eq(got: unknown, expected: unknown, label: string) {
@@ -79,14 +78,12 @@ linear('a month to prune with spaces', 6_000, archiveSections, spaces('## 2030-0
 linear('a month in an ARCHIVE.md with spaces', 6_000, text => hasMonth(Buffer.from(text)), spaces('## 2030-01 '));
 linear('the search, a heading in the archive with spaces', 6_000, archiveCards, spaces('### '));
 linear('the search, a month in the archive with spaces', 6_000, archiveCards, spaces('## '));
-linear('a person or an agent with spaces', 6_000, text => parsePlan(`${text}\n\n## Backlog\n`), spaces('- **Agent codex:** '));
-linear('almost a person or an agent, with spaces', 6_000, teamProblems, spaces('- **Agent '));
+linear('an assignee with spaces', 6_000, card, spaces('- **Assigned:** '));
 linear('backticks', 8_000, text => fenceMask([text]), fill('`', '', 'x`'));
 
 // ── Many lines ──
 const numbered = (line: (i: number) => string) => (n: number) => Array.from({ length: Math.ceil(n / 30) }, (_, i) => line(i)).join('\n');
-linear('many people and agents, and many cards', 60_000, parsePlan, n => `${numbered(i => `- **Agent a${i}:** Name ${i}`)(n)}\n\n## Backlog\n${numbered(i => `### Card\n- **Assigned:** Name ${i % 2 ? i : -i}`)(n)}\n`);
-linear('many people and agents with the same id', 60_000, teamProblems, fill('- **Agent codex:** Codex\n'));
+linear('many cards with an assignee', 60_000, parsePlan, n => `## Backlog\n${numbered(i => `### Card\n- **Assigned:** Name ${i}`)(n)}\n`);
 linear('the same item many times', 60_000, card, fill('- [ ] a\n'));
 linear('many items between other lines', 40_000, card, fill('- [ ] a\nb\n', 'c\n'));
 linear('an item among many', 160_000, text => setItemInRaw(`### Card\n${text}`, 'none', { done: true }), fill('- [ ] a\nb\n', 'c\n'));

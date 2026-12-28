@@ -49,7 +49,7 @@ const clearable = (values: string[]) => z.union([z.enum(values), z.literal('')])
 // Takes the Swedish words too. The schema is checked before the server sees the call, so it must
 // accept everything that the server does.
 const VALUE_INPUTS = acceptedFieldValues('Value');
-// Not a list: each project has its own people and agents, and the server checks the value.
+// Not a list: more people and agents can be added, and the server checks the value.
 const assignedText = `Who takes the next step: ${VALID_ASSIGNED.join(', ')}, or an id or a name in team from wahssboard_list_projects.`;
 
 // A tool that writes refuses a parameter it does not have. zod drops it by default, and the card
@@ -414,7 +414,7 @@ async function resolveProject(call: Call, name: string, opts?: { reserveMs?: num
 }
 
 /** The answers of the server, as far as they are read here. The rest is untyped. */
-export type ProjectsData = { projects?: ({ name: string; } & Record<string, any>)[]; allowedHtmlTags?: any; };
+export type ProjectsData = { projects?: ({ name: string; } & Record<string, any>)[]; team?: { id: string; kind: string; name: string | null; }[]; allowedHtmlTags?: any; };
 
 export interface BoardData {
   project: string;
@@ -550,14 +550,15 @@ export function registerTools(server: McpServer, { baseUrl, budgetMs, clientName
 
   server.registerTool('wahssboard_list_projects', {
     title: 'List projects',
-    description: 'Lists the projects, how many cards each column has and how many are due, team: the people and agents that the project has named, and allowedHtmlTags: the inline HTML tags the text of a card may contain.',
+    description: 'Lists the projects, how many cards each column has and how many are due, team: the people and agents that have a name, the same in every project, and allowedHtmlTags: the inline HTML tags the text of a card may contain.',
     annotations: READ,
   }, async (ctx) => {
     const call = startCall(ctx);
     const r = await getProjects(call);
     if (!r.ok) return readFailure(baseUrl, r);
-    const projects = (r.data.projects || []).map(p => compact({ name: p.name, exists: p.exists, counts: p.counts, due: p.due, team: p.team?.length ? p.team : null }));
-    const structured = { projects, allowedHtmlTags: r.data.allowedHtmlTags };
+    const projects = (r.data.projects || []).map(p => compact({ name: p.name, exists: p.exists, counts: p.counts, due: p.due }));
+    const team = (r.data.team ?? []).filter(m => m.name !== null).map(({ id, kind, name }) => ({ id, kind, name }));
+    const structured = { projects, team, allowedHtmlTags: r.data.allowedHtmlTags };
     return respond(`${projects.length} ${projects.length === 1 ? 'project' : 'projects'}.`, structured);
   });
 

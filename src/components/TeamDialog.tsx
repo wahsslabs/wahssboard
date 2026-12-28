@@ -11,8 +11,8 @@ import { t } from '../lib/i18n.ts';
 export type TeamDialogTarget = { action: 'add'; kind: 'person' | 'agent' } | { action: 'rename' | 'delete'; member: TeamMember };
 const NEEDS_ID = ['team-id-needed', 'team-id-signs', 'team-id-taken', 'team-id-on-cards'];
 
-export default function TeamDialog({ target, waiting, onSubmit, onDone }: {
-  target: TeamDialogTarget; waiting: boolean;
+export default function TeamDialog({ target, onSubmit, onDone }: {
+  target: TeamDialogTarget;
   // Rejected with an Error whose message is shown as it is, and the server's `code`.
   onSubmit: (op: TeamOp, signal: AbortSignal) => Promise<void>;
   onDone: () => void;
@@ -49,7 +49,7 @@ export default function TeamDialog({ target, waiting, onSubmit, onDone }: {
       confirm={target.action === 'add' ? t('team.add') : target.action === 'rename' ? t('columnForm.rename') : t(target.member.builtIn ? 'team.removeName' : 'team.remove')}
       deleting={target.action === 'delete'}
       touched={name !== startName || id !== ''}
-      waiting={waiting}
+      waiting={false}
       onSubmit={submit}
       onCancel={onDone}
     >

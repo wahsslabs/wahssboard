@@ -205,6 +205,17 @@ try {
   truthy(await until(() => uiState().boardName === 'Wahssboard', 5000), 'S5: ...and changed back');
   truthy(m.x >= 0 && m.x + m.width <= 390, `S5: the menu fits in the window (x ${Math.round(m.x)}-${Math.round(m.x + m.width)})`);
   eq(await mpage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'S5: no horizontal overflow');
+  // The page goes back when a keyboard closes, and a menu that was opened before that follows its button.
+  const shift = (px: number) => mpage.evaluate(y => {
+    document.querySelector<HTMLElement>('[data-fidelity="settings-button"]')!.style.transform = `translateY(${y}px)`;
+    document.dispatchEvent(new Event('scroll'));
+  }, px);
+  const menuAt = (await boxOf(menu)).y;
+  await mpage.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await shift(30);
+  truthy(await until(async () => Math.round((await boxOf(menu)).y - menuAt) === 30, 2000), `S5: the menu follows its button (${(await boxOf(menu)).y - menuAt})`);
+  await shift(0);
+  await until(async () => Math.round((await boxOf(menu)).y - menuAt) === 0, 2000);
   // The keyboard of a phone moves the page up, and down again when it closes.
   const teamField = menu.locator('.settings-name').first();
   await teamField.tap();
@@ -219,7 +230,7 @@ try {
   eq([await menu.count(), await teamField.inputValue()], [1, 'Pelle'], 'S5: the menu stays when the keyboard opens, and a name can be typed');
   await teamField.press('Enter');
   await moved();
-  truthy(await until(() => /Pelle/.test(disk()), 5000), 'S5: the name is saved in the file');
+  truthy(await until(() => /Pelle/.test(readFileSync(rig.configPath, 'utf8')), 5000), 'S5: the name is saved');
   eq(await menu.count(), 1, 'S5: the menu stays when the keyboard closes');
   await menuRow(mpage, sv.settings.newColumn).tap();
   const dialog = mpage.locator('[data-fidelity="column-dialog"]');

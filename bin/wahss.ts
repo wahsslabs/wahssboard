@@ -195,7 +195,7 @@ function usage(exitCode = 1): never {
   wahss mcp                         # MCP server over stdio, started by an MCP client
   wahss add "Title" [--column COLUMN] [--type ${TYPE_DOMAIN}] [--value ${VALUE_DOMAIN}] [--size ${SIZE_DOMAIN}] [--planned YYYY-MM-DD] [--assigned ${ASSIGNED_DOMAIN}] [--body "..." | --body-file PATH|-] [--position first|last|N] [--section "Heading"]
                     # without --column: bugs and tasks go to the top of Backlog, everything else to the end of it
-                    # --assigned also takes the people and agents of the project: wahss team lists them
+                    # --assigned also takes people and agents that you have added: wahss team lists them
                     # afterwards it lists related open cards on stderr. --no-related turns that off
   wahss related "Title" [--body "..."]
                     # open cards that resemble the title, one per line: id<TAB>column<TAB>title.
@@ -284,14 +284,15 @@ function usage(exitCode = 1): never {
   wahss column delete COLUMN
                     # a column of your own, or Discovery, Waiting or Later – and only when it has no
                     # cards and no text under its heading
-  wahss team [--json]               # who can take a card in this project: id, person or agent, name, and
-                    # the number of cards outside Done. --assigned takes the id or the name
+  wahss team [--json]               # who can take a card: id, person or agent, name, and the number of cards
+                    # outside Done. The same in every project, so there is no --project.
+                    # --assigned takes the id or the name
   wahss team add person|agent "Name" [--id ID]
-                    # adds a line to PLAN.md, where everybody who can read the file sees the name.
+                    # saved on the computer that runs the board. PLAN.md only has the id.
                     # The id is made from the name and never changes. --id chooses another
   wahss team rename WHO "New name"  # WHO is the id or the name. human, code, chat and design can be named too
-  wahss team delete WHO             # refused while somebody has cards outside Done. For human, code, chat
-                    # and design it only removes the name
+  wahss team delete WHO             # refused while somebody has cards outside Done in any project. For human,
+                    # code, chat and design it only removes the name
   wahss begin CARD-ID [--reason "..."] [--ttl SECONDS]
                     # lock a card for several changes in a row, 30 seconds if you leave out --ttl.
                     # The lock is not renewed. Always run wahss end
@@ -916,12 +917,15 @@ async function api(method: string, path: string, body?: Record<string, any>, { a
 // The fields that the server says it takes, for each kind of call. null: it does not say, so
 // it is older than that list.
 let serverWriteFields: Record<string, string[]> | null = null;
+// Whether it has one list of people and agents for all projects. An older one does not.
+let serverHasTeam = false;
 
 async function listProjects(): Promise<Project[]> {
   const data = await api('GET', '/api/projects');
   if (data && typeof data.writeFields === 'object' && data.writeFields) {
     serverWriteFields = data.writeFields;
   }
+  serverHasTeam = Array.isArray(data?.team);
   if (typeof data?.restartCommand === 'string') restartCommand = data.restartCommand;
   return data.projects || [];
 }
@@ -1972,23 +1976,21 @@ async function cmdColumn(opts: Opts) {
   }
 }
 
-// Persons first. The built-in ones are always there.
+// The list is the same in every project, so this works in any folder.
 async function cmdTeam(opts: Opts) {
   const sub = opts._[1];
-  const project = await resolveProject(opts.project);
-  // Also before reading: an older server has no list.
-  assertServerAccepts('team.create', {});
-  const base = `/api/team/${encodeURIComponent(project.name)}`;
+  if (opts.project !== undefined) die('wahss team does not take --project: the people and agents are the same in every project. Nothing was saved. Run it again without --project');
+  await listProjects();
+  if (!serverHasTeam) die(`the server is older than wahss team. Nothing was sent. Restart it with: ${restartCommand}`);
   type Row = { id: string; kind: string; name: string | null; };
-  type Changed = { member: Row; gained?: { open: number; done: number; }; };
-  const sayGained = ({ member, gained }: Changed) => {
-    if (!gained || gained.open + gained.done === 0) return;
-    process.stderr.write(`wahss: cards that already had the name or the id and now belong to ${member.id} (${member.name}): ${gained.open} outside Done, ${gained.done} in Done\n`);
+  type Changed = { member: Row & { builtIn: boolean; }; unread: string[]; gained?: number; };
+  const sayUnread = (unread: string[]) => {
+    if (unread.length) process.stderr.write(`wahss: PLAN.md could not be read in ${unread.join(', ')}, so cards there are not counted\n`);
   };
   if (sub === undefined) {
-    const board: { team?: Row[]; columns: { id: string; cards: { assigned?: string | null; }[]; }[]; } = await api('GET', `/api/board/${encodeURIComponent(project.name)}`);
-    const cards = board.columns.filter(c => c.id !== 'done').flatMap(c => c.cards);
-    const team = (board.team ?? []).map(m => ({ id: m.id, kind: m.kind, name: m.name, cards: cards.filter(k => k.assigned === m.id).length }))
+    const answer: { team: (Row & { cards: number; })[]; unread: string[]; } = await api('GET', '/api/team');
+    // Persons first. The built-in ones are always there.
+    const team = answer.team.map(({ id, kind, name, cards }) => ({ id, kind, name, cards }))
       .sort((a, b) => Number(b.kind === 'person') - Number(a.kind === 'person'));
     // What the server writes as the author of a comment from here.
     const client = commentClient(process.stdin.isTTY, process.stdout.isTTY, process.env);
@@ -1997,7 +1999,8 @@ async function cmdTeam(opts: Opts) {
     const signsAs = client === 'terminal' ? client : agent && listed ? agent : 'code';
     // Not when `code` has a name: with one agent that is enough.
     const hint = agent && signsAs === 'code' && !team.some(m => m.id === agent || (m.id === 'code' && m.name));
-    if (opts.json) { process.stdout.write(JSON.stringify({ project: project.name, team, signsAs }, null, 2) + '\n'); return; }
+    sayUnread(answer.unread);
+    if (opts.json) { process.stdout.write(JSON.stringify({ team, signsAs }, null, 2) + '\n'); return; }
     for (const m of team) process.stdout.write(`${m.id}\t${m.kind}\t${m.name ?? '-'}\t${plural(m.cards, 'card')}\n`);
     process.stderr.write(`wahss: comments from here are signed ${signsAs}${hint ? `. To sign as ${agent}: wahss team add agent NAME --id ${agent}` : ''}\n`);
   } else if (sub === 'add') {
@@ -2007,24 +2010,23 @@ async function cmdTeam(opts: Opts) {
     if (id === '') die('--id needs a value. Leave it out to make the id from the name.');
     const body = { kind, name, ...(id === undefined ? {} : { id }) };
     assertServerAccepts('team.create', body);
-    const changed: Changed = await api('POST', base, body);
-    const { member } = changed;
+    const { member, unread, gained }: Changed = await api('POST', '/api/team', body);
     process.stdout.write(`added\t${member.id}\t${member.kind}\t${member.name}\n`);
-    sayGained(changed);
+    if (gained) process.stderr.write(`wahss: ${plural(gained, 'card')} already had the id and now ${gained === 1 ? 'belongs' : 'belong'} to ${member.name}, Done included\n`);
+    sayUnread(unread);
   } else if (sub === 'rename') {
     const [who, name] = opts._.slice(2);
     if (!who || !name) die('wahss team rename WHO "New name", for example: wahss team rename human "Robin"');
     const body = { name };
     assertServerAccepts('team.rename', body);
-    const changed: Changed = await api('PATCH', `${base}/${encodeURIComponent(who)}`, body);
-    const { member } = changed;
+    const { member }: Changed = await api('PATCH', `/api/team/${encodeURIComponent(who)}`, body);
     process.stdout.write(`renamed\t${member.id}\t→ ${member.name}\n`);
-    sayGained(changed);
   } else if (sub === 'delete') {
     const who = opts._[2];
     if (!who) die('wahss team delete WHO, for example: wahss team delete codex');
-    const { member }: { member: Row & { builtIn: boolean; }; } = await api('DELETE', `${base}/${encodeURIComponent(who)}`);
+    const { member, unread }: Changed = await api('DELETE', `/api/team/${encodeURIComponent(who)}`);
     process.stdout.write(`deleted\t${member.builtIn ? `the name of ${member.id}` : member.id}\n`);
+    sayUnread(unread);
   } else {
     die('wahss team: add | rename | delete');
   }

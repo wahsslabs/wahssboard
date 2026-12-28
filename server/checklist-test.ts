@@ -13,6 +13,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { parsePlan, serializePlan } from './parser.ts';
+import { readTeam } from './team.ts';
 import type { Card } from './parser.ts';
 import { patchCardCore } from './patch-core.ts';
 import { createCardCore } from './create-card.ts';
@@ -128,7 +129,7 @@ eq(fence('```a```', 'b'), '00', 'code block: backticks later on the line are cod
 const deps: any = { columnNotFoundMsg: () => ({ error: 'x' }), sectionNotFoundMsg: () => 'x' };
 // A whole text (`markdown`) is sent with the key of the text that was read; `send` only sends
 // what it is given.
-const send = (text: string, body: Record<string, any>): any => patchCardCore({ parsed: parsePlan(text), cardId: 'x1', foundCard: cardOf(text), body, projectName: 'P', deps });
+const send = (text: string, body: Record<string, any>): any => patchCardCore({ team: readTeam(), parsed: parsePlan(text), cardId: 'x1', foundCard: cardOf(text), body, projectName: 'P', deps });
 const patch = (text: string, body: Record<string, any>): any => send(text, (body.markdown ?? null) === null ? body : { markdownKey: cardOf(text).markdownKey, ...body });
 {
   const r = patch(fileOf(['Old', '- [x] b']), { description: '- [ ] a<br>Text' });
@@ -227,7 +228,7 @@ eq(patch(fileOf(['T', '- [ ] a']), { item: null, itemKey: null, itemDone: null, 
 }
 // A new card.
 {
-  const add = (description: string): any => createCardCore({ path: '/x', projectName: 'P', parsed: parsePlan('## Backlog\n'), body: { title: 'N', description }, req: { headers: {} }, deps, deferWrite: true });
+  const add = (description: string): any => createCardCore({ team: readTeam(), path: '/x', projectName: 'P', parsed: parsePlan('## Backlog\n'), body: { title: 'N', description }, req: { headers: {} }, deps, deferWrite: true });
   const r = add('T\n- [ ] a\n  - [x] b');
   eq([r.out.split('\n').slice(2, 6), shape(cardOf(r.out)), r.notices], [['### N', 'T', '- [ ] a', '  - [x] b'], { text: 'T', md: false, items: ['[ ]0 a', '[x]1 b'] }, []], 'new card: the items last in the text become a checklist');
   eq([add('- [ ] a\nT').notices.length, shape(cardOf(add('- [ ] a\nT').out)).items], [1, []], 'new card: items before the text stay in it, and the response says so');

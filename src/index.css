@@ -394,6 +394,8 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
 .column-foot { flex-shrink: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px 10px; border-top: 1px solid var(--border); font-size: 11px; line-height: 1.4; color: var(--ink-muted); }
 .column-foot-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); white-space: nowrap; }
 @media (hover: hover) { .column-foot-link:hover { text-decoration: underline; } }
+.settings-scope { padding: 7px 12px; font-size: 12px; font-weight: 600; background: var(--surface-2); overflow-wrap: anywhere; }
+[role="group"] + [role="group"] > .settings-scope { margin-top: 8px; }
 .toolbar-menu-head.divided { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; }
 .toolbar-menu-row {
   display: flex;

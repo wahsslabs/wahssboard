@@ -88,6 +88,9 @@
   },
   "settings": {
     "title": "Settings",
+    "allProjects": "All projects",
+    "onlyProject": "Only {project}",
+    "columnsHint": "The columns are in the project's PLAN.md. Which ones are hidden only applies to your board.",
     "newCards": "New cards",
     "defaultAssigned": "Default assignee",
     "keepInDone": "Keep in Done",
@@ -167,10 +170,10 @@
     "none": "Unassigned"
   },
   "team": {
-    "heading": "Names in {project}",
+    "heading": "Names",
     "yourName": "Your name",
     "agentName": "Agent’s name",
-    "hint": "Saved in PLAN.md, where everyone who can read the file sees them. An empty field gives the usual name.",
+    "hint": "Used in every project. Saved on the computer that runs the board, not in PLAN.md. An empty field gives the usual name.",
     "more": "More people and agents",
     "newPersonButton": "New person…",
     "newAgentButton": "New agent…",
@@ -179,13 +182,18 @@
     "add": "Add",
     "id": "Id on the cards",
     "removeHeading": "Remove {name}?",
-    "removeBody": "The line in PLAN.md is removed. Cards in Done and older comments keep the id {id}.",
+    "removeBody": "Cards in Done and older comments keep the id {id}.",
     "remove": "Remove",
     "removeNameHeading": "Remove the name {name}?",
     "removeNameBody": "It is called {name} again.",
     "removeName": "Remove name",
     "removeNameNamed": "Remove the name {name}",
-    "notSaved": "The name in {project} wasn't saved. {message}"
+    "notSaved": "The name wasn't saved. {message}",
+    "gained": {
+      "one": "{count} card already had the id {id} and belongs there now.",
+      "other": "{count} cards already had the id {id} and belong there now."
+    },
+    "unread": "The cards in {projects} couldn't be read. Some of them may have the id {id}."
   },
   "card": {
     "priorityTitle": "Value: {value}",
@@ -595,16 +603,11 @@
     "team-id-signs": "an id has the letters a to z in lower case, digits, dots, hyphens and underscores. It starts with a letter and has at most 32 characters. Nothing was saved",
     "team-id-taken": "{who} already has the id \"{id}\". Nothing was saved. Write another id",
     "team-taken": "\"{word}\" already means {who}. Nothing was saved. Choose something else",
-    "team-id-on-cards": "cards that already have \"{id}\" as their assignee, in Done or elsewhere: {count}. Nothing was saved. To give them to the new one, write {id} as the id. For somebody else, write another id, and change the name too if this comes back",
-    "team-cards-would-move": "the name would change who has these cards: {cards}. Nothing was saved",
+    "team-id-on-cards": "cards that already have \"{id}\" as their assignee, in Done or elsewhere: {count}. Nothing was saved. To give them to the new one, write {id} as the id. For somebody else, write another id",
     "team-unknown": "{who} is no longer in the list. Nothing was saved",
-    "team-id-lines": "the id \"{id}\" is on several lines in PLAN.md: {lines}. Nothing was saved. Remove all but one of them first",
     "team-name-same": "{who} already has that name",
     "team-no-name": "{who} has no name to remove",
     "team-has-cards": "{who} has cards outside Done ({count}): {cards}. Nothing was saved. Give them to somebody else first",
-    "team-name-on-cards": "these cards have the name {who} written by hand and would lose their assignee: {cards}. Nothing was saved. Give them to somebody else and back again, or run wahss edit CARD-ID --assigned {id}",
-    "team-text-below": "the text below the line in PLAN.md belongs to it (line {line}). Nothing was saved. Move or delete that text first",
-    "team-header-open": "the text before the first column in PLAN.md has an HTML comment or a code block that is never closed, so the name would not be read. Nothing was saved. Close it first",
     "done-keep-invalid": "doneKeep must be one of {choices} (got {value})",
     "restart-not-service": "the server does not run as a service that the board can restart. Restart it where you started it",
     "restart-fresh": "the server already runs the code on disk",
@@ -627,7 +630,7 @@
     "warn-value-extra": "the value \"{value}\" has more than the word. Write only \"{word}\" and put the rest in the text",
     "warn-value": "unknown value \"{value}\". Allowed: {allowed}",
     "warn-type": "unknown type \"{value}\". Allowed: {allowed}",
-    "warn-assigned": "unknown assignee \"{value}\". Allowed: {allowed}",
+    "warn-assigned": "the assignee \"{value}\" is not an id. Write the id of a person or an agent, for example human",
     "warn-size": "unknown size \"{value}\". Allowed: {allowed}",
     "warn-planned": "the planned date \"{value}\" is not a date. Write it as YYYY-MM-DD",
     "warn-html": "HTML that is not allowed in the text: {found}"

@@ -4,10 +4,6 @@ A small orchard with a farm shop. Cards are written by two people and one agent.
 
 Last tidied: 2031-03-02
 
-- **Person human:** Robin
-- **Person kim-berg:** Kim Berg
-- **Agent grok:** Grok 4.1
-
 ## Backlog
 
 ### Water for the north field
@@ -40,7 +36,7 @@ Two hives by the hedge. Ask the beekeeper in the village first.
 - **Value:** low
 - **Size:** XL
 - **Type:** story
-- **Assigned:** Kim Berg
+- **Assigned:** kim-berg
 - **Added:** 2031-01-30
 - **Id:** 9a4d6f18-3c2b-4e7d-b5a0-8c7e6d5f4b32
 

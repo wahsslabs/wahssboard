@@ -22,8 +22,7 @@ import type { CardComment } from './card-comments.ts';
 import { commentMask, fenceMask, parseItemLine } from './checklist-line.ts';
 import { readChecklist, textKey } from './card-checklist.ts';
 import type { ChecklistItem } from './card-checklist.ts';
-import { assigneeId, idsToShow, inTeam, readTeam } from './team.ts';
-import type { Member } from './team.ts';
+import { asId, readAssignee } from './team.ts';
 import { message } from './messages.ts';
 import type { Code, Message, Params } from './messages.ts';
 
@@ -96,11 +95,8 @@ export type ColumnDraft = Omit<Column, 'cards'> & { cards: CardDraft[]; };
 /**
  * `header` is the text before the first column heading. `null` when the file STARTS with one,
  * which is not the same as `''`, a file whose first line is empty.
- *
- * `team` is who can take a card (team.ts). It is read from `header` and never written: the lines
- * are in the header.
  */
-export type Plan = { header: string | null; columns: Column[]; team: Member[]; };
+export type Plan = { header: string | null; columns: Column[]; };
 /** The new order that `serializePlan` writes: only ids, for each column. */
 export type ColumnOrder = { id: string; cards: { id: string; }[]; };
 
@@ -370,7 +366,7 @@ export function itemPlaces({ own, items }: Pick<BodyRows, 'own' | 'items'>): num
   });
 }
 
-function buildCardFromBlock(block: { rawLines: string[]; bodyStart?: number; }, columnId: string, fileLineOffset: number, team: Member[]): CardDraft {
+function buildCardFromBlock(block: { rawLines: string[]; bodyStart?: number; }, columnId: string, fileLineOffset: number): CardDraft {
   // `(?!\s)` changes nothing in what matches. It stops a long run of spaces from being tried at
   // every length when the rest does not match.
   const headingMatch = block.rawLines[0].match(/^(#{3,4})\s+(?!\s)(.*)$/);
@@ -469,12 +465,12 @@ function buildCardFromBlock(block: { rawLines: string[]; bodyStart?: number; }, 
     metadata,
     // The old field Prioritet is read when Value is missing. Both this and `assigned` have the
     // ENGLISH word for every value that is known in either language, in any case, so that the
-    // API and the clients only need one vocabulary. `assigned` is the ID also when the line has a
-    // name from the team. An unknown value stays, and validateCard warns.
+    // API and the clients only need one vocabulary. An unknown value stays, and validateCard
+    // warns. For `assigned` that is only one that nobody can have as their id (team.ts).
     priority: modelFieldValue('Value', metadata['Value'] || metadata[LEGACY_VALUE_KEY]),
     size: metadata['Size'] || null,
     type: metadata['Type'] || null,
-    assigned: assignee(team, metadata['Assigned']), // who IS TO do the card
+    assigned: metadata['Assigned'] ? readAssignee(metadata['Assigned']) : null, // who IS TO do the card
     added: metadata['Added'] || null,
     planned: metadata['Planned'] || null,
     started: metadata['Started'] || null,
@@ -493,7 +489,7 @@ function buildCardFromBlock(block: { rawLines: string[]; bodyStart?: number; }, 
     // Only the fields of the format: any other name on two lines is prose.
     ...duplicatedKeys(rawLines).filter(({ key }) => META_ORDER.includes(key) || key === LEGACY_VALUE_KEY).map(({ key, count }) => message(key === LEGACY_VALUE_KEY ? 'warn-old-field-lines' : 'warn-field-lines', { field: key, count })),
     ...(ID_KEY in metadata && metadata[ID_KEY] === '' ? [message('warn-id-empty')] : []),
-    ...validateCard(card, team),
+    ...validateCard(card),
   ];
   for (const w of warnings) addWarning(card, w);
   return card;
@@ -518,10 +514,6 @@ function translateFieldLines(lines: string[]): string[] {
 function modelFieldValue(key: 'Value', raw: string | undefined): string | null {
   if (!raw) return null;
   return canonicalFieldValue(key, raw) ?? raw;
-}
-function assignee(team: Member[], raw: string | undefined): string | null {
-  if (!raw) return null;
-  return assigneeId(team, raw) ?? raw;
 }
 
 // The names that are on more than one `- **Name:**` line in a card (translated lines, the
@@ -574,7 +566,7 @@ function structuralWarnings(unclosedComment: boolean, looseMetaLines: { key: str
 }
 
 // Checks the values of a card. An empty list means that all is well. Headings have no fields.
-function validateCard(card: CardDraft, team: Member[]): Message[] {
+function validateCard(card: CardDraft): Message[] {
   const warnings: Message[] = [];
   if (card.isHeader) return warnings;
 
@@ -604,11 +596,8 @@ function validateCard(card: CardDraft, team: Member[]): Message[] {
     }
   }
 
-  if (card.assigned) {
-    const norm = card.assigned.toLowerCase().trim();
-    if (!inTeam(team, norm)) {
-      warnings.push(message('warn-assigned', { value: card.assigned, allowed: idsToShow(team).join(', ') }));
-    }
+  if (card.assigned && asId(card.assigned) === null) {
+    warnings.push(message('warn-assigned', { value: card.assigned }));
   }
 
   if (card.size) {
@@ -774,13 +763,12 @@ export function parsePlan(raw: string): Plan {
 
   if (colHeaderIdxs.length === 0) {
     // Normalized, like everything else that is written back.
-    return { header: text, columns: [], team: readTeam(text) };
+    return { header: text, columns: [] };
   }
 
   // `null` when the file starts with a column heading: an empty string would be written as a
   // blank line.
   const header = colHeaderIdxs[0].idx === 0 ? null : lines.slice(0, colHeaderIdxs[0].idx).join('\n');
-  const team = readTeam(header);
 
   for (let c = 0; c < colHeaderIdxs.length; c++) {
     const ch = colHeaderIdxs[c];
@@ -791,7 +779,7 @@ export function parsePlan(raw: string): Plan {
     const split = splitColumnBody(bodyLines);
     const cardBlocks = split.cardBlocks || [];
     // ch.idx is the line of the column heading, from 0. The body starts on the next.
-    const cards = cardBlocks.map(b => buildCardFromBlock(b, ch.def.id, ch.idx + 1, team));
+    const cards = cardBlocks.map(b => buildCardFromBlock(b, ch.def.id, ch.idx + 1));
 
     columns.push({
       id: ch.def.id,
@@ -809,7 +797,7 @@ export function parsePlan(raw: string): Plan {
   // After all columns, since the ids must be unique in the whole file.
   assignStableCardIds(columns);
 
-  return { header, columns, team };
+  return { header, columns };
 }
 
 // Gives every card and heading its id.
