@@ -43,8 +43,8 @@ import { missingPlanPath, failedRead, oneAtATime, READ_LIMIT_MS } from '../lib/b
 import { subscribeFailures, failureIn, setFailure } from '../lib/newCardDrafts.ts';
 import { mergePoll, mergeWriteResponse } from '../lib/boardMerge.ts';
 import { computeSectionMove, sectionCardIds } from '../../server/section-move.ts';
-import { colsToUnhide, columnHolds } from '../lib/hiddenColumns.ts';
-import { columnActions, columnErrorText, type ColumnOp } from '../lib/columnForm.ts';
+import { colsToUnhide } from '../lib/hiddenColumns.ts';
+import { columnErrorText, type ColumnOp } from '../lib/columnForm.ts';
 import { canCollapse, collapsesToRight, columnRow, hiddenOnBoard, REDUCED_MOTION_QUERY, scrollToShow } from '../lib/columnRow.ts';
 import { MOBILE_UX_QUERY } from '../lib/useMobileUx.ts';
 import { buildSectionMoveLayout, buildCardMoveLayout, cardMovePosition, headingAbove } from '../lib/sectionMoveLayout.ts';
@@ -361,16 +361,15 @@ export default function Board({
     scrollRestoreRef.current = null;
   }, [dragSeq]);
 
-  // Focus after a dialog: the menu of a column, or a section heading. In an effect, so that a new
-  // column or place has been drawn. A column without a menu button (built-in, hidden or
-  // collapsed) gives the focus to Settings.
+  // Focus after a dialog: a section heading, or else Settings, where the dialog was opened. A new or
+  // renamed column is scrolled into view. In an effect, so that it has been drawn.
   const [focusAfterDialog, setFocusAfterDialog] = useState<{ columnId: string | null; headerId?: string } | null>(null);
   useEffect(() => {
     if (!focusAfterDialog) return;
     const { columnId: id, headerId } = focusAfterDialog;
-    const button = headerId ? document.querySelector<HTMLElement>(`[data-heading-row="${CSS.escape(headerId)}"]`)
-      : id ? document.querySelector<HTMLElement>(`[data-column-menu="${CSS.escape(id)}"]`) : null;
-    (button ?? document.querySelector<HTMLElement>('[data-fidelity="settings-button"]'))?.focus();
+    if (id) document.querySelector(`[data-col-scroll="${CSS.escape(id)}"]`)?.closest('.cols-column')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const heading = headerId ? document.querySelector<HTMLElement>(`[data-heading-row="${CSS.escape(headerId)}"]`) : null;
+    (heading ?? document.querySelector<HTMLElement>('[data-fidelity="settings-button"]'))?.focus();
   }, [focusAfterDialog]);
 
   // Minutes are the smallest unit shown, so there is no need to redraw more often.
@@ -888,12 +887,11 @@ export default function Board({
     return id;
   }
 
-  // `from` is where the dialog was opened. Focus goes back there, or to the column that was
-  // added or renamed.
-  const [columnDialog, setColumnDialog] = useState<{ target: ColumnDialogTarget; from: 'settings' | 'header' } | null>(null);
-  function closeColumnDialog(focusColumnId: string | null) {
+  // `columnId` is the column that was added or renamed. It is scrolled into view.
+  const [columnDialog, setColumnDialog] = useState<ColumnDialogTarget | null>(null);
+  function closeColumnDialog(columnId: string | null) {
     setColumnDialog(null);
-    setFocusAfterDialog({ columnId: focusColumnId });
+    setFocusAfterDialog({ columnId });
   }
 
   // A change of the people and agents, in every project. PLAN.md is not written. Rejected with a
@@ -1232,7 +1230,7 @@ export default function Board({
           // A built-in name is its own id, and without `before` the column gets its usual
           // place.
           onAddColumn={id => handleColumnOp({ action: 'add', name: id, before: null }).catch(e => setError(e.message))}
-          onColumnDialog={target => setColumnDialog({ target, from: 'settings' })}
+          onColumnDialog={setColumnDialog}
           projectName={projectName}
           onTeamOp={handleTeamOp}
           onTeamDialog={setTeamDialog}
@@ -1559,7 +1557,6 @@ export default function Board({
                 />
               );
             }
-            const can = columnActions(col, togglableIds);
             // The columns that tend to get long.
             const isExpandable = col.id === 'backlog' || col.id === 'discovery';
             return (
@@ -1587,9 +1584,6 @@ export default function Board({
                 createPosition={createShownAt}
                 onCollapse={canCollapse(col, togglableIds) ? () => toggleColCollapsed(col.id) : null}
                 onExpand={isExpandable ? () => toggleColExpanded(col.id) : null}
-                holds={columnHolds(board.columns.find(c => c.id === col.id))}
-                onRename={can.rename ? () => setColumnDialog({ target: { action: 'rename', column: col }, from: 'header' }) : null}
-                onDelete={can.remove ? () => setColumnDialog({ target: { action: 'delete', column: col }, from: 'header' }) : null}
                 // Says that Done only keeps the latest cards, and where the rest are.
                 foot={col.id === 'done' && col.cards.some(c => !c.isHeader) ? (
                   <div data-fidelity="done-foot" className="column-foot">
@@ -1696,14 +1690,12 @@ export default function Board({
       })()}
       {columnDialog && (
         <ColumnDialog
-          target={columnDialog.target}
+          target={columnDialog}
           columns={board.columns}
           waiting={pauseWait}
           onSubmit={handleColumnOp}
           onDone={closeColumnDialog}
-          onCancel={() => closeColumnDialog(
-            columnDialog.from === 'header' && columnDialog.target.action !== 'add' ? columnDialog.target.column.id : null
-          )}
+          onCancel={() => closeColumnDialog(null)}
         />
       )}
       {looseCards && (

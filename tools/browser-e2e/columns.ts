@@ -5,12 +5,12 @@
 //       second tab that shows the column without a reload
 //   C2  a taken name, an invalid name and a file changed at the same time: the error shows, the
 //       typed text stays, a click outside does not close, and the next attempt goes through
-//   C3  renaming from the column's menu with the keyboard only
-//   C4  deleting: disabled with a reason when the column has cards (also cards hidden by a
+//   C3  renaming from Settings with the keyboard only
+//   C4  deleting: not offered when the column has cards (also cards hidden by a
 //       filter), an error when it has text below the heading, deleted when empty
 //   C5  writing is paused: the dialog says it is waiting, Cancel withdraws the write, and a
 //       write that waits lands when the pause ends
-//   C6  the built-in columns have no menu, and Waiting can only be deleted
+//   C6  no column has a menu of its own, and Settings only offers to delete Waiting
 //   C7  `Type: Bug` shows with its label, and code in a Markdown card gives no warning
 //
 // WAHSS_SCREENSHOTS=<folder> saves screenshots, light and dark.
@@ -94,28 +94,26 @@ try {
       await page.locator('[data-fidelity="settings-menu"]').waitFor({ state: 'visible', timeout: 5000 });
     };
     const row = (text: string) => page.locator('[data-fidelity="settings-col-row"]', { hasText: text });
-    const menuButton = (id: string) => page.locator(`[data-column-menu="${id}"]`);
-    // Finish scrolling to the button first: a menu closes when the page scrolls.
-    const openMenu = async (id: string) => {
-      await menuButton(id).scrollIntoViewIfNeeded();
-      await sleep(150);
-      await menuButton(id).click();
-      await page.locator('[role="menu"]').waitFor({ state: 'visible', timeout: 5000 });
+    // Opens Settings and presses Rename or Delete on a column.
+    const choose = async (what: 'rename' | 'delete', columnName: string) => {
+      await openSettings();
+      await row(columnName).locator(`[data-column-${what}]`).click();
+      await dialog.waitFor({ state: 'visible', timeout: 5000 });
     };
-    const focusOn = (id: string) => until(() => page.evaluate(i => document.activeElement?.getAttribute('data-column-menu') === i, id), 3000);
+    const backInSettings = () => until(() => page.evaluate(() => document.activeElement?.getAttribute('data-fidelity') === 'settings-button'), 3000);
+    const inView = (id: string) => until(() => page.evaluate(i => {
+      const box = document.querySelector(`[data-col-scroll="${i}"]`)?.getBoundingClientRect();
+      return !!box && box.left >= -1 && box.right <= window.innerWidth + 1;
+    }, id), 3000);
     const closed = () => until(async () => (await dialog.count()) === 0, 8000);
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-    eq(await page.locator('[data-column-menu]').evaluateAll(els => els.map(e => e.getAttribute('data-column-menu')).sort()),
-      ['discovery', 'notes', 'ready-for-test', 'waiting'], `${what} C6: only custom and optional columns have a menu`);
-    await openMenu('waiting');
-    eq(await page.locator('[role="menu"] [role="menuitem"]').allInnerTexts(), [T.column.remove], `${what} C6: Waiting can be deleted but not renamed`);
-    await page.keyboard.press('Escape');
-    truthy(await focusOn('waiting'), `${what} C6: Esc closes the menu and focus returns to the button`);
+    eq(await page.locator('[data-fidelity="column"] [aria-haspopup="menu"]').count(), 0, `${what} C6: no column has a menu of its own`);
     await openSettings();
     truthy(await page.evaluate(() => document.querySelector('[data-fidelity="settings-menu"]')?.contains(document.activeElement)), `${what} C6: focus goes into Settings`);
-    eq([await row('Waiting').locator('[data-column-rename]').count(), await row('Waiting').locator('[data-column-delete]').count()], [0, 1], `${what} C6: the same choices for Waiting in Settings`);
+    eq([await row('Waiting').locator('[data-column-rename]').count(), await row('Waiting').locator('[data-column-delete]').count()], [0, 1], `${what} C6: Waiting can be deleted but not renamed`);
     eq([await row('Ready for test').locator('[data-column-rename]').count(), await row('Ready for test').locator('[data-column-delete]').count()], [1, 0], `${what} C6: a column with cards has no delete button`);
+    truthy((await page.locator('[data-fidelity="settings-menu"]').innerText()).includes(T.settings.footnote), `${what} C6: ...and the menu says why`);
     await screenshot('c6-settings');
 
     await page.locator('[data-fidelity="settings-col-new"]').click();
@@ -132,7 +130,7 @@ try {
     await name.press('Enter');
     truthy(await closed(), `${what} C1: the dialog closes`);
     eq(headings(), ['Discovery', 'Backlog', 'Ready for test', 'Notes', 'Doing', 'Review', 'Klar för släpp', 'Done', 'Waiting'], `${what} C1: the heading is before Done on disk`);
-    truthy(await focusOn('klar-för-släpp'), `${what} C1: focus is on the new column's menu`);
+    truthy(await backInSettings() && await inView('klar-för-släpp'), `${what} C1: focus is on Settings and the new column is in view`);
     truthy(await until(async () => (await columns(secondTab)).includes('Klar för släpp'), 9000), `${what} C1: the second tab shows the column without a reload`);
     await screenshot('c1-after');
 
@@ -159,14 +157,11 @@ try {
     truthy(await closed() && headings().at(-1) === 'Later step', `${what} C2: the next attempt lands, last`);
     truthy(disk().includes('### Added on disk'), `${what} C2: the change on disk is still there`);
 
-    await menuButton('klar-för-släpp').focus();
-    await sleep(150); // focusing the button scrolls it into view
-    await page.keyboard.press('Enter');
-    truthy(await until(() => page.evaluate(() => document.activeElement?.hasAttribute('data-column-rename')), 3000), `${what} C3: focus on Rename`);
-    await page.keyboard.press('ArrowDown');
-    truthy(await page.evaluate(() => document.activeElement?.hasAttribute('data-column-delete')), `${what} C3: arrow down to Delete`);
-    await screenshot('c3-menu');
-    await page.keyboard.press('Home');
+    await openSettings();
+    await row('Klar för släpp').locator('[data-column-rename]').focus();
+    await page.keyboard.press('Tab');
+    truthy(await page.evaluate(() => document.activeElement?.hasAttribute('data-column-delete')), `${what} C3: Tab from Rename to Delete`);
+    await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Enter');
     await dialog.waitFor({ state: 'visible', timeout: 5000 });
     eq(await name.inputValue(), 'Klar för släpp', `${what} C3: the field has the current name`);
@@ -180,46 +175,37 @@ try {
     await screenshot('c3-rename');
     await page.keyboard.press('Enter');
     truthy(await closed() && headings()[6] === 'Släppt', `${what} C3: the heading was changed in the same place`);
-    truthy(await focusOn('släppt'), `${what} C3: focus is on the renamed column's menu`);
+    truthy(await backInSettings() && await inView('släppt'), `${what} C3: focus is on Settings and the renamed column is in view`);
     truthy(await until(async () => { const k = await columns(secondTab); return k.includes('Släppt') && !k.includes('Klar för släpp'); }, 9000), `${what} C3: the second tab follows`);
 
-    await openMenu('ready-for-test');
-    eq(await page.locator('[role="menu"] [data-column-delete]').isDisabled(), true, `${what} C4: Delete is disabled when the column has cards`);
-    truthy((await page.locator('[role="menu"]').innerText()).includes(T.column.removeBlocked), `${what} C4: ...and the menu says why`);
-    await screenshot('c4-disabled');
-    await page.keyboard.press('Escape');
     if (device.name === 'desktop') {
       const search = page.locator('.toolbar-search input');
       await search.fill('nosuchcard');
-      await openMenu('ready-for-test');
-      eq(await page.locator('[role="menu"] [data-column-delete]').isDisabled(), true, `${what} C4: disabled also when a filter hides the card`);
+      await openSettings();
+      eq(await row('Ready for test').locator('[data-column-delete]').count(), 0, `${what} C4: no delete button also when a filter hides the card`);
       await page.keyboard.press('Escape');
       await search.fill('');
       await secondTab.getByRole('button', { name: fill(T.column.listAria, { name: 'Discovery' }) }).click();
       await secondTab.locator('[data-fidelity="column-list"]').waitFor({ state: 'visible', timeout: 3000 });
     }
-    await openMenu('notes');
-    await page.locator('[role="menu"] [data-column-delete]').click();
+    await choose('delete', 'Notes');
     await dialog.getByRole('button', { name: T.columnForm.remove }).click();
     truthy(await until(async () => (await errorText.count()) === 1 && (await errorText.innerText()) === T.columnForm.hasText, 5000), `${what} C4: text below the heading`);
     truthy(disk().includes('Prose under the heading.'), `${what} C4: the text is still on disk`);
     await screenshot('c4-text');
     await page.keyboard.press('Escape');
-    truthy(await closed() && await focusOn('notes'), `${what} C4: Esc closes and focus returns to the column's menu`);
+    truthy(await closed() && await backInSettings(), `${what} C4: Esc closes and focus returns to Settings`);
     for (const [columnName, id] of [['Släppt', 'släppt'], ['Discovery', 'discovery']]) {
-      await openSettings();
-      await row(columnName).locator('[data-column-delete]').click();
-      await dialog.waitFor({ state: 'visible', timeout: 5000 });
+      await choose('delete', columnName);
       await page.keyboard.press('Enter');
       truthy(await closed() && !headings().includes(columnName), `${what} C4: ${columnName} was deleted`);
-      eq(await menuButton(id).count(), 0, `${what} C4: ${columnName} is gone from the board`);
+      eq(await page.locator(`[data-col-scroll="${id}"]`).count(), 0, `${what} C4: ${columnName} is gone from the board`);
     }
     truthy(await until(async () => { const k = await columns(secondTab); return !k.includes('Discovery') && k.includes('Backlog') && k.includes('Done'); }, 9000), `${what} C4: the second tab shows the remaining columns in full width`);
 
     const waiting = page.locator('[data-fidelity="column-waiting"]');
     await rig.pause();
-    await openMenu('notes');
-    await page.locator('[role="menu"] [data-column-rename]').click();
+    await choose('rename', 'Notes');
     await name.fill('Dragged back');
     await name.press('Enter');
     truthy(await until(async () => (await waiting.innerText()) === T.columnForm.waiting, 5000), `${what} C5: the dialog says the project is committing`);
@@ -230,8 +216,7 @@ try {
     await sleep(3000);
     truthy(headings().includes('Notes') && !disk().includes('Dragged back'), `${what} C5: the cancelled write did not land after the pause`);
     await rig.pause();
-    await openMenu('notes');
-    await page.locator('[role="menu"] [data-column-rename]').click();
+    await choose('rename', 'Notes');
     await name.fill('Memos');
     await name.press('Enter');
     truthy(await until(async () => (await waiting.innerText()) === T.columnForm.waiting, 5000), `${what} C5: waiting again`);

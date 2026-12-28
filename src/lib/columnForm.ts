@@ -1,5 +1,5 @@
 // The rules behind adding, renaming and deleting a column (components/ColumnDialog.tsx and
-// the menus).
+// SettingsMenu.tsx).
 //
 // The server decides what is allowed (server/column-ops.ts), but its errors are written for
 // the command line and have no code. The reason is worked out here instead, from the status

@@ -120,7 +120,7 @@
     },
     "addColumnTitle": "Lägg till {name} i PLAN.md",
     "addColumn": "lägg till",
-    "footnote": "Backlog, Doing, Review, Done och kolumner som inte är tomma går inte att dölja.",
+    "footnote": "Backlog, Doing, Review, Done och kolumner som inte är tomma går inte att dölja eller ta bort.",
     "newColumn": "Ny kolumn…"
   },
   "theme": {
@@ -233,14 +233,6 @@
     "addCardTitle": "Lägg till kort i denna kolumn",
     "showTitle": "Visa {name}",
     "showAria": "Visa {name}-kolumnen",
-    "menu": "Alternativ för kolumnen {name}",
-    "rename": "Byt namn",
-    "remove": "Ta bort",
-    "removeBlocked": "Flytta korten först för att ta bort kolumnen.",
-    "removeBlockedHeaders": {
-      "one": "Ta bort rubriken först för att ta bort kolumnen.",
-      "other": "Ta bort rubrikerna först för att ta bort kolumnen."
-    },
     "renameNamed": "Byt namn på {name}",
     "removeNamed": "Ta bort {name}"
   },

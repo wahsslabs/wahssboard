@@ -58,8 +58,8 @@ function BoardNameRow({ name, onChange }: { name: string; onChange: (name: strin
 //   or MCP are not affected.
 // - Done applies to all projects and decides what the server archives, so the choice is
 //   saved at once, and a refused value is shown here.
-// - A column with cards cannot be hidden. The list also reaches a hidden or collapsed
-//   column, which has no heading with a menu.
+// - A column with cards cannot be hidden. This is the only place where a column is
+//   renamed or deleted.
 // - `board` is null until it has loaded, and the columns are not shown until then.
 export default function SettingsMenu({ settings, onSettingsChange, doneKeep, onDoneKeepChange, board, hiddenColIds, onToggleColHidden, onAddColumn, onColumnDialog, projectName, onTeamOp, onTeamDialog, onLateError }: {
   settings: { defaultAssigned: string; theme: string; language: string; boardName: string };

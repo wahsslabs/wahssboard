@@ -273,7 +273,7 @@
     "placeholders": "{count} is the number of cards."
   },
   "settings.headerCount": {
-    "description": "Counter next to a column in the settings menu and the column menu when the column has section headers but no cards.",
+    "description": "Counter next to a column in the settings menu when the column has section headers but no cards.",
     "max_length": 14,
     "placeholders": "{count} is the number of headers."
   },
@@ -351,7 +351,7 @@
   },
   "settings.footnote": {
     "description": "Footnote of the settings menu. The column names are data and are not translated.",
-    "max_length": 100
+    "max_length": 110
   },
   "settings.newColumn": {
     "description": "Button last in the column list of the settings menu. Opens a dialog where the user names the column.",
@@ -734,27 +734,6 @@
   "column.showAria": {
     "description": "Accessible name of a collapsed column strip. Folds the column out again.",
     "placeholders": "{name} is a column name."
-  },
-  "column.menu": {
-    "description": "Accessible name and tooltip of the three-dot button in a column heading, and of its menu.",
-    "placeholders": "{name} is a column name."
-  },
-  "column.rename": {
-    "description": "Menu item that renames the column (verb).",
-    "max_length": 20
-  },
-  "column.remove": {
-    "description": "Menu item that deletes the column (verb).",
-    "max_length": 20
-  },
-  "column.removeBlocked": {
-    "description": "Help text in the column menu when Delete is unavailable because the column has cards.",
-    "max_length": 60
-  },
-  "column.removeBlockedHeaders": {
-    "description": "Help text in the column menu when Delete is unavailable because the column has section headers but no cards.",
-    "max_length": 60,
-    "placeholders": "{count} is the number of headers. The text does not show it."
   },
   "column.renameNamed": {
     "description": "Accessible name and tooltip of the pencil button next to a column in the settings menu. Also used for a person or an agent in the settings.",

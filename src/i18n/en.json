@@ -120,7 +120,7 @@
     },
     "addColumnTitle": "Add {name} to PLAN.md",
     "addColumn": "add",
-    "footnote": "Backlog, Doing, Review, Done and columns that aren't empty can't be hidden.",
+    "footnote": "Backlog, Doing, Review, Done and columns that aren't empty can't be hidden or deleted.",
     "newColumn": "New column…"
   },
   "theme": {
@@ -233,14 +233,6 @@
     "addCardTitle": "Add card to this column",
     "showTitle": "Show {name}",
     "showAria": "Show the {name} column",
-    "menu": "Options for the {name} column",
-    "rename": "Rename",
-    "remove": "Delete",
-    "removeBlocked": "Move the cards first to delete the column.",
-    "removeBlockedHeaders": {
-      "one": "Remove the header first to delete the column.",
-      "other": "Remove the headers first to delete the column."
-    },
     "renameNamed": "Rename {name}",
     "removeNamed": "Delete {name}"
   },

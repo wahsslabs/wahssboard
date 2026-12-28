@@ -4,8 +4,6 @@ import { SortableContext, verticalListSortingStrategy, type SortingStrategy } fr
 import Card from './Card.tsx';
 import type { HeaderUpdate, HeaderDelete, HeadingAbove, MoveSection, SectionMoveLayout } from './Card.tsx';
 import Icon, { columnIconName } from './Icon.tsx';
-import ColumnMenu from './ColumnMenu.tsx';
-import type { ColumnHolds } from '../lib/hiddenColumns.ts';
 import { collapsesToRight } from '../lib/columnRow.ts';
 import { t } from '../lib/i18n.ts';
 
@@ -137,7 +135,7 @@ function InsertSlot({ onCreateCard, onCreateHeader, disabled, isCreatingHere, ma
 }
 
 // `lockedByCardId`: cardId → who holds the lock, without our own.
-export default function Column({ column, onSelectCard, onCreateCard, onCreateHeader, onHeaderUpdate, onHeaderDelete, isDragTarget, dragDisabled, flashCardId, lockedByCardId, pendingByCardId, createInColumn, createPosition, onMoveSection, getSectionMoveLayout, getHeadingAbove, getSectionCardCount = null, sortStrategy = verticalListSortingStrategy, extraCount = 0, headerDragDisabled = false, onCollapse, onExpand, onRename = null, onDelete = null, holds = null, foot = null }: {
+export default function Column({ column, onSelectCard, onCreateCard, onCreateHeader, onHeaderUpdate, onHeaderDelete, isDragTarget, dragDisabled, flashCardId, lockedByCardId, pendingByCardId, createInColumn, createPosition, onMoveSection, getSectionMoveLayout, getHeadingAbove, getSectionCardCount = null, sortStrategy = verticalListSortingStrategy, extraCount = 0, headerDragDisabled = false, onCollapse, onExpand, foot = null }: {
   column: BoardColumn; onSelectCard: (cardId: string) => void;
   onCreateCard?: CreateCard; onCreateHeader?: CreateHeader;
   onHeaderUpdate?: HeaderUpdate; onHeaderDelete?: HeaderDelete;
@@ -149,10 +147,7 @@ export default function Column({ column, onSelectCard, onCreateCard, onCreateHea
   sortStrategy?: SortingStrategy; extraCount?: number; headerDragDisabled?: boolean;
   // null: no button.
   onCollapse?: (() => void) | null; onExpand?: (() => void) | null;
-  // null: the column cannot be renamed or deleted. Without both there is no menu.
-  onRename?: (() => void) | null; onDelete?: (() => void) | null;
-  // Everything in the column, also what a filter hides.
-  holds?: ColumnHolds | null; foot?: ReactNode;
+  foot?: ReactNode;
 }) {
   // Scrolls to the place where the new card will be.
   const createMarkerRef = useRef<HTMLDivElement>(null);
@@ -224,7 +219,6 @@ export default function Column({ column, onSelectCard, onCreateCard, onCreateHea
               <Icon name={collapsesToRight(column.id) ? 'chevrons-right' : 'chevrons-left'} size={13} />
             </button>
           )}
-          {(onRename || onDelete) && <ColumnMenu column={column} holds={holds} onRename={onRename} onDelete={onDelete} />}
           {!readOnly && onCreateHeader && (
             <button
               type="button"

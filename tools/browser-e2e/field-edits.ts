@@ -48,7 +48,7 @@ const PLAN_START = [
   ...K.flatMap(n => [`### Card-${n}`, `Text ${n}.`, '- **Type:** task', `- **Id:** ${ID[n]}`, `> - **2026-12-24 09:00 human:** a &lt; b &amp; c ${n}`, '> - **2026-12-23 09:00 code:** the first line', '']),
   ...A.flatMap(n => [`### Card-${n}`, `Text ${n}.`, '- **Type:** task', `- **Id:** ${ID[n]}`, '']),
   ...P.flatMap(n => [`### Card-${n}`, `Text ${n}.`, '- [ ] the first', '- [ ] the second', '- **Type:** task', `- **Id:** ${ID[n]}`, '']),
-  '## Doing', '', '## Review', '', '## Later', '', '## Waiting', '', '## Done', '',
+  '## Doing', '', '## Review', '', '## Later', '', '### Next year', '', '## Waiting', '', '## Done', '',
 ].join('\n');
 const rig = await startRig({ prefix: 'field-edits', projectName: 'E2EFields', planText: PLAN_START });
 const chromium = await loadChromium();
@@ -598,9 +598,9 @@ try {
   await close();
 
   await load();
-  const menuButton = page.locator('[data-column-menu]').first();
+  const menuButton = page.getByRole('button', { name: sv.section.move, exact: true }).first();
   await menuButton.click();
-  truthy(await page.locator('[data-fidelity="column-menu"]').waitFor({ timeout: 3000 }).then(() => true, () => false), 'P6: the column menu is open');
+  truthy(await page.locator('.section-move-menu').waitFor({ timeout: 3000 }).then(() => true, () => false), 'P6: the menu of a heading is open');
   const scrolled = await menuButton.evaluate(el => {
     let n: HTMLElement | null = el.parentElement;
     while (n && n.scrollWidth <= n.clientWidth + 50) n = n.parentElement;
@@ -609,7 +609,7 @@ try {
     return true;
   });
   truthy(scrolled, 'P6: the board scrolls sideways');
-  truthy(await until(async () => (await page.locator('[data-fidelity="column-menu"]').count()) === 0, 2000), 'P6: the menu closes when its anchor has been scrolled out of view sideways');
+  truthy(await until(async () => (await page.locator('.section-move-menu').count()) === 0, 2000), 'P6: the menu closes when its anchor has been scrolled out of view sideways');
 
   eq(pageErrors, [], 'no page errors');
   ok('the texts in the row fields');
