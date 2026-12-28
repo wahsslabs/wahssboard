@@ -918,7 +918,7 @@ const cardPlannedRegen = newCardRaw({ title: 'Planned', metadata: { Planned: car
   truthy(iAdded >= 0 && iPlanned > iAdded, 'planned: canonical order (after Added)');
 }
 
-// Assigned, who should do the card: human, code, chat or design.
+// Assigned, who should do the card: human, code, or the id of somebody else.
 const cardAssigned = parsePlan(`## 📋 Backlog
 
 ### Task
@@ -930,7 +930,7 @@ Blah.
 eq(cardAssigned.assigned, 'human', 'assigned: parsed to card.assigned');
 eq(cardAssigned.warnings, [], 'assigned: a valid value gives no warnings');
 
-// Every actor is accepted, and the Swedish word for the first one is always read.
+// Every id is accepted, and the Swedish word for the first one is always read.
 for (const choice of ['human', 'människa', 'code', 'chat', 'design']) {
   const c = parsePlan(`## 📋 Backlog
 

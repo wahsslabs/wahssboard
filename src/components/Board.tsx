@@ -20,13 +20,15 @@ import { moveDraft } from '../lib/drafts.ts';
 import { moveRows } from '../lib/rowStore.ts';
 import { cardKey } from '../lib/cardKey.ts';
 import QueueBanner from './QueueBanner.tsx';
+import BoardPlaceholder from './BoardPlaceholder.tsx';
+import { stayFor } from '../lib/loading.ts';
 import BannerStack from './BannerStack.tsx';
 import BoardToolbar from './BoardToolbar.tsx';
 import SettingsMenu from './SettingsMenu.tsx';
 import TeamDialog, { type TeamDialogTarget } from './TeamDialog.tsx';
 import ColumnDialog, { type ColumnDialogTarget } from './ColumnDialog.tsx';
 import LooseCardsDialog from './LooseCardsDialog.tsx';
-import { keepBoard, keptBoard } from '../lib/boardKeep.ts';
+import { firstBoard, keepBoard, keptBoard, loadingSince } from '../lib/boardKeep.ts';
 import { getBoard, saveBoard, patchCard, archiveCard, createCard, deleteCard, createHeader, createColumn, renameColumn, deleteColumn, applyOps, changeTeam, getTeam, subscribePauseWait, isWaitingForPause } from '../lib/api.ts';
 import * as pendingSaves from '../lib/pendingSaves.ts';
 import type { ItemChange } from '../lib/pendingSaves.ts';
@@ -193,6 +195,8 @@ export default function Board({
   // The error page is shown, and there is no board to read again.
   const loadFailedRef = useRef(false);
   const firstAskedRef = useRef(0);
+  // When the loading that the placeholders show began.
+  const [loadingFrom, setLoadingFrom] = useState(() => loadingSince(projectName));
   function showLoadError(e: any) {
     loadFailedRef.current = true;
     setMissingPath(missingPlanPath(e));
@@ -419,8 +423,10 @@ export default function Board({
     setLastWriteAt(null);
     firstAskedRef.current = Date.now();
     // Not when a repeated reading has already shown the board: this answer is older.
-    getBoard(projectName)
-      .then(b => {
+    firstBoard(projectName)
+      .then(async b => {
+        const wait = stayFor(loadingFrom, performance.now());
+        if (wait > 0) await new Promise(r => setTimeout(r, wait));
         if (!cancelled && !boardRef.current) showLoaded(b);
       })
       .catch(e => { if (!cancelled && !boardRef.current) showLoadError(e); });
@@ -1257,7 +1263,7 @@ export default function Board({
           <div className="text-red-500 mb-2">{t('board.errorPrefix', { message: error })}</div>
         )}
         <button
-          onClick={() => { setError(null); getBoard(projectName).then(setBoard).catch(showLoadError); }}
+          onClick={() => { setError(null); setLoadingFrom(performance.now()); getBoard(projectName).then(setBoard).catch(showLoadError); }}
           className="px-3 py-1 surface border border-soft rounded-sm text-xs"
         >
           {t('common.retry')}
@@ -1266,7 +1272,7 @@ export default function Board({
     );
   }
   if (!board) {
-    return withNames(<div className="p-6 text-sm ink-muted">{settingsPortal}{t('board.loading', { project: projectName })}</div>);
+    return withNames(<>{settingsPortal}<BoardPlaceholder project={projectName} since={loadingFrom} /></>);
   }
 
   // The drag handlers still read `board.columns` through boardRef, so that places are right

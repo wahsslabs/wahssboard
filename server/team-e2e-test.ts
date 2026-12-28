@@ -69,7 +69,7 @@ try {
 
   // ── The commands ──
   const builtIn = await wahss('team');
-  eq([builtIn.code, builtIn.out], [0, 'human\tperson\t-\t1 card\ncode\tagent\t-\t0 cards\nchat\tagent\t-\t0 cards\ndesign\tagent\t-\t0 cards\n'], 'wahss team, without a list');
+  eq([builtIn.code, builtIn.out], [0, 'human\tperson\t-\t1 card\ncode\tagent\t-\t0 cards\n'], 'wahss team, without a list');
   eq(/signed code/.test(builtIn.err), true, 'wahss team says how comments are signed');
   eq(saved(), 'none', 'wahss team saves nothing');
   eq((await wahss('team', 'rename', 'human', 'Robin')).out, 'renamed\thuman\t→ Robin\n', 'wahss team rename');
@@ -80,10 +80,10 @@ try {
   eq([saved(), file(), readFileSync(config, 'utf8').endsWith('}\n')], [NAMED, PLAN, true], 'I2: config.json has the two, the rest of it is as before, and no plan has changed');
   // Cards in two projects, and a folder that is in none.
   writeFileSync(other, PLAN);
-  const listed = 'human\tperson\tRobin\t2 cards\ncode\tagent\t-\t0 cards\nchat\tagent\t-\t0 cards\ndesign\tagent\t-\t0 cards\ncodex\tagent\tCodex\t2 cards\n';
+  const listed = 'human\tperson\tRobin\t2 cards\ncode\tagent\t-\t0 cards\ncodex\tagent\tCodex\t2 cards\n';
   eq([(await wahss('team')).out, (await wahssIn('outside', {}, 'team')).out], [listed, listed], 'wahss team counts the cards outside Done in all projects, and works in any folder');
   eq((await wahssIn('outside', {}, 'team', 'rename', 'codex', 'Codex')).err.includes('already has the name'), true, 'and so does a change');
-  eq(JSON.parse((await wahss('team', '--json')).out), { team: [{ ...ROBIN, cards: 2 }, ...['code', 'chat', 'design'].map(id => ({ id, kind: 'agent', name: null, cards: 0 })), { ...CODEX, cards: 2 }], signsAs: 'code' }, 'wahss team --json');
+  eq(JSON.parse((await wahss('team', '--json')).out), { team: [{ ...ROBIN, cards: 2 }, { id: 'code', kind: 'agent', name: null, cards: 0 }, { ...CODEX, cards: 2 }], signsAs: 'code' }, 'wahss team --json');
   for (const args of [[], ['add', 'agent', 'Grok'], ['rename', 'codex', 'Cody'], ['delete', 'codex']]) {
     const r = await wahss('team', ...args, '--project', 'P');
     eq([r.code, /does not take --project: the people and agents are the same in every project\. Nothing was saved/.test(r.err), saved()], [1, true, NAMED], `wahss team ${args[0] ?? ''} --project is refused (${r.err})`);
@@ -122,14 +122,14 @@ try {
     [['team', 'delete', 'codex'], /1 card outside Done: "Two" \(a:2\) in backlog in P\./], [['team', 'delete', 'code'], /has no name to delete/], [['team', 'add', 'Codex'], /team add person\|agent "Name"/], [['team', 'add', 'Codex', 'agent'], /team add person\|agent "Name"/],
     [['team', 'add', 'agent', 'Søren'], /--id/], [['team', 'add', 'agent', 'Codex', '--id'], /--id needs a value/], [['team', 'add', 'agent', 'X', '--id', ''], /--id needs a value/], [['team', 'add', 'person', 'Kim', 'Berg'], /Put the name in quotation marks/],
     [['team', 'rename', 'codex'], /team rename WHO/], [['team', 'rename', 'stina', 'X'], /nobody called "stina"/], [['team', 'delete'], /team delete WHO/], [['team', 'remove', 'codex'], /wahss team delete/], [['team', 'remove'], /wahss team delete/],
-    [['team', 'add', 'agent', 'Grok', '--dry-run'], /It has no preview/], [['team', 'delete', 'codex', '--dry-run'], /It has no preview/], [['add', 'X', '--assigned', 'stina'], /It should be human, code, chat, design or codex\. To add somebody: wahss team add/],
+    [['team', 'add', 'agent', 'Grok', '--dry-run'], /It has no preview/], [['team', 'delete', 'codex', '--dry-run'], /It has no preview/], [['add', 'X', '--assigned', 'stina'], /It should be human, code or codex\. To add somebody: wahss team add/],
   ] as [string[], RegExp][]) {
     const r = await wahss(...args);
     eq([r.code, says.test(r.err), file() === PLAN, saved()], [1, true, true, NAMED], `refused: wahss ${args.join(' ')} (${r.err})`);
   }
 
   // ── The API ──
-  const ALL = [{ ...ROBIN, builtIn: true }, ...['code', 'chat', 'design'].map(id => ({ id, kind: 'agent', name: null, builtIn: true })), { ...CODEX, builtIn: false }];
+  const ALL = [{ ...ROBIN, builtIn: true }, { id: 'code', kind: 'agent', name: null, builtIn: true }, { ...CODEX, builtIn: false }];
   const teamOf = async (project: string) => (await call('GET', `/api/board/${project}`)).body.team;
   eq([await teamOf('P'), await teamOf('Q')], [ALL, ALL], 'GET /api/board has everybody, the same in every project');
   const projects = (await call('GET', '/api/projects')).body;
@@ -192,6 +192,28 @@ try {
   }
   await call('DELETE', `/api/pause/P/${ours}`);
 
+  // ── `chat` and `design` ── Built in before, and now added like everybody else.
+  const CHAT_CARD = PLAN.replace('- **Assigned:** codex\n- **Id:** a:2', '- **Assigned:** Chat\n- **Id:** a:2');
+  reset(null, CHAT_CARD);
+  const old = (await call('GET', '/api/board/P')).body.columns[0].cards[1];
+  eq([old.assigned, old.warnings, (await teamOf('P')).map((m: any) => m.id)], ['chat', [], ['human', 'code']], 'a card with chat is read without a warning, and nobody has added chat');
+  eq((await call('PATCH', '/api/cards/P/a%3A2', { column: 'done', position: 0 })).status, 200, 'it can be moved');
+  eq(file().includes('### Two\nText\n- **Assigned:** Chat\n'), true, 'and its line stays as it is, also the upper case');
+  reset(null, CHAT_CARD);
+  eq([(await call('PATCH', '/api/cards/P/a%3A2', { title: 'Second', assigned: 'chat' })).status, file()], [200, CHAT_CARD.replace('### Two', '### Second').replace('** Chat', '** chat')], 'chat can be sent back in a change, and is then written as the id');
+  eq([(await call('PATCH', '/api/cards/P/a%3A2', { assigned: 'code' })).status, file().includes('- **Assigned:** code\n- **Id:** a:2')], [200, true], 'and be replaced');
+  reset(null);
+  eq([(await call('PATCH', '/api/cards/P/a%3A1', { comment: 'Hello' }, { 'X-Wahss-Client': 'chat' })).status, [...file().matchAll(/^> - \*\*\S+ \S+ (\S+):/gm)].map(m => m[1])], [200, ['chat']], 'the MCP server signs as chat, also when nobody has added it');
+  eq([(await wahss('team', 'add', 'person', 'Chat')).code, saved()], [1, 'none'], 'I7: a person cannot be chat');
+  eq([(await wahss('team', 'add', 'agent', 'Chat')).out, (await wahss('team', 'add', 'agent', 'Design')).out], ['added\tchat\tagent\tChat\n', 'added\tdesign\tagent\tDesign\n'], 'they are added like everybody else');
+  const HAD = [agent('chat', 'Carl'), agent('design', 'Dora')];
+  reset(HAD, CHAT_CARD);
+  eq((await teamOf('P')).slice(2), HAD.map(m => ({ ...m, builtIn: false })), 'names from when they were built in are still there');
+  eq([(await call('PATCH', '/api/cards/P/a%3A1', { assigned: 'Dora' })).status, file().includes('- **Assigned:** design\n- **Id:** a:1')], [200, true], 'and cards can be given to them by name');
+  eq([(await call('DELETE', '/api/team/chat')).status, saved()], [409, HAD], 'one with a card cannot be removed');
+  reset(HAD);
+  eq([(await wahss('team', 'delete', 'chat')).out, (await wahss('team', 'delete', 'Dora')).out, saved()], ['deleted\tchat\n', 'deleted\tdesign\n', []], 'and without cards they can');
+
   // A server that has not been restarted keeps the names in each plan. Nothing but the first question
   // may reach it.
   const asked: string[] = [];
@@ -218,7 +240,8 @@ try {
     [{ CODEX_THREAD_ID: 't', CLAUDECODE: '1' }, 'code', 'one agent started by another'],
     [{ CURSOR_AGENT: '1' }, 'code', 'a variable that two agents use'],
     [{ WAHSS_AGENT: 'Codex', CLAUDECODE: '1' }, 'codex', 'WAHSS_AGENT goes first'],
-    [{ WAHSS_AGENT: 'design' }, 'design', 'a built-in agent'],
+    [{ WAHSS_AGENT: 'code' }, 'code', 'a built-in agent'],
+    [{ WAHSS_AGENT: 'design' }, 'code', 'design, which is not in the list'],
     [{ WAHSS_AGENT: 'human' }, 'code', 'nobody signs as human'],
     [{ WAHSS_AGENT: 'kim' }, 'code', 'or as another person'],
     [{ WAHSS_AGENT: 'constructor' }, 'code', 'or as somebody who is not in the list'],
@@ -286,25 +309,31 @@ try {
       eq([type, values, /team from wahssboard_list_projects/.test(description)], ['string', undefined, true], `MCP: ${name} says where the people and agents are listed`);
     }
 
-    // The first five are all that a client can send while it keeps the older schema, an enum.
     const assign = async (assigned: string) => {
       reset(NAMED);
       const made = await rpc('tools/call', { name: 'wahssboard_create_card', arguments: { project: 'P', title: 'New', assigned } });
       const edited = await rpc('tools/call', { name: 'wahssboard_edit_card', arguments: { project: 'P', id: 'a:1', assigned } });
       return { made, edited, stored: [/### New\n- \*\*Assigned:\*\* (.*)\n/, /### One\nText\n- \*\*Assigned:\*\* (.*)\n/].map(re => file().match(re)?.[1]) };
     };
-    for (const [value, stored] of [['human', 'human'], ['code', 'code'], ['chat', 'chat'], ['design', 'design'], ['människa', 'human'], ['codex', 'codex'], ['Codex', 'codex'], ['Robin', 'human']]) {
+    for (const [value, stored] of [['human', 'human'], ['code', 'code'], ['människa', 'human'], ['codex', 'codex'], ['Codex', 'codex'], ['Robin', 'human']]) {
       const r = await assign(value);
       eq([r.made.structuredContent?.outcome, r.edited.structuredContent?.outcome, r.stored], ['written', 'written', [stored, stored]], `MCP: assigned "${value}" is stored as ${stored}`);
     }
-    const { made, edited } = await assign('stina');
-    for (const [what, r] of Object.entries({ create: made, edit: edited })) {
+    const [unknown, notAdded] = [await assign('stina'), await assign('chat')];
+    for (const [what, r] of Object.entries({ create: unknown.made, edit: unknown.edited, 'create, chat that nobody has added,': notAdded.made })) {
       const says = r.content[0].text;
-      eq([r.isError, /It should be human, code, chat, design or codex\. To add somebody: wahss team add person\|agent "Name"/.test(says)], [true, true], `MCP: ${what} with somebody unknown gives the server's error (${says})`);
+      eq([r.isError, /It should be human, code or codex\. To add somebody: wahss team add person\|agent "Name"/.test(says)], [true, true], `MCP: ${what} with somebody unknown gives the server's error (${says})`);
     }
     eq(file(), PLAN, 'MCP: and nothing is saved');
     await rpc('tools/call', { name: 'wahssboard_comment_card', arguments: { project: 'P', id: 'a:1', comment: 'Hello' } });
     eq(authors(), ['codex'], 'MCP: a comment is signed with WAHSS_AGENT');
+
+    for (const type of ['discuss', 'design']) {
+      const r = await rpc('tools/call', { name: 'wahssboard_create_card', arguments: { project: 'P', title: `To ${type}`, type } });
+      eq([r.structuredContent?.outcome, file().includes(`### To ${type}\n- **Type:** ${type}\n`)], ['written', true], `MCP: a card of the type ${type}`);
+      const list = await wahss('list', '--json');
+      eq(JSON.stringify(JSON.parse(list.out)).includes(`"type":"${type}"`), true, `and wahss list has it: ${type}`);
+    }
   } finally { mcp.kill(); }
 } finally {
   server.kill();

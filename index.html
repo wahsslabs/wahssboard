@@ -64,6 +64,41 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Shown until the app has something of its own (src/App.tsx removes it), and not at all when
+         that is soon. The columns are the same as in src/components/BoardPlaceholder.tsx. -->
+    <div id="page-placeholder" aria-hidden="true">
+      <div class="ph-header">
+        <svg viewBox="0 0 32 32" width="22" height="22">
+          <g fill="currentColor">
+            <rect x="2" y="4" width="4" height="24" rx="1" />
+            <rect x="8" y="20" width="4" height="8" rx="1" />
+            <rect x="14" y="10" width="4" height="18" rx="1" />
+            <rect x="20" y="20" width="4" height="8" rx="1" />
+            <rect x="26" y="4" width="4" height="24" rx="1" />
+          </g>
+        </svg>
+        <i></i>
+      </div>
+      <div class="ph-tabs"><i></i><i></i><i></i><i></i></div>
+      <div class="ph-board">
+        <div class="ph-toolbar"></div>
+        <div class="ph-columns">
+          <div class="ph-column"><div class="ph-head"><i></i></div><div class="ph-card"><i></i><i></i><i></i></div><div class="ph-card"><i></i><i></i></div><div class="ph-card"><i></i><i></i><i></i></div><div class="ph-card"><i></i><i></i></div><div class="ph-card"><i></i><i></i><i></i></div></div>
+          <div class="ph-column"><div class="ph-head"><i></i></div><div class="ph-card"><i></i><i></i></div><div class="ph-card"><i></i><i></i><i></i></div><div class="ph-card"><i></i><i></i></div></div>
+          <div class="ph-column"><div class="ph-head"><i></i></div><div class="ph-card"><i></i><i></i><i></i></div><div class="ph-card"><i></i><i></i></div><div class="ph-card"><i></i><i></i></div><div class="ph-card"><i></i><i></i><i></i></div></div>
+          <div class="ph-column"><div class="ph-head"><i></i></div><div class="ph-card"><i></i><i></i></div><div class="ph-card"><i></i><i></i><i></i></div></div>
+          <div class="ph-column"><div class="ph-head"><i></i></div><div class="ph-card"><i></i><i></i><i></i></div><div class="ph-card"><i></i><i></i></div><div class="ph-card"><i></i><i></i></div><div class="ph-card"><i></i><i></i><i></i></div><div class="ph-card"><i></i><i></i></div></div>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Runs when the style sheet is there. On a slow line that is late, and the grey columns are
+      // then shown at once. A quick load has its cards within a third of a second, and never shows
+      // them.
+      document.getElementById('page-placeholder').style.setProperty('--wait', Math.max(0, 350 - performance.now()) + 'ms');
+      // The body never keeps a script: one that is there came from a card.
+      document.currentScript.remove();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

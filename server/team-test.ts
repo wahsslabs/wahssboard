@@ -12,13 +12,14 @@
 //   I6  Nobody silently gets the cards of somebody else.
 //   I7  No agent signs as a person.
 import { parseCommentLine } from './card-comments.ts';
+import { CLIENT_WRITERS } from './card-history.ts';
 import { createCardCore } from './create-card.ts';
 import { message } from './messages.ts';
 import { parsePlan, serializePlan } from './parser.ts';
 import type { Card } from './parser.ts';
 import { patchCardCore } from './patch-core.ts';
 import { repairPlanText } from './repair-ids.ts';
-import { assigneeId, idFromName, nameProblem, readTeam, signingAgent } from './team.ts';
+import { assigneeId, idFromName, MCP_WRITER, nameProblem, readTeam, signingAgent } from './team.ts';
 import { addMember, deleteMember, renameMember } from './team-ops.ts';
 import type { AssignedCard, TeamOpDone, TeamOpFail } from './team-ops.ts';
 
@@ -29,7 +30,7 @@ function eq(got: unknown, expected: unknown, label: string) {
 }
 
 const members = (entries: unknown[]) => readTeam(entries).map(m => `${m.kind} ${m.id}${m.name === null ? '' : ` ${m.name}`}${m.builtIn ? ' *' : ''}`);
-const BUILT_IN = ['person human *', 'agent code *', 'agent chat *', 'agent design *'];
+const BUILT_IN = ['person human *', 'agent code *'];
 const agent = (id: string, name: string) => ({ id, kind: 'agent', name });
 const person = (id: string, name: string) => ({ id, kind: 'person', name });
 const [ROBIN, KIM, CODEX] = [person('human', 'Robin'), person('kim-berg', 'Kim Berg'), agent('codex', 'Codex')];
@@ -76,7 +77,7 @@ const only = (text: string): Card => parsePlan(text).columns[0].cards[0];
 
 // ── I7 ──
 eq(['codex', 'code', 'design', 'human', 'kim-berg', 'Codex', 'Kim Berg', 'grok', 'constructor', '', undefined, null, ['codex']].map(id => signingAgent(readTeam(LIST), id)),
-  ['codex', 'code', 'design', null, null, null, null, null, null, null, null, null, null], 'I7: only the id of an agent in the list signs');
+  ['codex', 'code', null, null, null, null, null, null, null, null, null, null, null], 'I7: only the id of an agent in the list signs');
 eq([signingAgent(readTeam([agent('human', 'Bot')]), 'human'), members([agent('human', 'Bot'), person('code', 'Robin')])], [null, BUILT_IN], 'I7: an entry cannot make human an agent, or an agent a person');
 
 // ── I1 ──
@@ -92,8 +93,8 @@ eq(only(withCard('Kim Berg')).warnings, ['the assignee "Kim Berg" is not an id. 
 eq(repairPlanText('# P\n\n- **Person human:** Robin\n- **Agent Codex:** x\n\n## Backlog\n').structure, [], 'I1: text above the first column is only text');
 
 // ── Reading ──
-eq([members([]), readTeam().length], [BUILT_IN, 4], 'without a list there are the built-in ones, without names');
-eq(members(LIST), ['person human Robin *', 'agent code *', 'agent chat *', 'agent design *', 'person kim-berg Kim Berg', 'agent codex Codex'], 'the built-in ones first, then the entries in their order');
+eq([members([]), readTeam().length], [BUILT_IN, 2], 'without a list there are the built-in ones, without names');
+eq(members(LIST), ['person human Robin *', 'agent code *', 'person kim-berg Kim Berg', 'agent codex Codex'], 'the built-in ones first, then the entries in their order');
 eq(members([agent('codex', 'One'), person('x', 'X'), agent('codex', 'Two')]), [...BUILT_IN, 'agent codex Two', 'person x X'], 'of two entries with the same id the last one is read');
 eq(members([{ ...CODEX, color: 'red' }]), [...BUILT_IN, 'agent codex Codex'], 'an entry with a key that nobody knows is read');
 
@@ -134,7 +135,7 @@ for (const [who, id] of [['codex', 'codex'], ['CODEX', 'codex'], ['Kim Berg', 'k
   for (const [who, id] of [['codex', 'codex'], ['Codex', 'codex'], ['kim berg', 'kim-berg'], ['Robin', 'robin'], ['M\u00c4NNISKA', 'human'], ['A\u030asa O\u0308berg', 'asa']]) eq([make(who), change(who)], [id, id], `I4: ${who} is stored as the id, on a new card and on a changed one`);
   for (const who of ['Pelle', 'Same', 'constructor']) {
     for (const [r, what] of [[make(who), 'new'], [change(who), 'changed']] as const) {
-      eq(r, { ok: false, status: 400, error: `unknown assignee '${who}'. It should be human, code, chat, design, kim-berg, asa, codex, robin, two-a or two-b. To add somebody: wahss team add person|agent "Name"` }, `I4: ${who} on a ${what} card is refused, and the answer has the ids and the command`);
+      eq(r, { ok: false, status: 400, error: `unknown assignee '${who}'. It should be human, code, kim-berg, asa, codex, robin, two-a or two-b. To add somebody: wahss team add person|agent "Name"` }, `I4: ${who} on a ${what} card is refused, and the answer has the ids and the command`);
     }
   }
   // The card has somebody from another computer.
@@ -189,10 +190,10 @@ eq(out(rename(LIST, 'codex', 'CODEX')), [ROBIN, KIM, agent('codex', 'CODEX')], '
 eq(rename(LIST, 'human', 'M\u00e4nniska').ok, true, 'rename: the word for human is free for human');
 refused(rename(LIST, 'codex', 'Codex'), 409, /already has the name/, 'rename, refused: the same name');
 refused(rename(LIST, 'codex', 'Robin'), 409, /already means human/, 'rename, refused: another\'s name');
-refused(rename(LIST, 'codex', 'design'), 409, /already means design/, 'rename, refused: another\'s id');
-refused(rename(LIST, 'stina', 'Stina'), 404, /nobody called "stina"[^]*human \(Robin\), code, chat, design, kim-berg \(Kim Berg\)/, 'rename, refused: nobody with that name');
+refused(rename(LIST, 'codex', 'kim-berg'), 409, /already means kim-berg/, 'rename, refused: another\'s id');
+refused(rename(LIST, 'stina', 'Stina'), 404, /nobody called "stina"[^]*human \(Robin\), code, kim-berg \(Kim Berg\)/, 'rename, refused: nobody with that name');
 refused(rename(LIST, 'constructor', 'Stina'), 404, /nobody called/, 'rename, refused: constructor');
-refused(rename(Array.from({ length: 30 }, (_, i) => agent(`a${i}`, `Name ${i}`)), 'x', 'Y'), 404, /a15 \(Name 15\), 14 more$/, 'the message does not have the whole of a long list');
+refused(rename(Array.from({ length: 30 }, (_, i) => agent(`a${i}`, `Name ${i}`)), 'x', 'Y'), 404, /a17 \(Name 17\), 12 more$/, 'the message does not have the whole of a long list');
 
 // ── Removing, and I5 ──
 eq(remove(LIST, 'codex'), { ok: true, entries: [ROBIN, KIM], member: { id: 'codex', kind: 'agent', name: 'Codex', builtIn: false } }, 'delete: only its own entry');
@@ -207,6 +208,38 @@ eq(remove(LIST, 'codex', [cardOf('codex', 'done'), cardOf('human')]).ok, true, '
 {
   const r = remove(LIST, 'codex', Array.from({ length: 12 }, () => cardOf('codex')));
   eq([/12 cards outside Done/.test(r.error ?? ''), / and 2 more\. /.test(r.error ?? ''), r.cards?.length, String(r.params?.cards).endsWith('Card (P) \u00b7 \u2026')], [true, true, 12, true], 'I5: many cards are counted, and the texts have the first ones');
+}
+
+// ── `chat` and `design` ── They were built in before, and are now added like everybody else.
+{
+  const [CHAT, DESIGN] = [agent('chat', 'Chat'), agent('design', 'Design')];
+  // A card that has one of them, with nobody in the list.
+  for (const who of ['chat', 'design', 'Chat', 'DESIGN']) {
+    const text = withCard(who), card = only(text);
+    eq([card.assigned, card.warnings, serializePlan(parsePlan(text), [])], [who.toLowerCase(), [], text], `chat and design: Assigned ${who} is read without a warning, and the file stays as it is`);
+  }
+  eq([out(add([], 'agent', 'Chat')), out(add([], 'agent', 'Design')), out(add([], 'person', 'Design'))], [[CHAT], [DESIGN], [person('design', 'Design')]], 'chat and design: the ids are made from the names');
+  refused(add([], 'agent', 'Chat', undefined, [cardOf('chat')]), 409, /1 card is already assigned to "chat"[^]*--id chat/, 'chat and design: I6 is for them too');
+
+  // A config.json from when they were built in and had a name.
+  const OLD = [ROBIN, agent('chat', 'Carl'), agent('design', 'Dora')];
+  eq(members(OLD), ['person human Robin *', 'agent code *', 'agent chat Carl', 'agent design Dora'], 'chat and design: an entry from before has its name');
+  eq([assigneeId(readTeam(OLD), 'Carl'), signingAgent(readTeam(OLD), 'design')], ['chat', 'design'], 'chat and design: and it is found by it, and signs');
+  eq([out(remove(OLD, 'chat')), out(remove(OLD, 'Dora', [cardOf('chat'), cardOf('design', 'done')]))], [[ROBIN, OLD[2]], [ROBIN, OLD[1]]], 'chat and design: they can be removed');
+  refused(remove(OLD, 'chat', [cardOf('chat')]), 409, /1 card outside Done/, 'chat and design: but not with a card, as everybody else');
+
+  // The MCP server signs as `chat`, also when nobody has added it.
+  eq([MCP_WRITER, CLIENT_WRITERS.chat], ['chat', 'chat'], 'I7: the id that the MCP server signs with');
+  for (const list of [[], OLD]) {
+    const r = add(list, 'person', 'Chat');
+    eq([r.ok, out(add(list, 'person', 'Kim', 'chat')).toString().startsWith('4')], [false, true], 'I7: no person gets the id chat');
+  }
+  const asPerson = add([], 'person', 'Chat');
+  eq([asPerson.status, asPerson.code, asPerson.params], [400, 'team-reserved', { word: 'chat' }], `I7: and the board has a text for it (${asPerson.error})`);
+  eq(members([person('chat', 'Kim')]), BUILT_IN, 'I7: nor by hand in the file');
+  for (const [r, what] of [[add([], 'agent', 'Chat', 'other'), 'a new one'], [add([], 'person', 'CHAT', 'other'), 'a new person'], [rename([KIM], 'kim-berg', 'chat'), 'an old one'], [rename([], 'code', 'Chat'), 'a built-in one']] as [Result, string][]) refused(r, 409, /already means chat/, `I7: nobody else is called Chat: ${what}`);
+  eq(out(rename([CHAT], 'chat', 'Carl')), [agent('chat', 'Carl')], 'CONTROL the one with the id can have any name');
+  eq(out(add([], 'agent', 'Chatty')), [agent('chatty', 'Chatty')], 'CONTROL another word is free');
 }
 
 console.log(`\nteam-test: ${passed} passed, ${failed} failed`);

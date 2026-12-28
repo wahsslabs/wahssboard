@@ -836,7 +836,7 @@ try {
       [['add', 'Sweep section', '--section', 'Decided'], 'add with section'],
       [['add', 'Sweep position', '--column', 'backlog', '--position', '2'], 'add with position'],
       [() => ['edit', id('sweep-all-fields'), '--body', 'new body', '--type', 'task',
-        '--värde', 'låg', '--storlek', 'S', '--planerad', planDate(31), '--tilldelad', 'chat'],
+        '--värde', 'låg', '--storlek', 'S', '--planerad', planDate(31), '--tilldelad', 'human'],
         'edit with description+type+value+size+planned+assigned'],
       [() => ['edit', id('sweep-all-fields'), '--append-body', 'sweep-addition'], 'edit with appendBody'],
       [() => ['edit', id('sweep-all-fields'), '--prepend-body', 'sweep-prefix'], 'edit with prependBody'],

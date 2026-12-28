@@ -78,7 +78,7 @@ A person can also let an agent take card after card without asking in between. `
 - **Check that it is true.** An invented problem in the backlog costs more than a missing one.
 - **Write a title that can be understood on its own**, without opening the card. Say what should be achieved. No emoji, no dates.
 - **Say what "finished" means** in the body: how will someone know that this is done?
-- **Leave out the column and position** unless you have a reason. Bugs and tasks go to the top of Backlog, stories to the bottom. A bug that blocks work right now goes to Doing.
+- **Leave out the column and position** unless you have a reason. Bugs and tasks go to the top of Backlog, everything else to the bottom. A bug that blocks work right now goes to Doing.
 
 ```bash
 wahss add "Export keeps the order the user chose" --type bug --body "The CSV is sorted by id instead of by the order on screen. Done when a test covers a reordered list."
@@ -88,10 +88,10 @@ wahss add "Export keeps the order the user chose" --type bug --body "The CSV is 
 
 | Field | Values | Who sets it |
 |---|---|---|
-| type | `story` (new or changed behavior), `task` (other work), `bug` | Whoever creates the card |
+| type | `story` (new or changed behavior), `task` (other work), `bug`, `discuss` (to talk through first), `design` (to draw first) | Whoever creates the card |
 | size | `XS` (a line), `S` (minutes), `M` (a day by hand), `L` (days), `XL` (a week or more, consider splitting it) | The one who does the work, when they start it. In a chat, leave it empty |
 | value | `high`, `medium`, `low` | The person. Leave it empty unless they told you |
-| assigned | `code`, `human`, `chat`, `design`, or somebody who has been added (`wahss team`, or `team` in `wahssboard_list_projects`) | Who does the next step. Empty means not decided |
+| assigned | `code`, `human`, or somebody who has been added (`wahss team`, or `team` in `wahssboard_list_projects`) | Who does the next step. Empty means not decided |
 | planned | `YYYY-MM-DD` | The first day the card can be acted on |
 
 The server sets the added, started and completed dates and the id. The order of Backlog is the person's priority: do not rearrange it. The exception is what belongs under a heading for the person, see above.

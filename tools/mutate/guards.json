@@ -50,7 +50,8 @@
     "node server/team-e2e-test.ts": 30,
     "node server/visible-output-test.ts": 25,
     "node server/heading-cards-test.ts": 20,
-    "node server/plan-race-test.ts": 12
+    "node server/plan-race-test.ts": 12,
+    "node server/compress-test.ts": 3
   },
   "mutations": [
     {
@@ -3253,10 +3254,10 @@
       "command": "node server/mcp-test.ts"
     },
     {
-      "name": "MCP schema: assigned takes only the four built-in ids",
+      "name": "MCP schema: assigned takes only the built-in ids",
       "file": "bin/lib/mcp-tools.ts",
       "from": "assigned: z.string().min(1).optional().describe(assignedText),",
-      "to": "assigned: z.enum(['human', 'code', 'chat', 'design']).optional().describe(assignedText),",
+      "to": "assigned: z.enum(['human', 'code']).optional().describe(assignedText),",
       "command": "node server/mcp-test.ts"
     },
     {
@@ -7878,7 +7879,7 @@
     {
       "name": "team, I7: an entry can make human an agent",
       "file": "server/team.ts",
-      "from": "if (own !== null && own !== kind) return null;",
+      "from": "if (!kindFits(id as string, kind)) return null;",
       "to": "",
       "command": "node server/team-test.ts"
     },
@@ -7998,7 +7999,7 @@
       "name": "team, I1: an id that is not built in gives a warning on the card",
       "file": "server/parser.ts",
       "from": "asId(card.assigned) === null",
-      "to": "!['human', 'code', 'chat', 'design'].includes(card.assigned)",
+      "to": "!['human', 'code'].includes(card.assigned)",
       "command": "node server/team-test.ts"
     },
     {
@@ -8769,6 +8770,139 @@
       "file": "src/lib/api.ts",
       "from": "    signal\n  }, { onConflict, borrows: !onConflict });",
       "to": "    signal\n  }, { onConflict });",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "the answers of the server are not compressed",
+      "file": "server/index.ts",
+      "from": "app.use(compress);\n",
+      "to": "",
+      "command": "node server/compress-test.ts"
+    },
+    {
+      "name": "an answer is compressed for a client that cannot read it",
+      "file": "server/compress.ts",
+      "from": "  if (!encoding || req.method === 'HEAD') return next();",
+      "to": "  if (req.method === 'HEAD') return next();",
+      "command": "node server/compress-test.ts"
+    },
+    {
+      "name": "gzip is sent to a client that only refuses br",
+      "file": "server/compress.ts",
+      "from": "(encoding === 'br' ? brotli : gzip)",
+      "to": "(brotli)",
+      "command": "node server/compress-test.ts"
+    },
+    {
+      "name": "a cache is not told that the answer depends on the encoding",
+      "file": "server/compress.ts",
+      "from": "  res.vary('Accept-Encoding');\n",
+      "to": "",
+      "command": "node server/compress-test.ts"
+    },
+    {
+      "name": "a small answer is compressed",
+      "file": "server/compress.ts",
+      "from": " >= SMALLEST",
+      "to": " >= 0",
+      "command": "node server/compress-test.ts"
+    },
+    {
+      "name": "a stream is held until it ends",
+      "file": "server/compress.ts",
+      "from": "Number(res.getHeader('Content-Length')) >= SMALLEST",
+      "to": "Number(res.getHeader('Content-Length') ?? SMALLEST) >= SMALLEST",
+      "command": "node server/compress-test.ts"
+    },
+    {
+      "name": "a part of a file is compressed",
+      "file": "server/compress.ts",
+      "from": "res.statusCode !== 206 && ",
+      "to": "",
+      "command": "node server/compress-test.ts"
+    },
+    {
+      "name": "a font is compressed once more",
+      "file": "server/compress.ts",
+      "from": " && TEXT.test(String(res.getHeader('Content-Type')))",
+      "to": "",
+      "command": "node server/compress-test.ts"
+    },
+    {
+      "name": "the length is that of the uncompressed answer",
+      "file": "server/compress.ts",
+      "from": ", 'Content-Length': String(body.length)",
+      "to": "",
+      "command": "node server/compress-test.ts"
+    },
+    {
+      "name": "the grey columns go away in the same moment as they came",
+      "file": "src/lib/loading.ts",
+      "from": "Math.max(0, shown + STAY_MS - now)",
+      "to": "0",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "a quick board waits for the grey columns",
+      "file": "src/lib/loading.ts",
+      "from": "now < shown ? 0 : ",
+      "to": "",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "the answers are compressed for a client on this computer too",
+      "file": "server/compress.ts",
+      "from": "  if (!req.headers['x-forwarded-for']) return next();\n",
+      "to": "",
+      "command": "node server/compress-test.ts"
+    },
+    {
+      "name": "types: discuss is not a type",
+      "file": "server/fields.ts",
+      "from": "'bug', 'discuss', 'design'];",
+      "to": "'bug', 'design'];",
+      "command": "node server/create-card-test.ts"
+    },
+    {
+      "name": "team: chat and design are built in again",
+      "file": "server/fields.ts",
+      "from": "VALID_ASSIGNED = ['human', 'code'];",
+      "to": "VALID_ASSIGNED = ['human', 'code', 'chat', 'design'];",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I7: chat can be a person",
+      "file": "server/team.ts",
+      "from": " || id === MCP_WRITER ? 'agent'",
+      "to": " ? 'agent'",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I7: a new person gets the id chat, and is then not read",
+      "file": "server/team-ops.ts",
+      "from": "if (!kindFits(id as string, kind)) {",
+      "to": "if (false) {",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, I7: somebody else is called Chat while nobody has added chat",
+      "file": "server/team.ts",
+      "from": "return [...team, ...signs].find(",
+      "to": "return team.find(",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "assignee: the panel shows chat as unknown when nobody has added it",
+      "file": "src/lib/assigned.ts",
+      "from": "? [...options, kept] : options;",
+      "to": "? options : options;",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "names: chat has no name or icon when nobody has added it",
+      "file": "src/lib/team.ts",
+      "from": "return team.get(id) ?? (icon ?",
+      "to": "return team.get(id) ?? (false ?",
       "command": "node server/client-state-test.ts"
     }
   ]

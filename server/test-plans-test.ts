@@ -171,12 +171,12 @@ const FORMS: Record<string, (text: string) => number> = {
   // ── Fields ────────────────────────────────────────────────────────────────
   ...Object.fromEntries([...NAMES.en, ...NAMES.sv].map(name => [`field: ${name}`, count(new RegExp(`^- \\*\\*${name}:\\*\\* \\S`, 'u'))])),
   ...Object.fromEntries(([['Value', ['high', 'medium', 'low']], ['Värde', ['hög', 'medel', 'låg']], ['Size', ['XS', 'S', 'M', 'L', 'XL']],
-    ['Type', ['story', 'task', 'bug']], ['Assigned', ['human', 'code', 'chat', 'design']], ['Tilldelad', ['människa']]] as [string, string[]][])
+    ['Type', ['story', 'task', 'bug', 'discuss', 'design']], ['Assigned', ['human', 'code', 'chat', 'design']], ['Tilldelad', ['människa']]] as [string, string[]][])
     .flatMap(([name, words]) => words.map(w => [`field: ${name} is ${w}`, value(name, new RegExp(w))]))),
   'field: Prioritet, the older name for Value': count(/^- \*\*Prioritet:\*\*/),
   'field: a value with more text after it': count(/^- \*\*(Value|Värde|Size|Storlek):\*\* \S+\s+\S/),
   'field: a value in the wrong case': count(/^- \*\*(Value|Värde|Type|Typ):\*\* \p{Lu}/u),
-  'field: a value that is not known': count(/^- \*\*(Type|Typ):\*\* (?!story|task|bug)\p{Ll}/u),
+  'field: a value that is not known': count(/^- \*\*(Type|Typ):\*\* (?!story|task|bug|discuss|design)\p{Ll}/u),
   'field: empty': count(/^- \*\*(Value|Size|Type|Assigned|Added|Planned|Started|Completed|Värde|Storlek|Typ|Planerad):\*\*\s*$/),
   'field: a date with a time': count(/^- \*\*(Started|Completed|Added|Startad|Klar|Tillagd):\*\* \d{4}-\d\d-\d\d[ T]\d\d:\d\d/),
   'field: a date with more text after it': count(/^- \*\*(Planned|Added|Started|Completed|Planerad):\*\* \d{4}-\d\d-\d\d\s+[^\d\s]/),
@@ -369,6 +369,10 @@ for (const p of found.plans) {
     COMMENTS[p.name], `${p.name}: comments`);
   eq(plan.columns.flatMap(c => c.cards).flatMap(k => k.checklist.map(i => [k.title, i.depth, i.done, i.text])), CHECKLISTS[p.name], `${p.name}: checklists`);
   if (p.name === 'orchard') eq(plan.columns.flatMap(c => c.cards).map(k => k.assigned), ORCHARD_ASSIGNED, 'orchard: who has the cards');
+  if (p.name === 'orchard') {
+    const typed = plan.columns.flatMap(c => c.cards).filter(k => ['discuss', 'design'].includes(k.type ?? ''));
+    eq(typed.map(k => [k.id, k.type, k.warnings]), [['0d9b7e3a-51c4-4f0a-8b6e-2f7c9a1d4e55', 'design', []], ['c3b2a190-8d7e-4f6a-9b5c-4d3e2f1a0b98', 'discuss', []]], 'orchard: something to design and something to discuss, without a warning');
+  }
   if (p.name === 'rough-edges') {
     eq(plan.columns.flatMap(c => c.cards).filter(k => k.assigned).map(k => [k.assigned, k.warningCodes.some(w => w.code === 'warn-assigned')]), [['Kim Berg', true], ['codex', false]], 'rough-edges: a name instead of an id gives a warning, and an id in upper case does not');
   }

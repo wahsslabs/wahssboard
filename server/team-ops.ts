@@ -7,7 +7,7 @@
 // `cards` are the cards with an assignee in every project. Nobody with a card outside Done can be
 // removed. Cards in Done and comments keep the id, since they are history.
 
-import { assigneeId, cleanName, idFromName, idProblem, nameProblem, readEntry, readTeam, takenBy, toShow } from './team.ts';
+import { assigneeId, cleanName, idFromName, idProblem, kindFits, nameProblem, readEntry, readTeam, takenBy, toShow } from './team.ts';
 import type { Member, Problem } from './team.ts';
 import type { Code, Params } from './messages.ts';
 
@@ -51,6 +51,9 @@ export function addMember(entries: unknown[], body: { kind?: unknown; name?: unk
   if (same) {
     return fail(409, `there is already somebody with the id "${same.id}": ${label(same)}. Nothing was saved. `
       + `To change the name: wahss team rename ${same.id} "${name}". For somebody else: --id with another id`, 'team-id-taken', whoIs(same));
+  }
+  if (!kindFits(id as string, kind)) {
+    return fail(400, `${JSON.stringify(id)} signs what the MCP server writes, so it must be an agent. Nothing was saved. For a person, choose another name`, 'team-reserved', { word: id as string });
   }
   const member: Member = { id: id as string, kind, name, builtIn: false };
   for (const word of [name, member.id]) {

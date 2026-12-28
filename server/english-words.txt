@@ -18,25 +18,25 @@ connection contain content continuing control cooldown copy core correct corrupt
 cover covers cowork cr create created creates crlf current cursor cut cuts dashes data datalist date day
 days dd decides default defaults defer del delete device deleted deletes deleting deny deploy depth derived
 description design desktop destroyed details dev development dfn dialog did differ different differs digit
-digits dir directly directory discovery disk dist div dl do doc doctype does doing done dots down dragging dry
+digits dir directly directory discovery discuss disk dist div dl do doc doctype does doing done dots down dragging dry
 dt due duplicate eacces each eaddrinuse eai earlier ebusy econnrefused econnreset edit edited editing
-edits edquot eexist ehostunreach einval eisdir either eloop else elsewhere em email embed emoji empty emptyblock end endif endings
+edits edquot eexist ehostunreach einval eisdir either eloop else elsewhere em email embed emoji empty emptyblock encoding end endif endings
 ends enetunreach english enoent enospc enosys enotconn enotdir enotfound enotsup enough entity entries entry env eopnotsupp eperm epipe
 erofs err error esrch etimedout event every everybody everyone everything exact exactly example exception exempt exist existed existing
 exists exit exp expected expired extended extension extra fail failed false fatal fe field fields fieldset
 figcaption figure file files filled filters find findings finds finish finished first fit fits fixed folder follow
-follows font footer for forbidden force form format formatting found four frame frameset free fresh
+follows font footer for forbidden force form format formatting forwarded found four frame frameset free fresh
 from full function gained gave gemini generic get gets getuid gi git gitdir give given gives go goes gone
-good got gt gu guess gui had hand has hash have head header headers heading headings held help here hex hgroup
+good got gt gu guess gui gzip had hand has hash have head header headers heading headings held help here hex hgroup
 hidden high history holder hook host how hr href html http https human hyphen hyphens id identity
 ids if iframe ignorable ignore image img in included includes incomplete indented index info init inline input ins
 inside install instead instructions intended intention internal interpreted interrupted into invalid invisible
-is isindex iso issuer it item items its itself iy job jose js json jsonl just jwks jwt kanban kbd keep
+is isindex iso issuer it item items its itself iy javascript job jose js json jsonl just jwks jwt kanban kbd keep
 keeps kept key keygen keys kickstart kim kind know label lacks lands large larger last later latest latin launch
-launchctl launchd layout leads least leave leaves left legacy legend lets letter letters level lf li lib
+launchctl launchd layout leads least leave leaves left legacy legend length lets letter letters level lf li lib
 library like limit line lines link linked list listen listening listing lists load loaded localhost
 lock locked locker locks log logged logs lone long longer longest looks loopback lose losing lost low
-lower lt made mail main make malformed many map mark markdown marked marker marks marquee match
+lower lt made mail main make malformed manifest many map mark markdown marked marker marks marquee match
 matched matches math matter max may mb mc mcp md me mean meaning means meant meanwhile medium mentioned menu
 menuitem merge message meta meter microsoft milliseconds misdirected missing mix mjs mm mn mode modules
 moment month months more most move moved moves ms msg mtime multicol must my name named names nav need needed
@@ -47,7 +47,7 @@ order ordinary origin original other others otherwise out outcome output outside
 owns package panel paragraph paragraphs param parse part parts pass past paste patch path pause
 paused payload people per permission person picture ping pipe place places plain plaintext plan planerad
 planned plist point points policy porcelain port position possible post pre prefer prepend present preview prints
-priority process program progress project projects protected proven prune put queue queued quot quotation quotes ran
+priority process program progress project projects protected proven prune put question queue queued quot quotation quotes ran ranges
 raw rb reach read readable reads ready real rearrange reason recorded redirect ref refresh refused refuses register
 registered registry rejected rejection related release released relevant remote removal remove
 removed removes rename renamed renames renewed repair repaired repairs replace replaced replaces repo
@@ -70,4 +70,4 @@ untitled untracked up update updated upper url usage use used user uses using us
 var variation verbose version versions video visible wahss wahssboard wait waited waiting waits want
 warn warning warnings was way wbr web webapp went were what when where whether which while whole who
 whom whose why will window with without word words work works worktree worktrees would writable
-write writer writes written wrong wx xl xmp xs yes yet you your yourself yyyy za zl zp
+write writer writes written wrong wx xl xml xmp xs yes yet you your yourself yyyy za zl zp

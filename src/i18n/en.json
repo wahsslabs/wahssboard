@@ -162,7 +162,9 @@
   "type": {
     "story": "Story",
     "task": "Task",
-    "bug": "Bug"
+    "bug": "Bug",
+    "discuss": "Discuss",
+    "design": "Design"
   },
   "assigned": {
     "human": "Human",
@@ -184,10 +186,6 @@
     "removeHeading": "Remove {name}?",
     "removeBody": "Cards in Done and older comments keep the id {id}.",
     "remove": "Remove",
-    "removeNameHeading": "Remove the name {name}?",
-    "removeNameBody": "It is called {name} again.",
-    "removeName": "Remove name",
-    "removeNameNamed": "Remove the name {name}",
     "notSaved": "The name wasn't saved. {message}",
     "gained": {
       "one": "{count} card already had the id {id} and belongs there now.",

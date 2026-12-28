@@ -86,8 +86,9 @@ function NameField({ label, member, onSave, onLateError }: { label: string; memb
 export default function TeamSettings({ team, onSave, onLateError, onDialog }: {
   team: Team; onSave: Save; onLateError: (message: string) => void; onDialog: (target: TeamDialogTarget) => void;
 }) {
-  const others = [...team.values()].filter(m => m.id !== 'human' && m.id !== 'code');
-  const [open, setOpen] = useState(others.some(m => m.name));
+  // The built-in ones have the two fields.
+  const others = [...team.values()].filter(m => !m.builtIn);
+  const [open, setOpen] = useState(others.length > 0);
   return (
     <>
       <div className="toolbar-menu-head divided">{t('team.heading')}</div>
@@ -106,11 +107,9 @@ export default function TeamSettings({ team, onSave, onLateError, onDialog }: {
             <button type="button" className="settings-col-btn" onClick={() => onDialog({ action: 'rename', member: m })} title={t('column.renameNamed', { name: nameOf(m) })} aria-label={t('column.renameNamed', { name: nameOf(m) })}>
               <Icon name="pencil" size={13} />
             </button>
-            {m.name && (
-              <button type="button" className="settings-col-btn" onClick={() => onDialog({ action: 'delete', member: m })} title={t(m.builtIn ? 'team.removeNameNamed' : 'column.removeNamed', { name: nameOf(m) })} aria-label={t(m.builtIn ? 'team.removeNameNamed' : 'column.removeNamed', { name: nameOf(m) })}>
-                <Icon name="trash" size={13} />
-              </button>
-            )}
+            <button type="button" className="settings-col-btn" onClick={() => onDialog({ action: 'delete', member: m })} title={t('column.removeNamed', { name: nameOf(m) })} aria-label={t('column.removeNamed', { name: nameOf(m) })}>
+              <Icon name="trash" size={13} />
+            </button>
           </div>
         ))}
         {KINDS.map(kind => (

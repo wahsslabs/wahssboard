@@ -32,6 +32,7 @@ import { appendCardToArchive, archivePath, writeArchive } from './archive-file.t
 import { committed, pruneArchive, wouldLoseItsName } from './archive-prune.ts';
 import { isJsonContentType } from './csrf.ts';
 import { isAllowedHost } from './host-guard.ts';
+import { compress } from './compress.ts';
 import { createWriteQueue } from './write-queue.ts';
 import { emptiedSections } from './board-hints.ts';
 
@@ -79,6 +80,7 @@ app.use((req, res, next) => {
   if (isAllowedHost(req.headers.host)) return next();
   res.status(421).json({ error: 'the server only answers on this computer (127.0.0.1, localhost) and on its tailnet name (*.ts.net)' });
 });
+app.use(compress);
 // Logs every 409 and 423 as a line `[conflict] {json}`. Here and not where they are sent, since
 // that is in many places and the next one would be forgotten. res.json is wrapped, so that the
 // cause can be read from the answer. No titles or texts are logged.

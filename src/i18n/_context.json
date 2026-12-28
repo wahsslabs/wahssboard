@@ -443,6 +443,14 @@
     "description": "Label of the card type bug. Shown in capitals on the card badge. A fault in the software.",
     "max_length": 8
   },
+  "type.discuss": {
+    "description": "Label of the card type discuss. Shown in capitals on the card badge. Something to talk through before anybody can build it. A verb, as on a note: discuss this.",
+    "max_length": 10
+  },
+  "type.design": {
+    "description": "Label of the card type design. Shown in capitals on the card badge. Something that has to be drawn before anybody can build it.",
+    "max_length": 10
+  },
   "assigned.human": {
     "description": "Assignee: a person rather than an AI agent.",
     "max_length": 12
@@ -506,22 +514,6 @@
   "team.remove": {
     "description": "Primary button of the dialog that removes a person or an agent.",
     "max_length": 20
-  },
-  "team.removeNameHeading": {
-    "description": "Title of the dialog that removes the name of a built-in agent. The agent stays.",
-    "placeholders": "{name} is the name."
-  },
-  "team.removeNameBody": {
-    "description": "Text of the dialog that removes the name of a built-in agent.",
-    "placeholders": "{name} is the usual name, for example Chat."
-  },
-  "team.removeName": {
-    "description": "Primary button of the dialog that removes the name of a built-in agent.",
-    "max_length": 20
-  },
-  "team.removeNameNamed": {
-    "description": "Accessible name and tooltip of the trash button next to a built-in agent with a name of its own.",
-    "placeholders": "{name} is the name."
   },
   "team.notSaved": {
     "description": "Error above the board, when a name written in the settings was refused after the menu was closed or the project changed.",
@@ -1118,7 +1110,7 @@
     "max_length": 12
   },
   "panel.type": {
-    "description": "Label of the type select. Story, task or bug.",
+    "description": "Label of the type select. Story, task, bug, discuss or design.",
     "max_length": 12
   },
   "panel.assigned": {

@@ -21,7 +21,9 @@ import { priorityStripeClass } from '../lib/valueColors.ts';
 const TYPE_BADGE_CLASS: Record<string, string> = {
   'story': 'bg-(--type-story-bg) text-(--type-story-fg)',
   'task':  'bg-(--type-task-bg) text-(--type-task-fg)',
-  'bug':   'bg-(--type-bug-bg) text-(--type-bug-fg)'
+  'bug':   'bg-(--type-bug-bg) text-(--type-bug-fg)',
+  'discuss': 'bg-(--type-discuss-bg) text-(--type-discuss-fg)',
+  'design':  'bg-(--type-design-bg) text-(--type-design-fg)'
 };
 
 function typeBadge(type: string | undefined) {

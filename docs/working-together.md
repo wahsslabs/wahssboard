@@ -103,6 +103,20 @@ Delete old months from the archive with `wahss prune-archive --write` when a new
 
 An agent that chooses the next card also needs to know where you are going, and where to leave its questions. [Letting an agent work on its own](working-on-its-own.md) is one way to do that.
 
+## Discuss or draw first
+
+Not every card can be built as it stands. Two of the types say what is missing: `discuss` is something to talk through first, and `design` is something to draw first. You can use them or leave them. Two examples:
+
+- Noor writes "Should guests be able to pay later?" with the type `discuss`. Noor and the agent talk about it, the decision goes on the card, and the type becomes `story`.
+- Kim writes "A page for opening hours" with the type `design`. When the drawing is done, the card says where it is, and the type becomes `story` or `task`.
+
+```bash
+wahss add "Should guests be able to pay later?" --type discuss
+wahss edit ID --type story --append-body "Decided: yes, for 14 days."
+```
+
+An agent that builds what is at the top of Backlog may take a card like that too. If you want it to ask or to leave them, write that in the text above. The board can show only the cards of one type.
+
 ## The list is not a lock
 
 The list is an instruction. An agent can misunderstand it, forget it in a long session, or be led astray by something it reads. Wahssboard does not stop it: there are no permissions on the board, and a program that can reach the server can change and delete any card.

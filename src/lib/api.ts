@@ -217,8 +217,8 @@ export function listProjects() {
   return fetchJson(`${BASE}/projects`);
 }
 
-export function getBoard(name: string) {
-  return fetchJson(`${BASE}/board/${encodeURIComponent(name)}`);
+export function getBoard(name: string, opts?: { signal?: AbortSignal; cache?: RequestCache }) {
+  return fetchJson(`${BASE}/board/${encodeURIComponent(name)}`, opts);
 }
 
 // The server decides whether a restart is allowed: only when its code is committed. It

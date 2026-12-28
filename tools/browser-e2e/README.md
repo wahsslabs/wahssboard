@@ -27,7 +27,7 @@ they cover changes.
 | Variable | |
 |---|---|
 | `WAHSS_E2E_WIDTH=390` | Phone width with a touch screen, in `appearance`, `checklist`, `comments`, `conflict`, `field-edits` and `field-from-file`. In `side-snap` any width, 390 by default |
-| `WAHSS_SCREENSHOTS=<folder>` | Saves screenshots, in `appearance`, `checklist`, `collapse-right`, `columns`, `comments`, `field-edits`, `loose-cards` and `markdown-cards` |
+| `WAHSS_SCREENSHOTS=<folder>` | Saves screenshots, in `appearance`, `checklist`, `collapse-right`, `columns`, `comments`, `field-edits`, `loading`, `loose-cards` and `markdown-cards` |
 | `WAHSS_E2E_FIELDS=all` | Every field instead of title and description, in `field-from-file` |
 | `WAHSS_E2E_STEPS=150` | More random steps, in `new-card-drafts` and `drop-conflict` |
 
@@ -55,6 +55,7 @@ The scenarios are listed at the top of each file, with the same codes as in the 
 | `field-from-file.ts` | A field changed in the file reaches the open panel, and a save does not overwrite it. |
 | `language.ts` | The interface follows the browser's language or the choice in Settings. |
 | `list-heading.ts` | Adding a heading in the list view. |
+| `loading.ts` | The grey columns while a board is read: at the first load and at a slow change of project, never at a quick one, still with reduced motion, and gone when there is an error. |
 | `loose-cards.ts` | A section moved over cards without a heading: the dialog that asks for one, what happens when the file changes meanwhile, and that nothing is written before the answer. |
 | `markdown-cards.ts` | Cards whose text is Markdown are shown and saved line by line. |
 | `new-card-drafts.ts` | Text in new cards is kept until it is saved or thrown away, also with two tabs and random steps. |

@@ -6,8 +6,8 @@
 // PLAN.md only has the id, in `Assigned` on a card. The id never changes, and the name is only
 // shown. So a plan is read in the same way on every computer, also where nobody has the list.
 //
-// `human`, `code`, `chat` and `design` are always there, also without an entry. An entry for one of
-// them only gives it a name.
+// `human` and `code` are always there, also without an entry. An entry for one of them only gives it
+// a name.
 //
 // The file can be edited by hand. An entry that is not right is not read, and it stays in the file as
 // it is when the list is changed.
@@ -33,7 +33,12 @@ const RESERVED = [
   'ingen', 'du', 'alla', 'ej tilldelad',
 ];
 
-const builtInKind = (id: string): Kind | null => (VALID_ASSIGNED.includes(id) ? (id === 'human' ? 'person' : 'agent') : null);
+// Changes through the MCP server are signed with this id, also when nobody has added it. So it is
+// always an agent, and nobody else can have it as their name.
+export const MCP_WRITER = 'chat';
+
+// null: the entry decides. The kind decides who can sign as an agent.
+const fixedKind = (id: string): Kind | null => (id === 'human' ? 'person' : VALID_ASSIGNED.includes(id) || id === MCP_WRITER ? 'agent' : null);
 
 // ── The name ──
 //
@@ -83,19 +88,20 @@ export function idFromName(name: string): string | null {
 
 // ── Reading ──
 
+/** Can somebody with this id be of this kind? */
+export const kindFits = (id: string, kind: Kind) => (fixedKind(id) ?? kind) === kind;
+
 /** An entry as it stands in config.json, or null when it is not right. */
 export function readEntry(entry: unknown): Member | null {
   const { id, kind, name } = (entry ?? {}) as Record<string, unknown>;
   if (idProblem(id) !== null || nameProblem(name) !== null || (kind !== 'person' && kind !== 'agent')) return null;
-  const own = builtInKind(id as string);
-  // The kind decides who can sign as an agent, so an entry cannot change it for a built-in one.
-  if (own !== null && own !== kind) return null;
-  return { id: id as string, kind, name: cleanName(name as string), builtIn: own !== null };
+  if (!kindFits(id as string, kind)) return null;
+  return { id: id as string, kind, name: cleanName(name as string), builtIn: VALID_ASSIGNED.includes(id as string) };
 }
 
 /** The built-in ones and then the entries. Of two entries with the same id the last one is read. */
 export function readTeam(entries: unknown[] = []): Member[] {
-  const byId = new Map<string, Member>(VALID_ASSIGNED.map(id => [id, { id, kind: builtInKind(id) as Kind, name: null, builtIn: true }]));
+  const byId = new Map<string, Member>(VALID_ASSIGNED.map(id => [id, { id, kind: fixedKind(id) as Kind, name: null, builtIn: true }]));
   for (const entry of entries) {
     const member = readEntry(entry);
     if (member) byId.set(member.id, member);
@@ -140,5 +146,7 @@ export const unknownAssignee = (team: Member[], value: unknown) =>
 // go to the wrong one.
 export function takenBy(team: Member[], id: string, word: string): Member | undefined {
   const builtIn = canonicalFieldValue('Assigned', cleanName(word));
-  return team.find(m => m.id !== id && (m.id === builtIn || m.id === nameKey(word) || (m.name !== null && nameKey(m.name) === nameKey(word))));
+  // The one that signs through the MCP server is not always in the list.
+  const signs: Member[] = team.some(m => m.id === MCP_WRITER) ? [] : [{ id: MCP_WRITER, kind: 'agent', name: null, builtIn: false }];
+  return [...team, ...signs].find(m => m.id !== id && (m.id === builtIn || m.id === nameKey(word) || (m.name !== null && nameKey(m.name) === nameKey(word))));
 }

@@ -113,7 +113,7 @@ eq(different, [], 'placeholders that differ between en.json and sv.json');
 // the list cannot grow old. The names of the languages, and texts with nothing but
 // placeholders, need no line.
 const SAME_AS_ENGLISH: Record<string, string[]> = {
-  sv: ['agent.terminal', 'language.system', 'toolbar.filter', 'type.story', 'type.task', 'type.bug', 'panel.text', 'panel.theirsText'],
+  sv: ['agent.terminal', 'language.system', 'toolbar.filter', 'type.story', 'type.task', 'type.bug', 'type.design', 'panel.text', 'panel.theirsText'],
 };
 
 // What is written the same in every language: files, commands, formats and column names.
@@ -514,7 +514,7 @@ eq([undefined, UNKNOWN, 'sv'].map(normalizeLanguageSetting), ['system', 'system'
     eq(typeOptions().map(o => o.value), VALID_TYPES, `${language}: the type options have the server's values`);
     eq(priorityOptions().map(o => o.label), [dict.priority.high, dict.priority.medium, dict.priority.low],
       `${language}: the value labels come from the language file`);
-    eq(typeOptions().map(o => o.label), [dict.type.story, dict.type.task, dict.type.bug],
+    eq(typeOptions().map(o => o.label), [dict.type.story, dict.type.task, dict.type.bug, dict.type.discuss, dict.type.design],
       `${language}: the type labels come from the language file`);
     eq(VALID_PRIORITIES.map(priorityLabel), priorityOptions().map(o => o.label), `${language}: priorityLabel for every value`);
     eq(['hög', 'Medel', 'låg'].map(priorityLabel), [dict.priority.high, dict.priority.medium, dict.priority.low], `${language}: priorityLabel for the Swedish words`);

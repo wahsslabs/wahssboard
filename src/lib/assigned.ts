@@ -1,6 +1,6 @@
 // Who can be assigned a card. One list, the people and agents (lib/team.ts), from
 // which the panel, the filter and the settings get theirs.
-import { NO_NAMES, BUILT_IN_IDS, nameOf, type Team } from './team.ts';
+import { NO_NAMES, BUILT_IN_IDS, knownMember, nameOf, type Team } from './team.ts';
 import { englishValue } from './fieldValues.ts';
 import { t } from './i18n.ts';
 
@@ -17,7 +17,7 @@ export function assignedOptions(team: Team = NO_NAMES) {
 // Null when the value is empty or unknown.
 export function assignedEntry(value: string | null | undefined, team: Team = NO_NAMES) {
   if (!value) return null;
-  const m = team.get(englishValue(value));
+  const m = knownMember(team, englishValue(value));
   return m ? { value: m.id, icon: m.icon, label: nameOf(m) } : null;
 }
 
@@ -36,9 +36,12 @@ export function assignedOnCard(value: string | null | undefined, team: Team): { 
     one becomes `code`, since the server refuses a card for somebody it does not know. */
 export const assignedForNew = (value: string, team: Team) => (value === '' || team.has(value) ? value : 'code');
 
-// Empty: nobody is set.
-export function assignedPanelOptions(team?: Team) {
-  return [{ value: '', label: t('assigned.unassigned') }, ...assignedOptions(team)];
+// Empty: nobody is set. `current` is what the card has. `chat` and `design` can be kept also when
+// they are not in the list. Anything else that is not there is up to `withUnknownOption`.
+export function assignedPanelOptions(team?: Team, current = '') {
+  const options = [{ value: '', label: t('assigned.unassigned') }, ...assignedOptions(team)];
+  const kept = assignedEntry(current, team);
+  return kept && !options.some(o => o.value === kept.value) ? [...options, kept] : options;
 }
 
 // Empty: the filter is off. `onCards` are the values on the board. The ones that are not in the list
@@ -54,7 +57,7 @@ export function assignedFilterOptions(team?: Team, onCards: Iterable<string | nu
     const value = englishValue(text);
     if (seen.has(value)) continue;
     seen.add(value);
-    options.push({ value, label: text!.trim() });
+    options.push({ value, label: assignedEntry(value, team)?.label ?? text!.trim() });
   }
   return options;
 }

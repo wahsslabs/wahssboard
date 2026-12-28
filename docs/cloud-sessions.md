@@ -90,7 +90,7 @@ This is for a cloud session, CI, or any other place than my computer. On my comp
 
 - Use only `add`, and `edit` with `column`, `assigned` and `comment`. Not `archive`, `delete`, `move` or `header`.
 - `ID` is the whole id on the card's `- **Id:**` line. A new card has none, so give it a `ref`.
-- `type` is `story`, `task` or `bug`. `column` is one that `PLAN.md` has, in lower case with hyphens.
+- `type` is `story`, `task`, `bug`, `discuss` or `design`. `column` is one that `PLAN.md` has, in lower case with hyphens.
 - Say in the comment which checklist items are done.
 - Leave out what you may not do on the board, and say it in your last message. If nothing is left, do not create the file.
 

@@ -18,6 +18,7 @@ import { openNewCard, setFailure, failureIn, subscribeFailures, MAX_NEW_CARDS } 
 import { onShown } from '../src/lib/onShown.ts';
 import { subscribeUiState, saveDoneKeep, pushUiPatch } from '../src/lib/uiState.ts';
 import { missingPlanPath, failedRead, oneAtATime } from '../src/lib/boardRead.ts';
+import { stayFor, SHOW_AFTER_MS, STAY_MS } from '../src/lib/loading.ts';
 import * as pendingSaves from '../src/lib/pendingSaves.ts';
 import * as api from '../src/lib/api.ts';
 import { patchCard, getBoard, saveBoard, archiveCard, deleteCard, createColumn, renameColumn, __setPauseTimingForTest, __resetQueuesForTest } from '../src/lib/api.ts';
@@ -792,7 +793,7 @@ pendingSaves.__resetForTest();
   const person = (id: string, name: string | null) => ({ id, kind: 'person', name });
   const agent = (id: string, name: string | null) => ({ id, kind: 'agent', name });
   const names = (raw: unknown) => [...readTeam(raw).values()].map(m => `${m.id}:${nameOf(m)}:${m.icon}`);
-  const builtIn = ['human:Människa:user', 'code:Code:bot', 'chat:Chat:message-circle', 'design:Design:palette'];
+  const builtIn = ['human:Människa:user', 'code:Code:bot'];
   const table: [unknown, string[], string][] = [
     [undefined, builtIn, 'missing, from an older server'],
     [null, builtIn, 'null'],
@@ -802,6 +803,8 @@ pendingSaves.__resetForTest();
     [[agent('code', '')], builtIn, 'an empty name'],
     [[person('code', 'Robo'), agent('human', 'Kim')], ['human:Kim:user', 'code:Robo:bot', ...builtIn.slice(2)], 'the kind of a built-in one is fixed'],
     [[person('human', 'Robin'), agent('codex', 'Codex'), person('kim', 'Kim')], ['human:Robin:user', 'kim:Kim:user', ...builtIn.slice(1), 'codex:Codex:bot'], 'people first, then agents'],
+    [[agent('chat', 'Carl'), agent('design', 'Design'), person('kim', 'Kim')], ['human:Människa:user', 'kim:Kim:user', 'code:Code:bot', 'chat:Carl:message-circle', 'design:Design:palette'], 'chat and design have their own icons'],
+    [[person('design', 'Dora')], ['human:Människa:user', 'design:Dora:user', 'code:Code:bot'], 'a person who is called design has the icon of a person'],
     [[agent('constructor', 'C'), agent('__proto__', 'P')], [...builtIn, 'constructor:C:bot', '__proto__:P:bot'], 'words that an object has'],
   ];
   for (const [raw, out, what] of table) eq(names(raw), out, `readTeam: ${what}`);
@@ -817,9 +820,17 @@ pendingSaves.__resetForTest();
     'genitive: +s, but not after s, x and z');
 
   const configured = readTeam([agent('code', 'Robo'), agent('chat', 'Carl')]);
-  eq(assignedPanelOptions(configured).map(o => o.label), ['Ej tilldelad', 'Människa', 'Robo', 'Carl', 'Design'], 'Assigned in the panel: the configured names');
-  eq(assignedFilterOptions(configured).map(o => o.label), ['Tilldelad: alla', 'Människa', 'Robo', 'Carl', 'Design', 'Ej tilldelad'], 'Assigned in the filter: the configured names');
-  eq(assignedDefaultOptions(configured).map(o => o.label), ['Ingen', 'Människa', 'Robo', 'Carl', 'Design'], 'Assigned in the settings: the configured names');
+  eq(assignedPanelOptions(configured).map(o => o.label), ['Ej tilldelad', 'Människa', 'Robo', 'Carl'], 'Assigned in the panel: the configured names');
+  eq(assignedFilterOptions(configured).map(o => o.label), ['Tilldelad: alla', 'Människa', 'Robo', 'Carl', 'Ej tilldelad'], 'Assigned in the filter: the configured names');
+  eq(assignedDefaultOptions(configured).map(o => o.label), ['Ingen', 'Människa', 'Robo', 'Carl'], 'Assigned in the settings: the configured names');
+  // A card can have `chat` or `design` when nobody has added them.
+  const alone = readTeam(null);
+  eq(['chat', 'design', 'grok', 'code', ''].map(v => assignedPanelOptions(alone, v).slice(3).map(o => [o.value, o.label])), [[['chat', 'Chat']], [['design', 'Design']], [], [], []], 'Assigned in the panel: chat and design can be kept on a card that has them');
+  eq(assignedPanelOptions(configured, 'chat').map(o => o.label), ['Ej tilldelad', 'Människa', 'Robo', 'Carl'], 'Assigned in the panel: once, with its own name, when it is in the list');
+  eq(withUnknownOption(assignedPanelOptions(alone, 'chat'), 'chat').some(o => o.disabled), false, 'Assigned in the panel: and it is not shown as unknown');
+  eq(assignedFilterOptions(alone, ['chat', 'Design', 'chat', 'grok']).slice(4).map(o => [o.value, o.label]), [['chat', 'Chat'], ['design', 'Design'], ['grok', 'grok']], 'Assigned in the filter: chat and design with their usual names');
+  eq([agentName(alone, 'chat'), authorOf(alone, 'chat'), authorOf(alone, 'design')], ['Chat', { icon: 'message-circle', name: 'Chat' }, { icon: 'palette', name: 'Design' }], 'what chat wrote has its name when nobody has added it');
+  eq(assignedForNew('chat', alone), 'code', 'assignedForNew: chat that is not in the list');
   eq(assignedEntry('code', configured), { value: 'code', icon: 'bot', label: 'Robo' }, 'assignedEntry: the card\'s tooltip gets the name');
   eq(assignedEntry(' Code ', configured)?.label, 'Robo', 'assignedEntry: accepts capitals and spaces');
   eq(assignedEntry('unknown', configured), null, 'assignedEntry: unknown value → no icon');
@@ -837,7 +848,7 @@ pendingSaves.__resetForTest();
 
   // The filter: values that are not in the list come last, once each, and so does the one that is
   // chosen, when somebody has been removed while the filter is on them.
-  const tail = (values: (string | undefined)[], chosen = '') => assignedFilterOptions(configured, values, chosen).slice(5).map(o => [o.value, o.label]);
+  const tail = (values: (string | undefined)[], chosen = '') => assignedFilterOptions(configured, values, chosen).slice(4).map(o => [o.value, o.label]);
   eq(tail(['Grok', 'code', 'grok', undefined, '', 'ingen', 'constructor']), [['ingen', 'Ej tilldelad'], ['grok', 'Grok'], ['constructor', 'constructor']], 'filter: unknown values last, as they are written');
   eq(tail([], 'kim'), [['ingen', 'Ej tilldelad'], ['kim', 'kim']], 'filter: the chosen value stays in the list when nobody has it');
   eq([tail([], 'ingen').length, tail([], 'code').length], [1, 1], 'CONTROL a chosen value that is in the list is not added');
@@ -848,10 +859,10 @@ pendingSaves.__resetForTest();
     ['codex', 'code', '', 'human', 'code'], 'assignedForNew: somebody who is not in the list becomes code');
 
   // A field for a name in the settings.
-  const kim = readTeam([person('kim', 'Kim')]).get('kim')!, code = configured.get('code')!, design = configured.get('design')!;
+  const kim = readTeam([person('kim', 'Kim')]).get('kim')!, code = configured.get('code')!, chat = configured.get('chat')!;
   const does = (m: typeof kim, text: string) => { const op = renameOp(m, text); return op && [op.action, op.action === 'rename' ? op.name : op.action === 'delete' ? op.member.id : null]; };
-  eq([does(code, ' Codex '), does(code, ' Robo '), does(code, ' '), does(design, ''), does(kim, '')],
-    [['rename', 'Codex'], null, ['delete', 'code'], null, ['rename', '']], 'renameOp: an empty field gives a built-in one its usual name, and the server refuses it for another');
+  eq([does(code, ' Codex '), does(code, ' Robo '), does(code, ' '), does(chat, ''), does(kim, '')],
+    [['rename', 'Codex'], null, ['delete', 'code'], ['rename', ''], ['rename', '']], 'renameOp: an empty field gives a built-in one its usual name, and the server refuses it for another');
 
   // The server's refusals in the settings. The built-in ones have their label in the language.
   const refused = (code: string, params: object, status = 409) => teamErrorText({ status, body: { error: 'English', code, params }, message: 'English' }, configured);
@@ -908,6 +919,7 @@ pendingSaves.__resetForTest();
   // AND with the other filters.
   eq(cardMatchesFilters(card('k', { assigned: 'code', type: 'bug' }), { ...f('code'), typeFilter: 'story' }), false,
     'assignee AND type: both must match');
+  eq(['discuss', 'design'].map(typeFilter => ['discuss', 'design', 'task'].filter(type => cardMatchesFilters(card('k', { type }), { ...f(''), typeFilter }))), [['discuss'], ['design']], 'type: discuss and design each match their own');
   eq(cardMatchesFilters(card('k', { assigned: 'code', type: 'bug' }), { ...f('code'), typeFilter: 'bug' }), true,
     'assignee AND type: both match');
 
@@ -931,14 +943,14 @@ pendingSaves.__resetForTest();
 // value added on only one side fails.
 {
   eq(ASSIGNED_VALUES, VALID_ASSIGNED, 'assigned.ts: the same values in the same order as the server\'s VALID_ASSIGNED');
-  eq(ASSIGNED_VALUES, ['human', 'code', 'chat', 'design'], 'assigned.ts: the four who can be assigned');
-  eq(ASSIGNED_PANEL_OPTIONS.map(o => o.value), ['', 'human', 'code', 'chat', 'design'], 'the panel\'s list: empty first');
+  eq(ASSIGNED_VALUES, ['human', 'code'], 'assigned.ts: the two who can always be assigned');
+  eq(ASSIGNED_PANEL_OPTIONS.map(o => o.value), ['', 'human', 'code'], 'the panel\'s list: empty first');
   eq(ASSIGNED_PANEL_OPTIONS[0].label, 'Ej tilldelad', 'the empty choice in the panel has the label Ej tilldelad');
-  eq(ASSIGNED_FILTER_OPTIONS.map(o => o.value), ['', 'human', 'code', 'chat', 'design', 'ingen'],
+  eq(ASSIGNED_FILTER_OPTIONS.map(o => o.value), ['', 'human', 'code', 'ingen'],
     'the filter\'s list: all, each of them, unassigned');
-  eq([ASSIGNED_FILTER_OPTIONS[0].label, ASSIGNED_FILTER_OPTIONS[5].label], ['Tilldelad: alla', 'Ej tilldelad'],
+  eq([ASSIGNED_FILTER_OPTIONS[0].label, ASSIGNED_FILTER_OPTIONS[3].label], ['Tilldelad: alla', 'Ej tilldelad'],
     'the ends of the filter\'s list: Tilldelad: alla and Ej tilldelad');
-  eq(ASSIGNED_DEFAULT_OPTIONS.map(o => o.value), ['', 'human', 'code', 'chat', 'design'], 'the list in the settings: empty first');
+  eq(ASSIGNED_DEFAULT_OPTIONS.map(o => o.value), ['', 'human', 'code'], 'the list in the settings: empty first');
   eq(ASSIGNED_DEFAULT_OPTIONS[0].label, 'Ingen', 'the empty choice in the settings has the label Ingen');
   // The filter's value for unassigned must never be a real value.
   eq(VALID_ASSIGNED.includes('ingen'), false, '"ingen" is a filter value, not somebody to assign');
@@ -1677,11 +1689,11 @@ pendingSaves.__resetForTest();
 // ── withUnknownOption: the card's value is always one of the options ──
 {
   const bug = withUnknownOption(typeOptions(), 'Bug');
-  eq(bug.map(o => o.value), ['story', 'task', 'Bug'], 'withUnknownOption: `Bug` chooses the bug option, with the file\'s spelling');
+  eq(bug.map(o => o.value), ['story', 'task', 'Bug', 'discuss', 'design'], 'withUnknownOption: `Bug` chooses the bug option, with the file\'s spelling');
   eq(bug[2], { value: 'Bug', label: t('type.bug') }, 'withUnknownOption: … with the usual label, and it can be chosen');
   eq(withUnknownOption(typeOptions(), 'bug'), typeOptions(), 'withUnknownOption: an exact match changes nothing');
   eq(withUnknownOption(typeOptions(), ''), typeOptions(), 'withUnknownOption: no value changes nothing');
-  eq(withUnknownOption(typeOptions(), 'fix')[3], { value: 'fix', label: t('panel.unknownValue', { value: 'fix' }), disabled: true }, 'withUnknownOption: an unknown value is shown as unknown');
+  eq(withUnknownOption(typeOptions(), 'fix')[5], { value: 'fix', label: t('panel.unknownValue', { value: 'fix' }), disabled: true }, 'withUnknownOption: an unknown value is shown as unknown');
 }
 
 // ── cardEdits.ts: the changes in the card panel ── The answers are written out per row,
@@ -3694,6 +3706,15 @@ await inWorld(async v => {
     .filter(r => SINK.test(r.line) && !r.line.startsWith('//'));
   truthy(places.length > 0, 'text that becomes HTML: the test finds the places');
   eq(places.filter(r => !r.line.includes('safeHtml(')).map(r => `${r.where} ${r.line}`), [], 'text that becomes HTML goes through safeHtml');
+}
+
+{
+  // The grey columns: a quick board never waits for them, and once shown they stay a moment.
+  const shown = 1000 + SHOW_AFTER_MS;
+  eq(stayFor(1000, shown - 1), 0, 'loading: a board that comes before the grey columns is shown at once');
+  eq(stayFor(1000, shown), STAY_MS, 'loading: right after them it waits');
+  eq(stayFor(1000, shown + STAY_MS - 10), 10, 'loading: … only for the rest of the moment');
+  eq(stayFor(1000, shown + STAY_MS + 5000), 0, 'loading: a slow board is shown at once');
 }
 
 console.log(`\nclient-state-test: ${passed} passed, ${failed} failed`);

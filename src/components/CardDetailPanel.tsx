@@ -1336,7 +1336,7 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
                 disabled={readOnly}
                 className="w-full h-9 px-2 surface-2 border border-soft rounded-sm text-base"
               >
-                {withUnknownOption(assignedPanelOptions(team), assigned).map(o => (
+                {withUnknownOption(assignedPanelOptions(team, assigned), assigned).map(o => (
                   <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>
                 ))}
               </select>

@@ -290,9 +290,9 @@ function usage(exitCode = 1): never {
   wahss team add person|agent "Name" [--id ID]
                     # saved on the computer that runs the board. PLAN.md only has the id.
                     # The id is made from the name and never changes. --id chooses another
-  wahss team rename WHO "New name"  # WHO is the id or the name. human, code, chat and design can be named too
-  wahss team delete WHO             # refused while somebody has cards outside Done in any project. For human,
-                    # code, chat and design it only removes the name
+  wahss team rename WHO "New name"  # WHO is the id or the name. human and code can be named too
+  wahss team delete WHO             # refused while somebody has cards outside Done in any project. For human
+                    # and code it only removes the name
   wahss begin CARD-ID [--reason "..."] [--ttl SECONDS]
                     # lock a card for several changes in a row, 30 seconds if you leave out --ttl.
                     # The lock is not renewed. Always run wahss end

@@ -25,6 +25,9 @@
 //   N14 a name that is refused after a change of project is told in the other project; Enter and Escape are left alone while a
 //       character is being composed
 //   N15 the settings say what is for all projects and what is only for this one
+//   N16 without a list there are only the user and the agent. A card that has `chat` from before shows
+//       its usual name, and can keep it or lose it. The board can add Chat again
+//   N17 the types discuss and design: from the panel to the file and back, and in the filter
 //
 //   WAHSS_SCREENSHOTS=FOLDER saves pictures of the settings and of a card.
 
@@ -42,13 +45,15 @@ const PLAN = [
   '## Doing', '', '## Review', '', '## Done', '',
 ].join('\n') + '\n';
 
-const TEAM = [{ id: 'code', kind: 'agent', name: 'Robin' }, { id: 'chat', kind: 'agent', name: 'Kalle' }];
+const TEAM = [{ id: 'code', kind: 'agent', name: 'Robin' }, { id: 'chat', kind: 'agent', name: 'Kalle' }, { id: 'design', kind: 'agent', name: 'Design' }];
 
 const chromium = await loadChromium();
 let browser = null;
 const rig = await startRig({ prefix: 'agent-names', projectName: 'Test', planText: PLAN, extraProjects: [{ name: 'Other', planText: PLAN }], team: TEAM });
 // The default is codex, and the list has no codex.
 const rig2 = await startRig({ prefix: 'agent-names-default', projectName: 'Test', planText: PLAN, uiState: { defaultAssigned: 'codex', projectOrder: ['Test'] }, extraProjects: [{ name: 'Other', planText: PLAN }], team: TEAM });
+// Nobody has been added, and one card is from when chat was built in.
+const rig3 = await startRig({ prefix: 'agent-names-new', projectName: 'Test', planText: PLAN.replace('- **Assigned:** code', '- **Assigned:** Chat') });
 const SCREENSHOTS = process.env.WAHSS_SCREENSHOTS || '';
 if (SCREENSHOTS) mkdirSync(SCREENSHOTS, { recursive: true });
 const disk = () => readFileSync(rig.planPath, 'utf8');
@@ -229,11 +234,11 @@ try {
   const unread = page.getByText('gick inte att läsa');
   rmSync(other);
   await openSettings();
-  await page.getByRole('button', { name: 'Ta bort namnet Kalle' }).click();
+  await page.getByRole('button', { name: 'Ta bort Kalle', exact: true }).click();
   await page.keyboard.press('Enter');
-  truthy(await saved('agent chat: Kalle', false), 'N9: the name of a built-in agent is removed, and the agent stays');
+  truthy(await saved('agent chat: Kalle', false), 'N9: chat is removed like everybody else');
   await until(async () => (await dialog.count()) === 0, 4000);
-  eq(await unread.count(), 0, 'N9: a built-in agent stays, so an unread project is not told');
+  eq(await until(async () => (await unread.count()) === 1, 4000) && await unread.textContent(), 'Korten i Other gick inte att läsa. Något av dem kan ha id:t chat.', 'N9: and the board tells which project it could not read');
   await openSettings();
   await page.getByRole('button', { name: 'Ny agent…' }).click();
   await dialog.locator('#team-name').fill('Tillf'); await page.keyboard.press('Enter');
@@ -337,9 +342,71 @@ try {
   truthy(await until(() => /### From the default\n(- .*\n)*- \*\*Assigned:\*\* code\n/.test(readFileSync(rig2.planPath, 'utf8')), 5000), 'N11: and the card is saved, for code');
   truthy((await p2.getByText(/redigerad av AI/).count()) === 0, '"AI" is not shown anywhere');
   await ctx2.close();
+
+  // ── N16 ──
+  const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const p3 = await ctx3.newPage();
+  await p3.goto(`${rig3.url}/`);
+  const cardOf = (title: string) => p3.locator('[data-fidelity="card"]', { hasText: title });
+  await cardOf('Card A').waitFor();
+  const disk3 = () => readFileSync(rig3.planPath, 'utf8');
+  const field = (label: string) => panel(p3).getByLabel(label, { exact: true });
+  const openCard = async (title: string) => { await cardOf(title).click(); await panel(p3).waitFor(); };
+  const save = async () => { await p3.locator('[data-fidelity="btn-primary"]').click(); await panel(p3).waitFor({ state: 'detached', timeout: 8000 }); };
+  const icon3 = cardOf('Card A').locator('[data-fidelity="assigned-icon"]');
+  eq([await icon3.getAttribute('title'), await icon3.locator('svg').count()], ['Tilldelad: Chat', 1], 'N16: a card with chat has the usual name and its icon');
+  await openSettings(p3);
+  eq(await optionTexts(p3.locator('[data-fidelity="settings-default-assigned"]')), ['Ingen', 'Människa', 'Code'], 'N16: a new installation has two to choose from');
+  const more3 = p3.locator('[data-fidelity="settings-team-more"]');
+  eq([await more3.getAttribute('aria-expanded'), await p3.locator('[data-fidelity="settings-team-row"]').count()], ['false', 0], 'N16: and nobody in the list in Settings');
+  await p3.keyboard.press('Escape');
+  await openCard('Card B');
+  eq(await optionTexts(field('Tilldelad')), ['Ej tilldelad', 'Människa', 'Code'], 'N16: nor in the panel');
+  await p3.keyboard.press('Escape');
+  await panel(p3).waitFor({ state: 'detached' });
+  await openCard('Card A');
+  eq([await field('Tilldelad').inputValue(), await optionTexts(field('Tilldelad')), await field('Tilldelad').locator('option:disabled').count()], ['chat', ['Ej tilldelad', 'Människa', 'Code', 'Chat'], 0], 'N16: the card that has chat can keep it');
+  await panel(p3).locator('input[type="text"]').first().fill('Card A, renamed');
+  await save();
+  eq(disk3().includes('### Card A, renamed\nDescription A.\n- **Type:** task\n- **Assigned:** Chat\n'), true, 'N16: another change leaves the line as it is');
+  await openCard('Card A, renamed');
+  await field('Tilldelad').selectOption('human');
+  await save();
+  eq(disk3().includes('- **Assigned:** human\n'), true, 'N16: and it can be given to somebody else');
+  await openSettings(p3);
+  await more3.click();
+  await p3.locator('[data-fidelity="settings-team-new-agent"]').click();
+  await p3.locator('#team-name').fill('Chat'); await p3.keyboard.press('Enter');
+  truthy(await until(() => JSON.stringify(JSON.parse(readFileSync(rig3.configPath, 'utf8')).team) === '[{"id":"chat","kind":"agent","name":"Chat"}]', 5000), 'N16: Chat is added with the id chat');
+
+  // ── N17 ──
+  await p3.reload();
+  await cardOf('Card B').waitFor();
+  for (const [value, label] of [['discuss', 'Diskutera'], ['design', 'Design']]) {
+    await openCard('Card B');
+    eq(await optionTexts(field('Typ')), ['– ingen –', 'Story', 'Task', 'Bug', 'Diskutera', 'Design'], `N17: ${value}: the types in the panel`);
+    await field('Typ').selectOption({ label });
+    await save();
+    eq(disk3().includes(`### Card B\nDescription B.\n- **Type:** ${value}\n`), true, `N17: ${value}: it is in the file`);
+    const badge = cardOf('Card B').getByText(label.toUpperCase(), { exact: true });
+    truthy(await until(async () => (await badge.count()) === 1, 5000), `N17: ${value}: the card has the badge`);
+    eq(await badge.evaluate((el, v) => { const probe = document.createElement('i'); probe.style.color = `var(--type-${v}-fg)`; document.body.append(probe); const same = getComputedStyle(el).color === getComputedStyle(probe).color; probe.remove(); return same && getComputedStyle(el).color !== getComputedStyle(document.body).color; }, value), true, `N17: ${value}: in its own colour`);
+    await openCard('Card B');
+    eq(await field('Typ').inputValue(), value, `N17: ${value}: and back in the panel`);
+    await p3.keyboard.press('Escape');
+    await panel(p3).waitFor({ state: 'detached' });
+    await p3.locator('[data-fidelity="filter-button"]').click();
+    const types = p3.getByLabel('Filtrera på typ');
+    await types.selectOption(value);
+    eq(await p3.locator('[data-fidelity="card"]').allTextContents().then(all => all.map(x => /Card [AB]/.exec(x)?.[0])), ['Card B'], `N17: ${value}: the filter finds it`);
+    await types.selectOption('');
+    await p3.keyboard.press('Escape');
+  }
+  await ctx3.close();
 } finally {
   if (browser) await browser.close();
   await rig.stop();
   await rig2.stop();
+  await rig3.stop();
 }
 process.exit(finish());

@@ -162,7 +162,9 @@
   "type": {
     "story": "Story",
     "task": "Task",
-    "bug": "Bug"
+    "bug": "Bug",
+    "discuss": "Diskutera",
+    "design": "Design"
   },
   "assigned": {
     "human": "Människa",
@@ -184,10 +186,6 @@
     "removeHeading": "Ta bort {name}?",
     "removeBody": "Kort i Done och äldre kommentarer behåller id:t {id}.",
     "remove": "Ta bort",
-    "removeNameHeading": "Ta bort namnet {name}?",
-    "removeNameBody": "Det blir {name} igen.",
-    "removeName": "Ta bort namnet",
-    "removeNameNamed": "Ta bort namnet {name}",
     "notSaved": "Namnet sparades inte. {message}",
     "gained": {
       "one": "{count} kort hade redan id:t {id} och hör nu dit.",

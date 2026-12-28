@@ -230,8 +230,8 @@ It starts with a hyphen, and the name is spelled with a capital first letter. It
 |---|---|---|---|
 | `Value` | `high`, `medium`, `low` | How much it is worth | The person who owns the plan |
 | `Size` | `XS`, `S`, `M`, `L`, `XL` | How much work it is | Whoever does the work |
-| `Type` | `story`, `task`, `bug` | A change in what the product does, other work, or a fault | Whoever creates the card |
-| `Assigned` | `human`, `code`, `chat`, `design` | Who takes the next step: a person, a coding agent, a chat assistant or a design tool. You can [add more](#people-and-agents) | Anyone |
+| `Type` | `story`, `task`, `bug`, `discuss`, `design` | A change in what the product does, other work, a fault, something to talk through first, or something to draw first | Whoever creates the card |
+| `Assigned` | `human`, `code` | Who takes the next step: a person or an agent. You can [add more](#people-and-agents) | Anyone |
 | `Added` | `YYYY-MM-DD` | The card was created | The server |
 | `Planned` | `YYYY-MM-DD` | The first day the card can be worked on. It then counts as due | Anyone |
 | `Started` | `YYYY-MM-DD` | The card came to Doing for the first time | The server |
@@ -247,7 +247,7 @@ It starts with a hyphen, and the name is spelled with a capital first letter. It
 
 ## People and agents
 
-A card can always be assigned to `human`, `code`, `chat` and `design`. You can give them a name, and add more people and agents. The names are not part of `PLAN.md`, which only has the id in `Assigned`. They are saved on the computer that runs the board, in the list `team` in `~/.wahss/config.json`, and are the same in every project:
+A card can always be assigned to `human` and `code`. You can give them a name, and add more people and agents. The names are not part of `PLAN.md`, which only has the id in `Assigned`. They are saved on the computer that runs the board, in the list `team` in `~/.wahss/config.json`, and are the same in every project:
 
 ```json
 {
@@ -266,7 +266,8 @@ A card can always be assigned to `human`, `code`, `chat` and `design`. You can g
 - **The id** is what `Assigned` has on a card. It has the same form as the author of a [comment](#comments): lower-case letters a to z, digits, `.`, `_` and `-`, starting with a letter, at most 32 characters. It never changes.
 - **The name** has at most 40 characters: letters and digits in any script, spaces and `. , ' & ( ) + / _ -`. It starts with a letter or a digit. Two names are the same if they only differ in upper and lower case, in the number of spaces, or in a straight or curly apostrophe.
 - **Words that can be neither an id nor a name,** in upper or lower case: `me`, `you`, `unknown`, `terminal`, `none`, `nobody`, `unassigned`, `all`, `anyone`, `everyone`, and the Swedish `du`, `ingen`, `alla` and `ej tilldelad`.
-- **An entry for `human`, `code`, `chat` or `design`** only gives it a name. `human` is always a person, and the other three are agents.
+- **An entry for `human` or `code`** only gives it a name. `human` is always a person, and `code` an agent.
+- **The id `chat`** is what the [MCP server](mcp.md#who-wrote-it) signs with, also when it is not in the list. An entry for it is always an agent, and nobody else can be called Chat.
 - **Two entries with the same id:** the last one is read.
 - **On a card,** a value in the form of an id is read in lower case, also when your list does not have it. A name is not looked up: `- **Assigned:** Kim Berg` is kept as it is, with a warning. `wahss` and the API take the id or the name, and write the id.
 

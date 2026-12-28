@@ -126,8 +126,8 @@ export default function FormDialog({ kind, heading, confirm, deleting = false, t
 }
 
 /** The field for the name, the first one in the dialog. */
-export function NameInput({ kind, value, placeholder, form, onChange }: {
-  kind: string; value: string; placeholder?: string; form: FormState; onChange: (value: string) => void;
+export function NameInput({ kind, value, form, onChange }: {
+  kind: string; value: string; form: FormState; onChange: (value: string) => void;
 }) {
   return (
     <div>
@@ -137,7 +137,6 @@ export function NameInput({ kind, value, placeholder, form, onChange }: {
         id={`${kind}-name`}
         type="text"
         autoComplete="off"
-        placeholder={placeholder}
         value={value}
         readOnly={form.saving}
         onChange={e => { onChange(e.target.value); form.clearError(); }}

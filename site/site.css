@@ -123,6 +123,8 @@ footer nav { align-items: flex-start; margin: -10px 0 0; }
 .badge.story { background: var(--type-story-bg); color: var(--type-story-fg); }
 .badge.task { background: var(--type-task-bg); color: var(--type-task-fg); }
 .badge.bug { background: var(--type-bug-bg); color: var(--type-bug-fg); }
+.badge.discuss { background: var(--type-discuss-bg); color: var(--type-discuss-fg); }
+.badge.design { background: var(--type-design-bg); color: var(--type-design-fg); }
 .count { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
 .section-heading { padding: 16px 8px 4px 12px; color: var(--ink-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
 .rail { display: flex; flex: 0 0 44px; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }

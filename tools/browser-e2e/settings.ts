@@ -35,7 +35,7 @@ const PLAN_START = [
 ].join('\n') + '\n';
 
 const PROJECT = 'E2ESettings';
-const rig = await startRig({ prefix: 'settings', projectName: PROJECT, planText: PLAN_START });
+const rig = await startRig({ prefix: 'settings', projectName: PROJECT, planText: PLAN_START, team: [{ id: 'chat', kind: 'agent', name: 'Chat' }, { id: 'design', kind: 'agent', name: 'Design' }] });
 const chromium = await loadChromium();
 let browser = null;
 
@@ -73,7 +73,7 @@ try {
   await openMenu(page);
   const list = page.locator('[data-fidelity="settings-default-assigned"]');
   eq(await list.inputValue(), 'code', 'S0: the default assignee is Code before anything is chosen');
-  eq(await list.locator('option').allInnerTexts(), ['Ingen', 'Människa', 'Code', 'Chat', 'Design'], 'S0: the list\'s options');
+  eq(await list.locator('option').allInnerTexts(), ['Ingen', 'Människa', 'Code', 'Chat', 'Design'], 'S0: the list\'s options, with two that were added');
 
   // S1: the default follows to the new-card panel, the disk and the next device
   await list.selectOption('chat');

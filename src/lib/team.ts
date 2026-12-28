@@ -5,6 +5,9 @@
 // Here they get an icon, and the built-in ones without a name their usual label. A Map and not an
 // object: a file can have any word as an assignee or an author, also `constructor`.
 //
+// `chat` and `design` were built in before. Cards and comments can still have them, and show their
+// usual name and icon also when nobody has added them (`knownMember`).
+//
 // The server only knows `me`, `code` (an agent that writes through the server) and `unknown` as
 // the last writer, so a write from Chat or Codex shows the name of code.
 //
@@ -25,11 +28,10 @@ export function lastWriterOf(writer: unknown): LastWriter {
 const BUILT_IN: readonly Omit<TeamMember, 'name' | 'builtIn'>[] = [
   { id: 'human', kind: 'person', icon: 'user' },
   { id: 'code', kind: 'agent', icon: 'bot' },
-  { id: 'chat', kind: 'agent', icon: 'message-circle' },
-  { id: 'design', kind: 'agent', icon: 'palette' },
 ];
 export const BUILT_IN_IDS = BUILT_IN.map(m => m.id);
 const ICON = { person: 'user', agent: 'bot' };
+const AGENT_ICON = new Map([['chat', 'message-circle'], ['design', 'palette']]);
 
 /** People first, then agents, each in the order of the server. An older server sends no list. */
 export function readTeam(raw: unknown): Team {
@@ -38,7 +40,7 @@ export function readTeam(raw: unknown): Team {
     if (!m || typeof m.id !== 'string' || !m.id || typeof m.name !== 'string' || !m.name) continue;
     const known = team.get(m.id);
     if (known) team.set(m.id, { ...known, name: m.name });
-    else if (m.kind === 'person' || m.kind === 'agent') team.set(m.id, { id: m.id, kind: m.kind, name: m.name, icon: ICON[m.kind], builtIn: false });
+    else if (m.kind === 'person' || m.kind === 'agent') team.set(m.id, { id: m.id, kind: m.kind, name: m.name, icon: (m.kind === 'agent' && AGENT_ICON.get(m.id)) || ICON[m.kind], builtIn: false });
   }
   const all = [...team.values()];
   return new Map([...all.filter(m => m.kind === 'person'), ...all.filter(m => m.kind === 'agent')].map(m => [m.id, m]));
@@ -48,7 +50,13 @@ export const NO_NAMES = readTeam(null);
 // The usual names of the agents, the same in every language.
 const USUAL = new Map([['code', 'Code'], ['chat', 'Chat'], ['cowork', 'Cowork'], ['design', 'Design']]);
 
-/** What the built-in one is called without a name of its own. */
+/** The one with this id: from the list, or `chat` or `design` when they are not in it. */
+export function knownMember(team: Team, id: string): TeamMember | undefined {
+  const icon = AGENT_ICON.get(id);
+  return team.get(id) ?? (icon ? { id, kind: 'agent', name: null, icon, builtIn: false } : undefined);
+}
+
+/** What somebody without a name of their own is called. */
 export const usualName = (id: string) => (id === 'human' ? t('assigned.human') : USUAL.get(id) ?? id);
 export const nameOf = (m: TeamMember) => m.name ?? usualName(m.id);
 
@@ -92,7 +100,7 @@ export function teamErrorText(err: { status?: number; body?: any; message?: stri
   if (err.status === undefined) return t('columnForm.noServer');
   const params = err.body?.params;
   // The server has only the id of a built-in one without a name.
-  const member = team.get(params?.id ?? '');
+  const member = knownMember(team, params?.id ?? '');
   const text = serverError(member && params.who === params.id ? { ...err.body, params: { ...params, who: nameOf(member) } } : err.body);
   if (typeof err.body?.code !== 'string' || !text) return t('error.withContext', { context: t('columnForm.failed'), message: text || err.message || String(err.status) });
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;

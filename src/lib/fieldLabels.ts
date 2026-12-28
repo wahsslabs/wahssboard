@@ -14,6 +14,8 @@ const TYPE: { value: string; key: Key }[] = [
   { value: 'story', key: 'type.story' },
   { value: 'task', key: 'type.task' },
   { value: 'bug', key: 'type.bug' },
+  { value: 'discuss', key: 'type.discuss' },
+  { value: 'design', key: 'type.design' },
 ];
 
 const options = (list: { value: string; key: Key }[]) => list.map(o => ({ value: o.value, label: t(o.key) }));

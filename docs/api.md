@@ -215,12 +215,12 @@ The list is the same in every project. It is saved in [`~/.wahss/config.json`](f
 }
 ```
 
-`human`, `code`, `chat` and `design` are always there, and `name` is `null` for one that has none. `cards` is the number of cards outside Done in all projects. `unread` names the projects whose `PLAN.md` cannot be read now, so their cards are not counted. `GET /api/projects` and `GET /api/board/:project` have the same list in `team`, without `cards`.
+`human` and `code` are always there, and `name` is `null` for one that has none. `cards` is the number of cards outside Done in all projects. `unread` names the projects whose `PLAN.md` cannot be read now, so their cards are not counted. `GET /api/projects` and `GET /api/board/:project` have the same list in `team`, without `cards`.
 
 - **Add:** `{ "kind": "agent", "name": "Codex" }`. The id is made from the name, or is the one in `id`.
   `409` if cards already have the id that was made from the name. They are in `cards`. Send it as `id` to give them to the new one.
 - **Rename:** `{ "name": "Codex in the cloud" }`. The id stays.
-- **Delete:** no body. `409` lists the cards that stop it in `cards`, with `project`, `id`, `title` and `column`. `human`, `code`, `chat` and `design` only lose their name.
+- **Delete:** no body. `409` lists the cards that stop it in `cards`, with `project`, `id`, `title` and `column`. `human` and `code` only lose their name.
 
 `:id` can also be the name. Encode it for the URL. The answer has the changed one in `member`, the new `team` and `unread`. When you add somebody with an `id` that cards already have, `gained` is the number of those cards in all projects, Done included. It is left out when there are none. A refusal has a `code` and its values in `params`. A pause never stops these calls.
 

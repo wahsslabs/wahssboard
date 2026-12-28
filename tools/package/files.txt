@@ -77,6 +77,7 @@ server/checklist-line.js
 server/code-freshness.js
 server/column-ops.js
 server/columns.js
+server/compress.js
 server/create-card.js
 server/csrf.js
 server/fields.js

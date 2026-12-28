@@ -101,6 +101,10 @@ button:disabled {
   --type-task-fg:  #7E22CE;
   --type-bug-bg:   rgba(244, 63, 94, 0.14);
   --type-bug-fg:   #BE123C;
+  --type-discuss-bg: rgba(6, 182, 212, 0.14);
+  --type-discuss-fg: #155E75;
+  --type-design-bg:  rgba(132, 204, 22, 0.14);
+  --type-design-fg:  #3F6212;
 
   /* Values. */
   --prio-high:    #EF4444;
@@ -136,6 +140,10 @@ button:disabled {
     --type-task-fg:  #E9D5FF;
     --type-bug-bg:   rgba(253, 164, 175, 0.16);
     --type-bug-fg:   #FDA4AF;
+    --type-discuss-bg: rgba(34, 211, 238, 0.16);
+    --type-discuss-fg: #67E8F9;
+    --type-design-bg:  rgba(163, 230, 53, 0.16);
+    --type-design-fg:  #BEF264;
 }
 
 html, body, #root {
@@ -842,6 +850,108 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
 @keyframes wb-pulse {
   0%, 100% { opacity: 1; }
   50%      { opacity: 0.5; }
+}
+
+/* ── Grey columns and cards while a board is read ── In the page itself before the app has
+   started (index.html), and in the app for a project that has not been shown
+   (BoardPlaceholder.tsx). The measures are those of the real header, columns and cards, so
+   that little moves when they come. */
+#page-placeholder {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  /* Only a delay, which index.html sets: a page that is up sooner never shows them. */
+  animation: wb-fade-in 1ms var(--wait, 0ms) both;
+}
+.ph-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  height: calc(env(safe-area-inset-top, 0px) + 48px);
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 8px;
+  background: var(--surface);
+}
+.ph-header svg { flex-shrink: 0; margin-left: 10px; color: var(--accent); }
+.ph-header i { width: 120px; }
+.ph-tabs {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.ph-tabs i { width: 72px; }
+@media (pointer: coarse) {
+  .ph-tabs { display: none; }
+  .ph-header { height: calc(env(safe-area-inset-top, 0px) + 47px); border-bottom: 1px solid var(--border); }
+}
+.ph-board {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.ph-toolbar {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: 35.5px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.ph-columns { display: flex; flex: 1; gap: 12px; min-height: 0; padding: 12px; }
+.ph-column {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 280px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.ph-head {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  margin-bottom: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+.ph-head i { width: 40%; }
+.ph-card {
+  margin: 0 8px 4px;
+  padding: 12px 12px 12px 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+/* As the real ones, which have a line between the cards on a wide screen. */
+@media (min-width: 640px) {
+  .ph-column { width: 300px; }
+  .ph-head { margin-bottom: 16px; }
+  .ph-card { margin-bottom: 12px; }
+}
+.ph-header i, .ph-tabs i, .ph-head i, .ph-card i {
+  display: block;
+  height: 10px;
+  background: var(--border-strong);
+  border-radius: 5px;
+}
+.ph-card i + i { margin-top: 9px; }
+.ph-card i:last-child { width: 45%; height: 8px; background: color-mix(in srgb, var(--border-strong) 55%, var(--card)); }
+/* Slow, and all of them together. */
+.ph-card i, .ph-head i { animation: wb-pulse 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .ph-card i, .ph-head i { animation: none; }
 }
 
 /* A row in the strip of collapsed columns as the drop target. It has no border of its

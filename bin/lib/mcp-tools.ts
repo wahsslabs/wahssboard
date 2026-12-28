@@ -52,6 +52,8 @@ const VALUE_INPUTS = acceptedFieldValues('Value');
 // Not a list: more people and agents can be added, and the server checks the value.
 const assignedText = `Who takes the next step: ${VALID_ASSIGNED.join(', ')}, or an id or a name in team from wahssboard_list_projects.`;
 
+const typeText = 'discuss: a question to answer before the work starts. design: something that needs a design first.';
+
 // A tool that writes refuses a parameter it does not have. zod drops it by default, and the card
 // would be created without the text that was sent as `markdown`. A tool that reads lets it pass.
 const writeInput = <S extends z.ZodRawShape>(shape: S) => z.strictObject(shape, {
@@ -69,7 +71,7 @@ export const TOOL_INPUTS = {
     position: positionArg.optional(),
     index: indexArg.optional(),
     section: sectionArg.optional(),
-    type: z.enum(VALID_TYPES).optional(),
+    type: z.enum(VALID_TYPES).optional().describe(typeText),
     value: z.enum(VALUE_INPUTS).optional(),
     size: z.enum(VALID_SIZES).optional(),
     assigned: z.string().min(1).optional().describe(assignedText),
@@ -84,7 +86,7 @@ export const TOOL_INPUTS = {
     markdownKey: z.string().min(1).optional().describe('With markdown: markdownKey from wahssboard_show_card, which says what text you have read. If the text has changed since then, nothing is written.'),
     appendBody: z.string().optional().describe('Adds text after what is there.'),
     prependBody: z.string().optional().describe('Adds text before what is there. The newest goes first.'),
-    type: clearable(VALID_TYPES).optional().describe('"" clears the field.'),
+    type: clearable(VALID_TYPES).optional().describe(`${typeText} "" clears the field.`),
     value: clearable(VALUE_INPUTS).optional().describe('"" clears the field.'),
     size: clearable(VALID_SIZES).optional().describe('"" clears the field.'),
     assigned: z.string().optional().describe(`${assignedText} "" clears the field.`),

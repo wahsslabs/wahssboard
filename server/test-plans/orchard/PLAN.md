@@ -19,7 +19,7 @@ Last tidied: 2031-03-02
 Small batch first. The printer wants <code>.pdf</code>, not <code>.svg</code>.<br><br><strong>Text:</strong> name, year, "contains nothing but apples".
 - **Value:** medium
 - **Size:** S
-- **Type:** task
+- **Type:** design
 - **Assigned:** design
 - **Added:** 2031-02-12
 - **Planned:** 2031-04-01
@@ -45,7 +45,7 @@ Two hives by the hedge. Ask the beekeeper in the village first.
 ### 🍐 Which pears keep until Christmas – taste test
 Six kinds in the cellar since October, one tasting a month.<br>
 - **Size:** M
-- **Type:** task
+- **Type:** discuss
 - **Assigned:** chat
 - **Added:** 2031-01-15
 - **Id:** c3b2a190-8d7e-4f6a-9b5c-4d3e2f1a0b98

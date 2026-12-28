@@ -46,11 +46,12 @@ const VALUE_WORDS: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map([
 ]);
 
 // The valid values as they are stored. Lower case, since the comparison is.
-export const VALID_TYPES = ['story', 'task', 'bug'];
+export const VALID_TYPES = ['story', 'task', 'bug', 'discuss', 'design'];
 export const VALID_PRIORITIES = ['high', 'medium', 'low'];
 export const VALID_SIZES = ['xs', 's', 'm', 'l', 'xl'];
-// Who IS TO do the card. Optional: no value means that nobody is assigned.
-export const VALID_ASSIGNED = ['human', 'code', 'chat', 'design'];
+// Who IS TO do the card. Optional: no value means that nobody is assigned. These two are always
+// there. Everybody else is added in config.json (team.ts).
+export const VALID_ASSIGNED = ['human', 'code'];
 
 const VALID_BY_KEY: Record<'Value' | 'Assigned', string[]> = { Value: VALID_PRIORITIES, Assigned: VALID_ASSIGNED };
 const wordsFor = (key: string): ReadonlyMap<string, string> | undefined => VALUE_WORDS.get(key);

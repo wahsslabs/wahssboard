@@ -111,10 +111,10 @@ wahss add "Renew the certificate" --type task --planned 2030-01-31
 
 | Option | Value |
 |---|---|
-| `--type` | `story`, `task`, `bug` |
+| `--type` | `story`, `task`, `bug`, `discuss`, `design` |
 | `--value` | `high`, `medium`, `low` |
 | `--size` | `XS`, `S`, `M`, `L`, `XL` |
-| `--assigned` | `human`, `code`, `chat`, `design`, or somebody you have [added](#people-and-agents), by id or name |
+| `--assigned` | `human`, `code`, or somebody you have [added](#people-and-agents), by id or name |
 | `--planned` | A date, `YYYY-MM-DD` |
 | `--body` | The text |
 | `--column` | The column |
@@ -235,7 +235,7 @@ wahss team delete codex
 
 `wahss team` lists who can take a card: the id, whether it is a person or an agent, the name, and the number of cards outside Done in all projects. The list is the same in every project, so it works in any folder, and `--project` is refused. It also says how comments that you write from there are signed. `--json` works here.
 
-`human`, `code`, `chat` and `design` are always there. You can give them a name, and add more. `--assigned` then takes the id or the name, in upper or lower case, and the card gets the id.
+`human` and `code` are always there. You can give them a name, and add more. `--assigned` then takes the id or the name, in upper or lower case, and the card gets the id.
 
 - **With one agent,** `wahss team rename code Codex` is enough: its comments are signed `code` and shown with the name.
 - **With several agents,** add the others. A comment is then signed with the id of the agent that writes it. Codex is recognized as `codex` and Gemini CLI as `gemini`. For any other, set `WAHSS_AGENT` to its id where it runs. An agent that is not in the list signs as `code`, and nobody can sign as a person this way. `wahss team` says what your comments are signed with.
@@ -246,7 +246,7 @@ wahss team delete codex
 - **The id** is made from the name: `Kim Berg` gives `kim-berg`. It never changes, also when the name does. `--id` chooses another. It is required when the name has other letters than a to z, with or without accents, or starts with a digit.
 - **`add` needs `person` or `agent`,** so that an agent is never added as a person by mistake.
 - **`rename` and `delete`** take the id or the name.
-- **`delete` is refused** while somebody has cards outside Done in any project, and the message lists them. Cards in Done and comments keep the id, see below. For `human`, `code`, `chat` and `design` it only removes the name.
+- **`delete` is refused** while somebody has cards outside Done in any project, and the message lists them. Cards in Done and comments keep the id, see below. For `human` and `code` it only removes the name.
 - **After `delete`, the cards in Done still have the id,** as history. The board and `wahss show` show the id as text, and there is nothing to correct.
 - **If cards already have the id** of somebody new, in Done or elsewhere, `add` is refused and says how many. `--id kim` gives those cards to the new one, and `add` says how many they were. For somebody else, choose another id.
 - **If a `PLAN.md` cannot be read,** its cards are not counted. `wahss team` names the project, and so do `add` and `delete`. It does not stop the change.

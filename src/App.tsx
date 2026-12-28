@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback, typ
 import { listProjects } from './lib/api.ts';
 import { onShown } from './lib/onShown.ts';
 import { readAhead } from './lib/boardKeep.ts';
+import { removePagePlaceholder } from './lib/loading.ts';
 import { fetchUiState, pushUiPatch, subscribeUiState, saveDoneKeep } from './lib/uiState.ts';
 import { normalizeDoneKeep, DONE_KEEP_DEFAULT } from './lib/doneKeep.ts';
 import {
@@ -108,11 +109,22 @@ export default function App() {
   }
 
   // Only opens: looking at a project does not pin it. The next project is read first, so that the
-  // page goes from cards to cards. Only the last choice counts.
-  const chosenRef = useRef<string | null>(null);
+  // page goes from cards to cards. Only the last choice counts, also
+  // when it is the same project again.
+  const choiceRef = useRef(0);
+  // The project that is being read. The header has its name at once, over the cards of the one before.
+  const [opening, setOpening] = useState<string | null>(null);
   function activateProject(name: string) {
-    chosenRef.current = name;
-    void readAhead(name).then(() => { if (chosenRef.current === name) setCurrent(name); });
+    // Not once more: that would stop the reading that is waited for.
+    if (name === opening) return;
+    const choice = ++choiceRef.current;
+    if (name === current) { setOpening(null); return; }
+    setOpening(name);
+    void readAhead(name).then(() => {
+      if (choiceRef.current !== choice) return;
+      setOpening(null);
+      setCurrent(name);
+    });
   }
 
   // The project gets a tab, first in the row.
@@ -228,7 +240,8 @@ export default function App() {
     const off = onShown(refresh);
     // Back and forward in the browser.
     function onHash() {
-      chosenRef.current = null;
+      choiceRef.current++;
+      setOpening(null);
       setCurrentRaw(readHash());
     }
     window.addEventListener('hashchange', onHash);
@@ -331,7 +344,8 @@ export default function App() {
   // A single project has no tab row.
   const single = projects.length === 1;
   const showTabs = !mobileUx && !single;
-  const currentProject = sortedProjects.find(p => p.name === current) || null;
+  const named = opening ?? current;
+  const namedProject = sortedProjects.find(p => p.name === named) || null;
 
   // Where the header ends. The archive starts there (--chrome-bottom). Must be before the
   // early returns below, because of the rules of hooks.
@@ -355,6 +369,11 @@ export default function App() {
     window.addEventListener('resize', measure);
     return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
   }, [showTabs, current, language, projectsLoaded]);
+
+  // Until there is something to show, the grey columns of index.html are. The open project may
+  // have to wait for the settings from the server.
+  const drawn = !!language && (projects.length === 0 ? projectsLoaded || error !== null : projectsLoaded && !!current);
+  useLayoutEffect(() => { if (drawn) removePagePlaceholder(); }, [drawn]);
 
   if (!language) return null;
   // Only when no list has ever loaded: one failed refresh must not replace an open board,
@@ -410,12 +429,12 @@ export default function App() {
             data-fidelity="project-switch"
             className={mobileUx ? 'project-switch' : 'project-switch beside-title'}
             onClick={() => toggleProjectMenu()}
-            aria-label={t('projects.allNow', { name: current })}
+            aria-label={t('projects.allNow', { name: named! })}
             aria-haspopup="dialog"
             aria-expanded={projectMenuOpen}
           >
-            <span className="project-switch-dot" style={{ background: currentProject?.color || '#888' }} />
-            <span className="project-switch-name">{current}</span>
+            <span className="project-switch-dot" style={{ background: namedProject?.color || '#888' }} />
+            <span className="project-switch-name">{named}</span>
             <Icon name="chevron-down" size={15} className="project-switch-chevron" />
           </button>
         )}
@@ -427,7 +446,7 @@ export default function App() {
         <div ref={chromeEndRef} className="relative z-70 surface border-b border-soft">
           <ProjectTabs
             projects={sortedProjects}
-            current={current}
+            current={named!}
             hiddenProjects={hiddenProjects}
             onSelect={activateProject}
             onReorder={saveProjectOrder}
@@ -449,7 +468,7 @@ export default function App() {
         anchorRef={showTabs ? (menuFromMore ? tabsMoreRef : tabPlusRef) : switchRef}
         align={showTabs && menuFromMore ? 'right' : 'left'}
         projects={sortedProjects}
-        current={current}
+        current={named!}
         hiddenProjects={hiddenProjects}
         onSelect={activateProject}
         onPin={pinProject}

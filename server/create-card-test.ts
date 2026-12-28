@@ -663,7 +663,7 @@ function truthy(v, label) {
     const edit = (text: string, title: string, body: Record<string, unknown>): any => {
       const parsed = parsePlan(text);
       const foundCard = parsed.columns.flatMap(c => c.cards).find(k => k.title === title)!;
-      return patchCardCore({ team: readTeam(), parsed, cardId: foundCard.id, foundCard, body, projectName: 'Test', deps: pdeps });
+      return patchCardCore({ team: readTeam([{ id: 'kim', kind: 'person', name: 'Kim' }]), parsed, cardId: foundCard.id, foundCard, body, projectName: 'Test', deps: pdeps });
     };
     const block = (text: string, title: string) => {
       const lines = text.split('\n');
@@ -706,15 +706,21 @@ function truthy(v, label) {
       const pp = edit(SWEDISH_FILE, 'Ongoing', { priority: in_ });
       eq(pp.ok && block(pp.out, 'Ongoing').filter(r => /Value|Värde/.test(r)), [`- **Value:** ${out}`], `fields: editing with priority ${J(in_)} stores ${out}`);
     }
-    for (const [in_, out] of [['människa', 'human'], ['Människa', 'human'], ['human', 'human'], ['HUMAN', 'human'], ['code', 'code'], ['Chat', 'chat'], ['design', 'design']]) {
+    for (const [in_, out] of [['människa', 'human'], ['Människa', 'human'], ['human', 'human'], ['HUMAN', 'human'], ['Code', 'code']]) {
       const s = create(EMPTY, { assigned: in_ });
       eq(s.ok && block(s.out, 'New')[2], `- **Assigned:** ${out}`, `fields: creating with assigned ${J(in_)} stores ${out}`);
       const p = edit(SWEDISH_FILE, 'Ongoing', { assigned: in_ });
       eq(p.ok && block(p.out, 'Ongoing').filter(r => /Assigned|Tilldelad/.test(r)), [`- **Assigned:** ${out}`], `fields: editing with assigned ${J(in_)} stores ${out}`);
     }
+    for (const [in_, out] of [['story', 'story'], ['Task', 'task'], ['BUG', 'bug'], ['discuss', 'discuss'], ['Discuss', 'discuss'], ['design', 'design'], ['DESIGN', 'design']]) {
+      const s = create(EMPTY, { type: in_ });
+      eq(s.ok && block(s.out, 'New')[2], `- **Type:** ${out}`, `fields: creating with type ${J(in_)} stores ${out}`);
+      const p = edit(SWEDISH_FILE, 'Old', { type: in_ });
+      eq(p.ok && block(p.out, 'Old').filter(r => /Type|Typ/.test(r)), [`- **Type:** ${out}`], `fields: editing with type ${J(in_)} stores ${out}`);
+    }
     // Unknown values are rejected, and the message lists every valid one. The input contains
     // none of those words.
-    for (const [field, in_, word] of [['value', 'important', ['high', 'medium', 'low']], ['assigned', 'robot', ['human', 'code', 'chat', 'design']]] as [string, string, string[]][]) {
+    for (const [field, in_, word] of [['value', 'important', ['high', 'medium', 'low']], ['assigned', 'robot', ['human', 'code']], ['type', 'robot', ['story', 'task', 'bug', 'discuss', 'design']]] as [string, string, string[]][]) {
       const s = create(EMPTY, { [field]: in_ });
       eq([s.ok, s.status, word.filter(o => !String(s.error).includes(o))], [false, 400, []], `fields: creating with an unknown ${field} gives 400 that lists every valid value`);
       const p = edit(SWEDISH_FILE, 'Ongoing', { [field]: in_ });
@@ -849,7 +855,7 @@ function truthy(v, label) {
     const fiveLines = block(FIVE_DUPLICATED, 'Fem');
     for (const [field, key, newValue, first, read] of [
       ['value', 'Value', 'medium', 'high', 'låg'], ['size', 'Size', 'XL', 'S', 'm'], ['type', 'Type', 'task', 'bug', 'story'],
-      ['assigned', 'Assigned', 'chat', 'code', 'människa'], ['planned', 'Planned', '2027-03-03', '2027-01-01', '2027-02-02'],
+      ['assigned', 'Assigned', 'kim', 'code', 'människa'], ['planned', 'Planned', '2027-03-03', '2027-01-01', '2027-02-02'],
     ]) {
       for (const v of [newValue, first]) {
         const r = edit(FIVE_DUPLICATED, 'Fem', { [field]: v });

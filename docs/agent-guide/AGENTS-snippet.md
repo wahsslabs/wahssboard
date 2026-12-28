@@ -8,7 +8,7 @@ The plan for this project is `PLAN.md`, shown as a kanban board by Wahssboard. R
 - **If the person has told you what to do,** do that first, and mention any unanswered comments afterwards. Otherwise start here.
 - **Before you start:** `wahss list --column review`, and `wahss show ID` for each card there. Nothing else tells you that a person has written on one. An unanswered comment from a person comes before a new card. If it asks for a change, take the card back with `wahss edit ID --column doing --assigned code` (or the id that `wahss team` gives you), make the change, and hand the card over again with a comment on what you did. If it approves the work: `wahss move ID done`.
 - **Then choose a card:** `wahss list --column doing` and `wahss list --column backlog`. Read the whole card with `wahss show ID`.
-- **When you start:** `wahss move ID doing`. If the work has no card, create one with `wahss add "Title" --type story|task|bug`. Search with `wahss related "Title"` first.
+- **When you start:** `wahss move ID doing`. If the work has no card, create one with `wahss add "Title" --type story|task|bug|discuss|design`. Search with `wahss related "Title"` first.
 - **Checklists:** end a new card's text with lines like `- [ ] step`. Break the lines inside the quotes. The shell does not read `\n` as a line break:
   ```bash
   wahss add "Title" --type task --body "What to do
