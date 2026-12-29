@@ -53,6 +53,7 @@ docs/autostart.md
 docs/claude-ai.md
 docs/cli.md
 docs/cloud-sessions.md
+docs/common-needs.md
 docs/format.md
 docs/mcp.md
 docs/working-on-its-own.md
