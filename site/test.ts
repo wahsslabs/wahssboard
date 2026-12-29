@@ -15,11 +15,10 @@ import type { Page } from 'playwright';
 import { eq, finish, loadChromium, until } from '../tools/browser-e2e/rig.ts';
 import { publicDoc } from '../tools/package/public-docs.ts';
 import { parsePlan } from '../server/parser.ts';
-import { parseCommentLine } from '../server/card-comments.ts';
 import { PAGES, build, config, film, planText, repo } from './build.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const WIDTHS = [360, 390, 768, 1280];
+const WIDTHS = [360, 390, 560, 768, 860, 1280];
 const THEMES = ['light', 'dark'] as const;
 const UMAMI_ID = '00000000-0000-4000-8000-000000000000';
 const pictures = process.argv[process.argv.indexOf('--pictures') + 1];
@@ -76,10 +75,23 @@ for (const page of PAGES) {
 }
 const file = (name: string) => readFileSync(join(folder('now'), name), 'utf8');
 eq([...file('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]), ['', 'privacy.html', 'accessibility.html'].map(p => urlOf('now') + p), 'the sitemap has every page but the 404');
+// For search engines and agents.
+for (const page of PAGES) {
+  const canonical = html('now', page).match(/<link rel="canonical" href="([^"]*)">/)?.[1];
+  eq([canonical, html('now', page).includes('content="noindex"')], page === '404.html' ? [undefined, true] : [`${urlOf('now')}${page === 'index.html' ? '' : page}`, false], `${page}: the address for search engines`);
+}
+const about = JSON.parse(html('now', 'index.html').match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]);
+eq([about['@type'], about.name, about.url, about.offers.price, about.sameAs], ['SoftwareApplication', 'Wahssboard', urlOf('now'), '0', repo], 'the front page says what the program is');
+const llms = file('llms.txt');
+eq([llms.startsWith('# Wahssboard\n\n> '), /\{\{/.test(llms)], [true, false], 'llms.txt begins with the name and a summary');
+const raw = `${repo.replace('github.com', 'raw.githubusercontent.com')}/main/`;
+const docs = [...llms.matchAll(/\]\((https:[^)]*)\)/g)].map(m => m[1]).filter(u => u !== repo);
+eq(docs.length > 8, true, 'CONTROL the links in llms.txt are found');
+for (const u of docs) eq(u.startsWith(raw) && existsSync(publicDoc(u.slice(raw.length))), true, `llms.txt: ${u.slice(raw.length)} is in the repository`);
 eq(file('robots.txt').includes(`Sitemap: ${urlOf('now')}sitemap.xml`), true, 'robots.txt says where the sitemap is');
 
 // Another server can only be named in a link, unless the visits are counted.
-const loads = (source: string) => [...source.matchAll(/<(?!a\s)\w+[^>]*\s(?:href|src|poster)="(https?:[^"]*)"/g)].map(m => m[1]);
+const loads = (source: string) => [...source.matchAll(/<(?!a\s|link rel="canonical")\w+[^>]*\s(?:href|src|poster)="(https?:[^"]*)"/g)].map(m => m[1]);
 for (const page of PAGES) {
   eq([loads(html('off', page)), /umami/i.test(html('off', page))], [[], false], `${page}: without an id, nothing about Umami and nothing from another server`);
   eq(loads(html('all-on', page)), ['https://cloud.umami.is/script.js'], `${page}: with an id, only the script of Umami`);
@@ -107,6 +119,7 @@ const commandsOf = (part: string) => [...part.matchAll(/^\$ (.+)$/gm)].map(m => 
 const front = html('now', 'index.html');
 const install = commandsOf(text(front.split('id="install"')[1].split('</section>')[0]));
 eq(install.length, 3, 'CONTROL the commands under Install are found');
+eq(['node --version', ...install.slice(0, 3)].filter(c => !llms.includes(`\`${c}\``)), [], 'llms.txt has the same commands');
 for (const command of install) eq(readmeLines.includes(command), true, `Install: README has the line "${command}"`);
 for (const command of commandsOf(text(front))) eq(readmeLines.includes(command) || readme.includes(`\`${command}\``), true, `README has the command "${command}"`);
 
@@ -251,18 +264,21 @@ try {
         eq([...new Set(foreign)], counts ? ['https://cloud.umami.is/script.js', 'https://gateway.umami.is/api/send'] : [], `${where}: calls to other servers`);
         for (const width of WIDTHS) {
           await page.setViewportSize({ width, height: 900 });
+          // What is folded away is tested open. The stops for the keyboard are tested as the page is.
+          await page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true; });
           eq(await sticksOut(page), [], `${where}, ${width} px: nothing outside the edge`);
           const { low, texts, least: here } = await contrast(page);
           eq(texts > 10, true, `CONTROL ${where}: the texts are found`);
           eq(low, [], `${where}, ${width} px: contrast at least 4.5:1`);
           least = Math.min(least, here);
         }
+        await page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = false; });
         eq(await page.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family).sort().join()), 'Geist Mono Variable,Inter Variable'.slice(name === 'index.html' ? 0 : 20), `${where}: the fonts are loaded`);
 
         for (const width of [390, 1280]) {
           await page.setViewportSize({ width, height: 900 });
           const stops = await tabStops(page);
-          const links = await page.evaluate(() => [...document.querySelectorAll('a, button:not([hidden]), .columns')].length);
+          const links = await page.evaluate(() => [...document.querySelectorAll('a, button:not([hidden]), summary, .columns')].filter(el => el.checkVisibility({ contentVisibilityAuto: true })).length);
           eq(stops.length, links, `${where}, ${width} px: Tab reaches everything that can be used`);
           eq(stops.filter(s => s.wrong.length), [], `${where}, ${width} px: the focus is seen`);
         }
@@ -326,8 +342,7 @@ try {
     { name: 'Doing', count: '1', cards: ['Remember the last recipeStory M 2/3 3'] },
   ], 'the board has the cards of the plan');
   eq(shown.rail, ['Review 1', 'Done 2'], 'the columns to the right');
-  eq(planText.includes(shown.proofs[4].replace(/^> /, '> ')) && parseCommentLine(shown.proofs[4])?.author, 'human', 'the comment on the page is a comment of the plan');
-  for (const line of shown.proofs[5].split('\n')) eq(planText.split('\n').includes(line), true, `the format on the page: "${line}" is in the plan`);
+  eq(shown.proofs[1], [...parsePlan(planText).columns.map(c => [c.name, c.cards.filter(card => !card.isHeader).length] as const)].filter(([name]) => name !== 'Backlog').map(c => c.join(' ')).join('\n'), 'the numbers beside "See what is going on" are those of the plan');
 
   const lost = await browser.newPage();
   eq((await lost.goto(`${base}/now/wahssboard/docs/old/page`))?.status(), 404, 'CONTROL there is no such page');

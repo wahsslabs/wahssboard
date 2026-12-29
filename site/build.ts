@@ -14,7 +14,7 @@
 //
 // All links are relative, so that the site works both in a folder and on a domain. The exceptions are
 // 404.html, which is shown at any address, and what must have a whole address: the picture for
-// shared links, and the sitemap. They start with the url in config.json.
+// shared links, the sitemap, and what is for search engines and agents. They start with the url in config.json.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -185,14 +185,14 @@ export function build({ out, config, film }: Options): string[] {
       ? `<div class="film"><video ${size} controls preload="none" playsinline poster="film/still.png" aria-label="The film. The same thing in words is below it."><source src="film/film.mp4" type="video/mp4"></video><button type="button" class="link-btn strong play" hidden><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l14-8.5z" fill="currentColor"/></svg>Play the film</button></div>`
       : `<div class="film"><img src="film/still.png" ${size} loading="lazy" alt="${alt}"></div>`,
     filmText: film
-      ? `${filmInfo.seconds} seconds, no sound. The same thing in words is under the film.`
+      ? `${filmInfo.seconds} seconds, no sound.`
       : 'The film is not ready yet. This is one frame of it, and what happens is in words below.',
     sponsor: sponsorUrl
       ? `<div><h2 class="item">Support the work</h2><p class="read">Sponsoring does not buy support or features.</p><a class="link-btn sponsor" href="${sponsorUrl}">Sponsor on GitHub</a></div>`
       : '',
   };
   const texts: Record<string, string> = {
-    repo, url, year: read('LICENSE').match(/^Copyright \(c\) (\d{4})/m)![1], companyName: company.name, companyUrl: company.url, companyHost: new URL(company.url).host,
+    repo, url, host: new URL(url).host, year: read('LICENSE').match(/^Copyright \(c\) (\d{4})/m)![1], companyName: company.name, companyUrl: company.url, companyHost: new URL(company.url).host,
     legalName: company.legalName, city: company.city, orgNo: company.orgNo, umamiRetention,
   };
 
@@ -223,9 +223,20 @@ export function build({ out, config, film }: Options): string[] {
       player && "media-src 'self'", sources.length && `script-src ${sources.join(' ')}`,
       umamiWebsiteId && `connect-src ${UMAMI_EVENTS}`, "base-uri 'none'", "form-action 'none'",
     ].filter(Boolean).join('; ');
+    // For search engines: which address a page has, and on the front page what the program is.
+    const found = page === '404.html' ? '<meta name="robots" content="noindex">' : [
+      `<link rel="canonical" href="${escape(address(url, page))}">`,
+      page === 'index.html' && '<link rel="alternate" type="text/plain" title="For AI agents" href="llms.txt">',
+      page === 'index.html' && `<script type="application/ld+json">${JSON.stringify({
+        '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Wahssboard', description: about('description'), url,
+        image: `${url}share.png`, applicationCategory: 'DeveloperApplication', operatingSystem: 'macOS, Linux',
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, license: `${repo}/blob/main/LICENSE`, sameAs: repo,
+        author: { '@type': 'Organization', name: company.legalName, url: company.url },
+      }).replace(/</g, '\\u003c')}</script>`,
+    ].filter(Boolean).join('\n');
     const fill = (html: string, values: Record<string, string>) => html.replace(/\{\{(\w+)\}\}/g, (hole, name) => values[name] ?? hole);
     const values = { ...blocks, ...Object.fromEntries(Object.entries(texts).map(([k, v]) => [k, escape(v)])) };
-    let html = fill(read('site/layout.html'), { ...values, csp, scripts, pageUrl: escape(address(url, page)), title: about('title'), description: about('description'), content: fill(content, values) });
+    let html = fill(read('site/layout.html'), { ...values, csp, scripts, found, pageUrl: escape(address(url, page)), title: about('title'), description: about('description'), content: fill(content, values) });
     if (page === '404.html') html = html.replace(/(\s(?:href|src)=")(?!https:|#)/g, `$1${new URL(url).pathname}`);
     const hole = html.match(/\{\{\w+\}\}/);
     if (hole) throw new Error(`site/${page}: nothing fills ${hole[0]}`);
@@ -234,6 +245,11 @@ export function build({ out, config, film }: Options): string[] {
 
   const listed = PAGES.filter(page => page !== '404.html').map(page => `<url><loc>${escape(address(url, page))}</loc></url>`);
   writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${listed.join('\n')}\n</urlset>\n`);
+  // For an agent that has only been given the address (https://llmstxt.org).
+  const raw = `${repo.replace('https://github.com/', 'https://raw.githubusercontent.com/')}/main`;
+  const llms = read('site/llms.txt').replace(/\{\{(\w+)\}\}/g, (hole, name) => ({ ...texts, raw } as Record<string, string>)[name] ?? hole);
+  if (/\{\{\w+\}\}/.test(llms)) throw new Error('site/llms.txt: there is something that nothing fills');
+  writeFileSync(join(out, 'llms.txt'), llms);
   writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${url}sitemap.xml\n`);
   writeFileSync(join(out, 'site.css'), [
     '/* Fonts: fonts/LICENSE.txt. Icons in the pages: icons-license.txt */', fontFaces(), colours(), read('site/site.css'),

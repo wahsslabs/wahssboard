@@ -1,18 +1,23 @@
-<!-- title: Wahssboard, a board for the plan in your repo -->
-<!-- description: Wahssboard shows PLAN.md as a kanban board. You drag cards in the browser, and your coding agent works with the same cards. -->
+<!-- title: Wahssboard, a kanban board for you and your AI agent -->
+<!-- description: A free kanban board on your own computer, for you and your coding agent. The plan is a file in your project. Works with Claude Code, Codex and others. -->
+<!-- What the page says about other agents is from their own pages, read 2026-12-29:
+  Codex: https://learn.chatgpt.com/codex/cli and /codex/extend/mcp
+  Grok Build: https://docs.grok.com/build/overview and /build/features/mcp-servers
+  Antigravity CLI: https://antigravity.google/docs/cli/getting-started and /docs/mcp. It took the place of
+    Gemini CLI for private users on 2026-06-18: https://github.com/google-gemini/gemini-cli -->
 <main id="content">
 <div class="w hero">
-<h1>Your plan is a file.<br>Here is the board.</h1>
+<h1>You and your agent, on the same board.</h1>
 <div>
-<p class="lead">One plan in your repo, for you and your coding agent.</p>
-<p class="read">Wahssboard shows <code>PLAN.md</code> as a kanban board. You drag cards in the browser, and your agent works with the same cards.</p>
-<div class="cta"><a class="link-btn strong" href="#install">Install</a><a class="link-btn" href="{{repo}}">View on GitHub</a></div>
-<p class="soft small">MIT licensed. Runs on your computer. No account.</p>
+<p class="lead">Explain a task once, on its card.</p>
+<p class="read">You see a board, your AI agent sees a file, and you both work on the same cards. A new chat can pick up where the last one stopped.</p>
+<div class="cta"><a class="link-btn strong" href="#install">Get started</a><a class="link-btn" href="{{repo}}">View on GitHub</a></div>
+<p class="soft small">For one person and their agents. Free and open source, no account.<br>Works on Mac and Linux with Claude Code, Codex, Grok Build, Antigravity CLI and other agents that can run commands or use MCP, and with Claude Desktop through an extension. A chat on the web or the phone is not enough on its own.</p>
 </div>
 </div>
 
 <section class="w">
-<div class="expl"><h2>The file is the board</h2><p class="read">Every <code>##</code> is a column and every <code>###</code> with something under it is a card. The marked lines and the marked card are the same bug.</p></div>
+<div class="expl"><h2>The file is the board</h2><p class="read">The plan is an ordinary text file in your project. You see it as a board, and your agent reads and writes the same file. The marked lines and the marked card are the same bug.</p></div>
 <div class="exhibit">
 {{file}}
 {{board}}
@@ -22,6 +27,7 @@
 <section class="w sec">
 <div class="expl"><h2>Watch an agent work on a card</h2><p class="read">{{filmText}}</p></div>
 {{film}}
+<details class="words"><summary>What happens in the film, in words</summary>
 <ol class="steps">
 <li><span class="number">{{atFile}}</span><p>The plan file, and the board with the same cards.</p></li>
 <li><span class="number">{{atAgent}}</span><p>The agent takes a bug. Its lines move to Doing in the file.</p></li>
@@ -29,37 +35,84 @@
 <li><span class="number">{{atRead}}</span><p>You read the comment and drag the card to Done. The agent can move it there too.</p></li>
 <li><span class="number">{{atInstall}}</span><p>How to install it.</p></li>
 </ol>
+</details>
 </section>
 
 <section class="w sec">
-<h2 class="over-list">What you get</h2>
+<h2 class="over-list">Why you will want it</h2>
 <ol>
-<li class="point"><span class="number">01</span><div><h3>Your agent uses the same cards</h3><p class="read">It moves them, ticks their checklists and comments, with a command in the terminal or with MCP tools. A command names the card by its id, or by its whole title in lower case with hyphens.</p></div>
-<pre class="proof">$ wahss move export-to-csv doing</pre></li>
-<li class="point"><span class="number">02</span><div><h3>Wahssboard sends nothing</h3><p class="read">The server listens only on your own computer, and the program has no telemetry. What your agent sends to its model is up to the agent.</p></div>
-<pre class="proof">http://127.0.0.1:5004/</pre></li>
-<li class="point"><span class="number">03</span><div><h3>Edit it anywhere</h3><p class="read">Use the board, an editor or git. The board reloads by itself when the file changes.</p></div>
-<pre class="proof">$ git pull</pre></li>
-<li class="point"><span class="number">04</span><div><h3>Small diffs</h3><p class="read">A change touches only its own lines, so the plan can go in the same commit as the code.</p></div>
-<pre class="proof"><span class="soft">- - **Value:** medium</span>
-+ - **Value:** high</pre></li>
-<li class="point"><span class="number">05</span><div><h3>Talk on the card</h3><p class="read">You and the agent write comments and tick checklists on the card. They stay in the file with it.</p></div>
-<pre class="proof">&gt; - **2026-12-25 09:12 human:** Keep the grind setting too, not only the time.</pre></li>
-<li class="point"><span class="number">06</span><div><h3>A documented format</h3><p class="read">Columns, cards and fields are plain Markdown. <a href="{{repo}}/blob/main/docs/format.md">Read the format</a>.</p></div>
-<pre class="proof">### Export to CSV
-- **Type:** story
-- **Size:** M</pre></li>
+<li class="point"><span class="number">01</span><div><h3>Hand over a card, not a prompt</h3><p class="read">Write the goal, the steps and what you have decided on the card, or let your agent write them. It does the work, says what it did, and leaves the card for you to look at.</p></div>
+<pre class="proof">Your agent, 09:12
+The timer is right again. Please try it on your phone.</pre></li>
+<li class="point"><span class="number">02</span><div><h3>See what is going on</h3><p class="read">What is being made, what waits for you and what is done, on one screen. Your agent moves its own cards as it works, and you can always move them yourself.</p></div>
+<pre class="proof">Doing 1
+Review 1
+Done 2</pre></li>
+<li class="point"><span class="number">03</span><div><h3>Work towards your goals</h3><p class="read">Your agent can work from the vision and goals of the project. It suggests the cards that matter most, and you decide.</p></div>
+<pre class="proof">Goals, the most important first:
+1. Right on time, every brew
+2. Easy to share a recipe</pre></li>
+<li class="point"><span class="number">04</span><div><h3>Yours, all of it</h3><p class="read">Wahssboard sends nothing to us or anyone else. Your agent still sends what it reads to the company behind its model, just as it does today. Stop using the board, and the plan is still a file you can read.</p></div>
+<pre class="proof">coffee-timer/
+  PLAN.md
+  the rest of your project</pre></li>
 </ol>
 </section>
 
-<section class="w sec" id="install">
+<section class="w sec">
+<h2 class="over-rows">On the board</h2>
+<div class="two even flat">
+<ul class="rows">
+<li><strong>Checklists.</strong> Tick the steps yourself, or let the agent do it</li>
+<li><strong>Comments.</strong> A thread on each card, so you see who said what</li>
+<li><strong>Your own columns.</strong> Add the steps that you need</li>
+<li><strong>Made for agents.</strong> They use the board with commands in the terminal, or as MCP tools. You do not have to</li>
+</ul>
+<ul class="rows">
+<li><strong>All your projects.</strong> In one place, and you switch with a click</li>
+<li><strong>On your phone.</strong> The whole board works on a small screen</li>
+<li><strong>Search and filter.</strong> Find the card you are thinking of</li>
+<li><strong>Working at the same time.</strong> The card you have open is locked for the agent, and the board tells you if the file has changed</li>
+<li><strong>And more.</strong> Sections, list view, an archive and dark mode. <a href="{{repo}}#readme">See the documentation on GitHub</a></li>
+</ul>
+</div>
+</section>
+
+<section class="w sec">
 <div class="two">
-<div><h2>Install</h2><p class="read">You need Node 24.12 or newer, on macOS or Linux. Then open <code>http://127.0.0.1:5004/</code>.</p></div>
+<h2>You do not have to invent the process</h2>
+<div><p class="read">Wahssboard comes with ready instructions to give your agent. They tell it when to move a card, when to comment and when to ask you. They go from <em>I move every card myself</em> to <em>the agent runs the board and asks me when it needs a decision</em>. Copy one, change what you like, start.</p>
+<p class="more"><a href="{{repo}}/blob/main/docs/working-together.md">See the examples</a></p></div>
+</div>
+</section>
+
+<section class="w sec" id="install">
+<h2 class="over-list">Get started</h2>
+<div class="two even">
+<div><h3>Ask your agent</h3>
+<pre class="pane say">Install Wahssboard from {{host}} and set it up for this project.</pre>
+<p class="read more">Not sure? Ask it to read about Wahssboard first, and tell you if it fits how you work. There is <a href="{{repo}}#readme">more to read on GitHub</a>, for you or for your agent.</p>
+<p class="read more">If you already have a plan, your agent can turn it into cards.</p></div>
+<div><h3>Or do it yourself</h3>
 <pre class="pane term dark">$ npm install -g wahssboard
 $ wahss start
 
 <span class="soft"># in another terminal, in your project</span>
 $ wahss init</pre>
+<p class="read more">You need Node 24.12 or newer. Then open <code>http://127.0.0.1:5004/</code> in your browser. The address is your own computer.</p></div>
+</div>
+</section>
+
+<section class="w sec">
+<h2 class="over-rows">Common questions</h2>
+<div class="faq">
+<details><summary>Does it work with the AI I already have?</summary><p class="read">Yes, if it is an agent on your computer. We use Claude Code ourselves. Codex, Grok Build and Antigravity CLI can do what is needed, according to their own documentation, but we have not tested them. Claude Desktop needs our extension, which is on GitHub. The chat in the browser or on the phone can only reach the board through a connection that you set up yourself, and that takes more work. <a href="{{repo}}#connect-your-agent">Read how on GitHub</a>.</p></details>
+<details><summary>Can two people share a board?</summary><p class="read">Not really. It runs on one computer and has no accounts. Two people can share the plan with git, each with a board of their own, but then you see the other’s changes only when you pull them.</p></details>
+<details><summary>Why not a TODO.md or GitHub Issues?</summary><p class="read">A TODO.md is the same idea without the board. Here you also get comments, checklists and all your projects in one place, and your agent changes one card with a command instead of editing the file. GitHub Issues is better for a team. Wahssboard keeps the plan in your project, and it does not import issues.</p></details>
+<details><summary>What if my agent forgets to update its card?</summary><p class="read">Then the card is wrong until somebody moves it, you or the agent. The ready instructions make it a habit for the agent, but they are not a guarantee. The same goes for an agent that edits the file by hand: the lock on an open card only stops commands and tools.</p></details>
+<details><summary>What does it change in my project?</summary><p class="read">It adds one file, <code>PLAN.md</code>. If you already have one, installing does not change it. When you have many finished cards, the old ones move to a second file, <code>PLAN-ARCHIVE.md</code>.</p></details>
+<details><summary>What happens with branches and worktrees?</summary><p class="read">The board shows the <code>PLAN.md</code> in your project’s main folder, on the branch that is checked out there. An agent that works in a git worktree changes that same file with its commands, not the copy in the worktree. Commit the plan before you merge, pull or switch branch. Otherwise changes on the board can be lost.</p></details>
+<details><summary>Does it have to be running?</summary><p class="read">Yes, for the board and for your agent’s commands. The plan itself is a file that you can always read.</p></details>
 </div>
 </section>
 
@@ -68,10 +121,10 @@ $ wahss init</pre>
 <div class="stack">
 <div><h2>What it does not do</h2>
 <ul class="rows">
-<li>More than one user. It is for one person on one computer.</li>
-<li>Sign-in. Every program on the computer can read and change the board.</li>
-<li>Syncing between computers, other than git.</li>
-<li>Windows without WSL. WSL has not been tested.</li>
+<li><strong>A team.</strong> It is made for one person and their agents. You can give cards to several people by name, but there are no accounts</li>
+<li><strong>A password.</strong> It listens only on your own computer, and every program there can read and change the board. Do not open it to the internet</li>
+<li><strong>Sync.</strong> The board runs on one computer. The plan goes along with your project in git</li>
+<li><strong>Windows.</strong> It may work with WSL, Linux inside Windows, but we have not tested it. <a href="{{repo}}/issues">Tell us if you try</a></li>
 </ul></div>
 <div><h2 class="item">Provided as is</h2><p class="read">We made it for our own use and share it in case it is useful to others. There is no warranty, no support and no promised response time. It writes to files in your projects, so keep them in git.</p></div>
 </div>
