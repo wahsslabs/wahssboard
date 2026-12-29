@@ -443,6 +443,8 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
   border-top: 1px solid var(--border);
   margin-top: 4px;
 }
+.toolbar-menu-row.settings-about { border-top: 1px solid var(--border); }
+.about-link { color: var(--accent-strong); text-decoration: underline; }
 @media (hover: hover) {
   .header-btn:hover { background: var(--surface-2); color: var(--ink); }
   .toolbar-menu-row:hover { background: var(--surface-2); }

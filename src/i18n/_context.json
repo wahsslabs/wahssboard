@@ -357,6 +357,24 @@
     "description": "Button last in the column list of the settings menu. Opens a dialog where the user names the column.",
     "max_length": 24
   },
+  "about.title": {
+    "description": "Last row of the settings menu, and the heading of the dialog it opens. Wahssboard is a name and is not translated.",
+    "max_length": 32
+  },
+  "about.version": {
+    "description": "Under the name of the program in the dialog about it.",
+    "placeholders": "{version} is a version number such as 1.2.0."
+  },
+  "about.license": {
+    "description": "The license of the program. MIT is a name. Free means that it costs nothing."
+  },
+  "about.asIs": {
+    "description": "Follows directly after about.license. The meaning is legal: there is no warranty and nobody promises to help."
+  },
+  "about.showLicense": {
+    "description": "Opens the text of the license, which is always in English.",
+    "max_length": 32
+  },
   "toolbar.clearAllTitle": {
     "description": "Tooltip on the filter pill that shows how many cards are visible. A verb."
   },

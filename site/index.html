@@ -12,12 +12,12 @@
 <p class="lead">Explain a task once, on its card.</p>
 <p class="read">You see a board, your AI agent sees a file, and you both work on the same cards. A new chat can pick up where the last one stopped.</p>
 <div class="cta"><a class="link-btn strong" href="#install">Get started</a><a class="link-btn" href="{{repo}}">View on GitHub</a></div>
-<p class="soft small">For one person and their agents. Free and open source, no account.<br>Works on Mac and Linux with Claude Code, Codex, Grok Build, Antigravity CLI and other agents that can run commands or use MCP, and with Claude Desktop through an extension. A chat on the web or the phone is not enough on its own.</p>
+<p class="soft small">For one person and their agents. Free and open source, no account.<br>Works on Mac and Linux with Claude Code, Codex, Grok Build, Antigravity CLI and other agents that can run commands or use MCP, and with Claude Desktop through an extension.</p>
 </div>
 </div>
 
 <section class="w">
-<div class="expl"><h2>The file is the board</h2><p class="read">The plan is an ordinary text file in your project. You see it as a board, and your agent reads and writes the same file. The marked lines and the marked card are the same bug.</p></div>
+<div class="expl"><h2>The file is the board</h2><p class="read">The plan is an ordinary text file in your project. You see it as a board, and your agent works with the same file. It uses commands that keep the file in order, instead of editing it by hand. The marked lines and the marked card are the same bug.</p></div>
 <div class="exhibit">
 {{file}}
 {{board}}
@@ -108,8 +108,9 @@ $ wahss init</pre>
 <div class="faq">
 <details><summary>Does it work with the AI I already have?</summary><p class="read">Yes, if it is an agent on your computer. We use Claude Code ourselves. Codex, Grok Build and Antigravity CLI can do what is needed, according to their own documentation, but we have not tested them. Claude Desktop needs our extension, which is on GitHub. The chat in the browser or on the phone can only reach the board through a connection that you set up yourself, and that takes more work. <a href="{{repo}}#connect-your-agent">Read how on GitHub</a>.</p></details>
 <details><summary>Can two people share a board?</summary><p class="read">Not really. It runs on one computer and has no accounts. Two people can share the plan with git, each with a board of their own, but then you see the other’s changes only when you pull them.</p></details>
-<details><summary>Why not a TODO.md or GitHub Issues?</summary><p class="read">A TODO.md is the same idea without the board. Here you also get comments, checklists and all your projects in one place, and your agent changes one card with a command instead of editing the file. GitHub Issues is better for a team. Wahssboard keeps the plan in your project, and it does not import issues.</p></details>
-<details><summary>What if my agent forgets to update its card?</summary><p class="read">Then the card is wrong until somebody moves it, you or the agent. The ready instructions make it a habit for the agent, but they are not a guarantee. In Claude Code you can add a hook that reminds it. The same goes for an agent that edits the file by hand: the lock on an open card only stops commands and tools.</p></details>
+<details><summary>Why not a TODO.md or GitHub Issues?</summary><p class="read">A TODO.md is the same idea without the board. Here you also get comments, checklists and all your projects in one place, and your agent changes one card with a command instead of editing the file. GitHub Issues is better for a team. If you already have issues or a list, your agent can turn them into cards.</p></details>
+<details><summary>What if my agent forgets to update its card?</summary><p class="read">Then the card is wrong until somebody moves it, you or the agent. The ready instructions make it a habit for the agent, but they are not a guarantee. In Claude Code you can add a hook that reminds it.</p></details>
+<details><summary>Can my agent edit the file directly?</summary><p class="read">It should not. The ready instructions tell it to use the commands, which check the format, set the dates and respect the card you have open. In Claude Code you can add a hook that stops it from editing the file. You can always edit the file yourself.</p></details>
 <details><summary>What does it change in my project?</summary><p class="read">It adds one file, <code>PLAN.md</code>. If you already have one, installing does not change it. When you have many finished cards, the old ones move to a second file, <code>PLAN-ARCHIVE.md</code>.</p></details>
 <details><summary>What happens with branches and worktrees?</summary><p class="read">The board shows the <code>PLAN.md</code> in your project’s main folder, on the branch that is checked out there. An agent that works in a git worktree changes that same file with its commands, not the copy in the worktree. Commit the plan before you merge, pull or switch branch. Otherwise changes on the board can be lost.</p></details>
 <details><summary>Does it have to be running?</summary><p class="read">Yes, for the board and for your agent’s commands. The plan itself is a file that you can always read.</p></details>

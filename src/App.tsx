@@ -17,6 +17,7 @@ import { useMobileUx } from './lib/useMobileUx.ts';
 import type { BoardFilters } from './lib/boardFilter.ts';
 import ProjectTabs from './components/ProjectTabs.tsx';
 import ProjectMenu from './components/ProjectMenu.tsx';
+import Logo from './components/Logo.tsx';
 import Icon from './components/Icon.tsx';
 import Board from './components/Board.tsx';
 
@@ -400,24 +401,7 @@ export default function App() {
         className={`relative z-70 surface flex items-center gap-2 px-3 pt-2 pb-2 ${showTabs ? '' : 'border-b border-soft'}`}
         style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
       >
-        {/* Inline and not <img>, so that it takes the colour of the text. */}
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 32 32"
-          width="22"
-          height="22"
-          aria-hidden="true"
-          className="shrink-0 ml-2.5"
-          style={{ color: 'var(--accent)' }}
-        >
-          <g fill="currentColor">
-            <rect x="2" y="4" width="4" height="24" rx="1" />
-            <rect x="8" y="20" width="4" height="8" rx="1" />
-            <rect x="14" y="10" width="4" height="18" rx="1" />
-            <rect x="20" y="20" width="4" height="8" rx="1" />
-            <rect x="26" y="4" width="4" height="24" rx="1" />
-          </g>
-        </svg>
+        <Logo size={22} className="ml-2.5" />
         {/* The name of the open project, which opens the project menu. */}
         {!mobileUx && (
           <h1 data-fidelity="app-title" className={settings.boardName ? 'text-[14px] font-medium ink-muted truncate max-w-[min(260px,35%)] shrink-0' : 'sr-only'}>{settings.boardName || APP_NAME}</h1>

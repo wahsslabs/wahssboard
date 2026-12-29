@@ -123,6 +123,13 @@
     "footnote": "Backlog, Doing, Review, Done och kolumner som inte är tomma går inte att dölja eller ta bort.",
     "newColumn": "Ny kolumn…"
   },
+  "about": {
+    "title": "Om Wahssboard",
+    "version": "Version {version}",
+    "license": "MIT-licens, gratis för alltid.",
+    "asIs": "Ges i befintligt skick, utan garanti eller support.",
+    "showLicense": "Läs licensen"
+  },
   "theme": {
     "system": "Följ systemet",
     "light": "Ljust",

@@ -123,6 +123,13 @@
     "footnote": "Backlog, Doing, Review, Done and columns that aren't empty can't be hidden or deleted.",
     "newColumn": "New column…"
   },
+  "about": {
+    "title": "About Wahssboard",
+    "version": "Version {version}",
+    "license": "MIT License, free forever.",
+    "asIs": "Provided as is, without warranty or support.",
+    "showLicense": "Read the license"
+  },
   "theme": {
     "system": "System",
     "light": "Light",

@@ -14,6 +14,8 @@
 //       and applying before the app has started so that a reload does not flash the wrong theme
 //   S7  the name in the header: what is typed shows at once, there and in the tab of the browser,
 //       reaches another device and a reload, and an empty field leaves only the icon
+//   S8  what the program is, opened with the keyboard: the version, the license and the links, without
+//       asking any other server. Tab stays in the dialog, and on a phone the whole of it can be seen
 
 /* global document, window */
 import { readFileSync, existsSync } from 'node:fs';
@@ -337,6 +339,45 @@ try {
   eq([await header(first).textContent(), await first.title()], ['Wahssboard', `${PROJECT} · Wahssboard`], 'S7: … and the page still has a name for a screen reader and the tab');
   truthy(await until(() => uiState().boardName === '', 5000), 'S7: the empty name is saved as a choice');
   await nctx.close(); await nctx2.close();
+
+  // S8
+  const { version, repository } = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../package.json'), 'utf8'));
+  const license = readFileSync(resolve(import.meta.dirname, '../../LICENSE'), 'utf8');
+  for (const [where, options] of [['computer', { viewport: { width: 1280, height: 800 } }], ['phone', { viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true }], ['phone on its side', { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }]] as const) {
+    const actx = await browser.newContext(options), about = await actx.newPage();
+    about.on('pageerror', e => errors.push(String(e)));
+    const foreign = [];
+    about.on('request', r => { if (!r.url().startsWith(rig.url)) foreign.push(r.url()); });
+    await about.goto(`${rig.url}/#project=${PROJECT}`);
+    await about.locator('[data-fidelity="column"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await openMenu(about);
+    const row = about.locator('[data-fidelity="settings-about"]');
+    for (let i = 0; i < 60 && !await row.evaluate(el => el === document.activeElement); i++) await about.keyboard.press('Tab');
+    await about.keyboard.press('Enter');
+    const box = about.getByRole('dialog', { name: sv.about.title });
+    await box.waitFor();
+    eq([await box.locator('[data-fidelity="about-version"]').innerText(), await box.locator('a').evaluateAll(as => as.map(a => a.getAttribute('href')))],
+      [`Version ${version}`, ['https://wahssboard.dev/', repository.url.replace(/^git\+|\.git$/g, ''), 'https://wahsslabs.se/']], `S8 ${where}: the version and the links`);
+    eq(await box.locator('svg').evaluate(i => getComputedStyle(i).color), await about.locator('header svg').first().evaluate(i => getComputedStyle(i).color), `S8 ${where}: the mark has the same color as in the header`);
+    await box.locator('summary').press('Enter');
+    const words = (text: string) => text.trim().split(/\s+/).join(' ');
+    eq(words(await box.locator('pre').textContent()), words(license), `S8 ${where}: the whole license`);
+    const stops = [];
+    for (let i = 0; i < 7; i++) { await about.keyboard.press('Tab'); stops.push(await about.evaluate(() => document.activeElement.tagName)); }
+    eq(stops, ['PRE', 'BUTTON', 'A', 'A', 'A', 'SUMMARY', 'PRE'], `S8 ${where}: Tab stays in the dialog`);
+    await about.keyboard.press('Shift+Tab'); await about.keyboard.press('Shift+Tab'); await about.keyboard.press('Shift+Tab'); await about.keyboard.press('Shift+Tab'); await about.keyboard.press('Shift+Tab');
+    eq(await about.evaluate(() => document.activeElement.textContent.trim()), sv.common.close, `S8 ${where}: … also backwards`);
+    // The button is last, so when it can be scrolled into view, so can everything.
+    const close = box.getByRole('button', { name: sv.common.close });
+    await close.evaluate(el => el.scrollIntoView({ block: 'nearest' }));
+    const size = await boxOf(close);
+    truthy(size.y >= 0 && size.y + size.height <= options.viewport.height, `S8 ${where}: the last button can be reached (${JSON.stringify(size)})`);
+    if (process.env.WAHSS_PICTURES) for (const colorScheme of ['light', 'dark'] as const) { await about.emulateMedia({ colorScheme }); await about.screenshot({ path: `${process.env.WAHSS_PICTURES}/about-${where}-${colorScheme}.png` }); }
+    await about.keyboard.press('Escape');
+    eq([await box.count(), await about.evaluate(() => (document.activeElement as HTMLElement).dataset.fidelity)], [0, 'settings-button'], `S8 ${where}: Esc closes it, and the focus goes back`);
+    eq(foreign, [], `S8 ${where}: nothing is asked of another server`);
+    await actx.close();
+  }
 
   eq(errors, [], 'no page errors');
 } finally {

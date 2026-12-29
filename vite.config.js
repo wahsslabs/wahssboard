@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { withCsp } from './tools/csp.ts';
@@ -12,7 +13,13 @@ const languages = {
   transformIndexHtml: { order: 'pre', handler: html => html.replace('%LANGUAGES%', Object.keys(en.language).filter(l => l !== 'system').join("', '")) },
 };
 
+// What the dialog about the program shows (src/components/AboutDialog.tsx).
+const file = name => readFileSync(new URL(name, import.meta.url), 'utf8');
+const { version, repository } = JSON.parse(file('package.json'));
+const program = { version, repo: repository.url.replace(/^git\+|\.git$/g, ''), license: file('LICENSE') };
+
 export default defineConfig({
+  define: { __PROGRAM__: JSON.stringify(program) },
   plugins: [react(), languages, csp],
   // Relative, so that the board works at "/" and also behind a proxy at "/wahssboard/".
   base: './',

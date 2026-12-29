@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FocusEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FocusEvent } from 'react';
 import { createPortal } from 'react-dom';
 import Icon, { columnIconName } from './Icon.tsx';
 import { columnHolds } from '../lib/hiddenColumns.ts';
 import { columnActions } from '../lib/columnForm.ts';
+import AboutDialog from './AboutDialog.tsx';
 import type { ColumnDialogTarget } from './ColumnDialog.tsx';
 import TeamSettings from './TeamSettings.tsx';
 import type { TeamDialogTarget } from './TeamDialog.tsx';
@@ -109,6 +110,11 @@ export default function SettingsMenu({ settings, onSettingsChange, doneKeep, onD
   }
   const ready = open && !!pos;
   useEffect(() => { if (ready) menuRef.current?.focus({ preventScroll: true }); }, [ready]);
+  const [about, setAbout] = useState(false);
+  const closeAbout = useCallback(() => {
+    setAbout(false);
+    buttonRef.current?.focus({ preventScroll: true });
+  }, []);
   function openTeamDialog(target: TeamDialogTarget) {
     setOpen(false);
     onTeamDialog(target);
@@ -297,9 +303,18 @@ export default function SettingsMenu({ settings, onSettingsChange, doneKeep, onD
               </div>
             </div>
           )}
+          <button
+            type="button"
+            data-fidelity="settings-about"
+            className="toolbar-menu-row add-col settings-about"
+            onClick={() => { setOpen(false); setAbout(true); }}
+          >
+            {t('about.title')}
+          </button>
         </div>,
         document.body
       )}
+      {about && <AboutDialog onClose={closeAbout} />}
     </>
   );
 }

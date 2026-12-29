@@ -19,12 +19,14 @@ Ask before you do anything that the person has not asked for.
 5. Read "Text for the agent" below. Show it to the person, and ask before you add it to the project's `AGENTS.md` or `CLAUDE.md`. "Working together" has texts for how much the agent may do on its own.
 6. Tell the person to open http://127.0.0.1:5004/ in the browser.
 
+Once the board is there, never edit `PLAN.md` directly. Use `wahss` or the MCP tools: they check the format, set the dates and respect the card that the person has open.
+
 If the project already has a list of things to do, offer to turn it into cards, and leave the list as it is until the person has looked at them:
 
 - One card for each thing, with `wahss add "Title" --type story|task|bug --column backlog --body "..."`. Things under it become a checklist: lines like `- [ ] step` in the text of the card.
 - What is for much later goes to a column of its own: `wahss column add later`, and then `--column later`. Put a card in Doing only if somebody is working on it now.
 - Leave out what is already done, unless the person wants it. A card that is added to Done gets today's date.
-- To change an existing `PLAN.md` instead, read "The format" first.
+- If there already is a `PLAN.md` that Wahssboard cannot read, show the person what `wahss` says, and read "The format" before you suggest a change.
 
 ## Documentation
 

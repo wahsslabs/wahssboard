@@ -113,7 +113,7 @@ eq(different, [], 'placeholders that differ between en.json and sv.json');
 // the list cannot grow old. The names of the languages, and texts with nothing but
 // placeholders, need no line.
 const SAME_AS_ENGLISH: Record<string, string[]> = {
-  sv: ['agent.terminal', 'language.system', 'toolbar.filter', 'type.story', 'type.task', 'type.design', 'panel.text', 'panel.theirsText'],
+  sv: ['about.version', 'agent.terminal', 'language.system', 'toolbar.filter', 'type.story', 'type.task', 'type.design', 'panel.text', 'panel.theirsText'],
 };
 
 // What is written the same in every language: files, commands, formats and column names.
@@ -269,6 +269,11 @@ const ALLOWED_TEXT: [string, string, string][] = [
   ['components/Board.tsx', 'Discovery', 'column names are data'],
   ['components/Board.tsx', 'Waiting', 'column names are data'],
   ['components/Board.tsx', 'Later', 'column names are data'],
+  ['components/AboutDialog.tsx', 'wahssboard.dev', 'an address'],
+  ['components/AboutDialog.tsx', 'GitHub', 'a name'],
+  ['components/AboutDialog.tsx', 'Wahss Labs', 'a name'],
+  ['components/AboutDialog.tsx', 'Wahssboard', 'a name'],
+  ['components/AboutDialog.tsx', 'a, summary, pre, button', 'a selector'],
   ['components/SettingsMenu.tsx', 'Discovery', 'column names are data'],
   ['components/SettingsMenu.tsx', 'Waiting', 'column names are data'],
   ['components/SettingsMenu.tsx', 'Later', 'column names are data'],

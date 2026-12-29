@@ -104,7 +104,7 @@ try {
   const src = resolve(REPO, 'src');
   const weak = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(f => /\.(tsx|css)$/.test(f)).flatMap(f =>
     readFileSync(join(src, f), 'utf8').split('\n').filter(l => /(?<![-\w])color: '?var\(--accent\)|(?<!hover:)text-\(--accent\)|bg-\(--accent\)[^/].*text-/.test(l)).map(l => `${f}: ${l.trim()}`)).sort();
-  eq(weak, ["App.tsx: style={{ color: 'var(--accent)' }}", 'index.css: .ph-header svg { flex-shrink: 0; margin-left: 10px; color: var(--accent); }'], 'U5: only the logo has --accent as its colour');
+  eq(weak, ["components/Logo.tsx: <svg viewBox=\"0 0 32 32\" width={size} height={size} aria-hidden=\"true\" className={`shrink-0 ${className}`} style={{ color: 'var(--accent)' }}>", 'index.css: .ph-header svg { flex-shrink: 0; margin-left: 10px; color: var(--accent); }'], 'U5: only the logo has --accent as its colour');
   const accent = async (where: string, rootSelector: string, text: string) => {
     for (const t of ['light', 'dark'] as const) {
       await theme(t);
