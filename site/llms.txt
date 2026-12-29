@@ -39,6 +39,7 @@ If the project already has a list of things to do, offer to turn it into cards, 
 
 - [Start at login]({{raw}}/docs/autostart.md)
 - [Common needs]({{raw}}/docs/common-needs.md): epics, sprints, links and files with the board as it is
+- [Phone and other computers]({{raw}}/docs/other-devices.md): the board over a private network
 - [Cloud sessions]({{raw}}/docs/cloud-sessions.md): agents that cannot reach the board
 - [MCP]({{raw}}/docs/mcp.md) and [the HTTP API]({{raw}}/docs/api.md)
 - [Source code]({{repo}})

@@ -10,7 +10,7 @@ export const PUBLIC_DOCS = [
   'docs/format.md', 'docs/cli.md', 'docs/mcp.md', 'docs/api.md',
   'docs/autostart.md', 'docs/claude-ai.md', 'docs/agent-guide/AGENTS-snippet.md',
   'docs/working-together.md', 'docs/working-on-its-own.md', 'docs/cloud-sessions.md',
-  'docs/common-needs.md',
+  'docs/common-needs.md', 'docs/other-devices.md',
 ];
 
 /** Where a document lies on disk. */

@@ -181,6 +181,7 @@ The agent can do everything on the board and in the project, and you choose what
 | Let the agent take card after card without asking in between | [Letting an agent work on its own](docs/working-on-its-own.md). The agent asks you before it works like that |
 | Find ways to do what you did in Jira or Trello: epics, sprints, blocked cards, files and labels | [Epics, sprints, files and links](docs/common-needs.md) |
 | See the MCP tools, or change the instructions the agent gets | [The MCP server](docs/mcp.md) |
+| Open the board on your phone, or let an agent on another computer of yours use it | [The board on your phone and on other computers](docs/other-devices.md) |
 | Read and change the board from a chat on claude.ai, in the browser or on the phone | [Reach your board from claude.ai](docs/claude-ai.md). It takes a tunnel and a sign-in that you set up yourself |
 | Use an agent that works on another computer than yours: a cloud session, such as one you start in Claude Code on the web or in the phone app, or CI | [Agents that cannot reach the board](docs/cloud-sessions.md) |
 
