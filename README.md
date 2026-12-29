@@ -118,13 +118,17 @@ claude mcp add --scope user wahssboard -- wahss mcp
 
 ### Hooks for Claude Code
 
-Two optional hooks keep the agent from going past the server. `check-plan-write` stops an edit of `PLAN.md` or `PLAN-ARCHIVE.md` and tells the agent to use `wahss`. `detect-outofband-write` tells the agent when the `PLAN.md` of any registered project has been changed in some other way, for example by a script or by `git pull`. Both let everything through when the server is not running.
+Three optional hooks. `remind-cards` keeps the cards in the agent's mind: when a session starts it shows what is in Doing and Review and what is due, and when the agent has answered it says so if files have changed but nothing on the board has. It reminds once, and again only after a commit or a change on the board. The project must be in git for the reminder.
+
+The other two keep the agent from going past the server. `check-plan-write` stops an edit of `PLAN.md` or `PLAN-ARCHIVE.md` and tells the agent to use `wahss`. `detect-outofband-write` tells the agent when the `PLAN.md` of any registered project has been changed in some other way, for example by a script or by `git pull`. All three stay silent when the server is not running.
 
 Put this in the project's `.claude/settings.json`, with the folder that `echo "$(npm root -g)/wahssboard/hooks"` prints instead of `/PATH`:
 
 ```json
 {
   "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node \"/PATH/remind-cards.js\"" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node \"/PATH/remind-cards.js\"" }] }],
     "PreToolUse": [{ "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "node \"/PATH/check-plan-write.js\"" }] }],
     "PostToolUse": [{ "matcher": ".*", "hooks": [{ "type": "command", "command": "node \"/PATH/detect-outofband-write.js\"" }] }]
   }

@@ -113,18 +113,21 @@ try {
   check(page.status === 200 && answers.length >= 2 && answers.every(s => /^200 text\/(javascript|css)$/.test(s)), 'the page, the script and the style sheet load', { status: page.status, answers });
 
   // ── The hooks for Claude Code ──────────────────────────────────────────────
-  const hook = (name: string, event: object) => new Promise<{ code: number | null; err: string; }>(done => {
-    const p = spawn(process.execPath, [join(PACKAGE, 'hooks', name)], { env: { ...environment, ...env, WAHSS_HOOK_TIMEOUT_MS: '60000' }, stdio: ['pipe', 'ignore', 'pipe'] });
+  const hook = (name: string, event: object) => new Promise<{ code: number | null; out: string; err: string; }>(done => {
+    const p = spawn(process.execPath, [join(PACKAGE, 'hooks', name)], { env: { ...environment, ...env, WAHSS_HOOK_TIMEOUT_MS: '60000', WAHSS_HOOK_STATE_DIR: tmp }, stdio: ['pipe', 'pipe', 'pipe'] });
     children.add(p);
-    let err = '';
+    let out = '', err = '';
+    p.stdout.on('data', d => { out += d; });
     p.stderr.on('data', d => { err += d; });
-    p.on('close', code => { children.delete(p); done({ code, err }); });
+    p.on('close', code => { children.delete(p); done({ code, out, err }); });
     p.stdin.end(JSON.stringify(event));
   });
   const edit = (file: string) => ({ tool_name: 'Edit', tool_input: { file_path: join(PROJECT, file) } });
   const [stopped, other, unchanged] = [await hook('check-plan-write.js', edit('PLAN.md')), await hook('check-plan-write.js', edit('notes.md')), await hook('detect-outofband-write.js', {})];
   appendFileSync(join(PROJECT, 'PLAN.md'), '\n');
   const changed = await hook('detect-outofband-write.js', {});
+  const started = await hook('remind-cards.js', { hook_event_name: 'SessionStart', cwd: PROJECT, session_id: 'package' });
+  check(started.code === 0 && started.out.includes('Doing ('), 'the hook shows the cards when a session starts', started);
   check(stopped.code === 2 && other.code === 0, 'the hook stops an edit of PLAN.md, and no other', { stopped, other });
   check(unchanged.code === 0 && changed.code === 2, 'the hook reports a change made without the server', { unchanged, changed });
 

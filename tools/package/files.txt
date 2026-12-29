@@ -61,6 +61,7 @@ docs/working-on-its-own.md
 docs/working-together.md
 hooks/check-plan-write.js
 hooks/detect-outofband-write.js
+hooks/remind-cards.js
 npm-shrinkwrap.json
 package.json
 server/apply.js
