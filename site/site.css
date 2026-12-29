@@ -30,6 +30,7 @@ h3, h2.item { margin-bottom: 6px; font-size: 20px; font-weight: 600; line-height
 .lead { margin-bottom: 8px; font-size: 19px; font-weight: 600; line-height: 1.5; }
 .soft { color: var(--ink-muted); }
 .small { font-size: 15px; line-height: 1.5; }
+.small + .small { margin-top: 12px; }
 .read { max-width: 62ch; }
 .number { font: 500 14px/1.6 var(--mono); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
