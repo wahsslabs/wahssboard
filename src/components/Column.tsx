@@ -125,10 +125,11 @@ function InsertSlot({ onCreateCard, onCreateHeader, disabled, isCreatingHere, ma
         setState('choose');
       }}
       disabled={disabled}
-      className={`insert-line hidden sm:flex items-center justify-center w-full h-2 ${disabled ? 'cursor-default' : 'cursor-pointer'}`}
+      className={`insert-line relative hidden sm:flex items-center justify-center w-full h-2 ${disabled ? 'cursor-default' : 'cursor-pointer'}`}
       aria-label={t('insert.here')}
     >
       <span className="insert-line-bar block w-3/4 h-[2px] rounded-full bg-neutral-400 dark:bg-neutral-600" />
+      <span className="insert-line-label" aria-hidden="true">{t('insert.here')}</span>
     </button>
   );
 }

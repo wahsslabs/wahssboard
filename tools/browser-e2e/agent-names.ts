@@ -224,7 +224,7 @@ try {
   await until(async () => (await dialog.count()) === 0, 4000);
   await openSettings();
   await page.getByRole('button', { name: 'Ta bort Kim', exact: true }).click();
-  eq([await dialog.getAttribute('role'), /visar kim-berg i stället för namnet/.test(await dialog.textContent() ?? '')], ['alertdialog', true], 'N9: removing asks first');
+  eq([await dialog.getAttribute('role'), /visar id:t kim-berg i stället för namnet/.test(await dialog.textContent() ?? '')], ['alertdialog', true], 'N9: removing asks first');
   await page.keyboard.press('Enter');
   await dialog.getByRole('alert').waitFor();
   eq(await dialog.getByRole('alert').textContent(), 'Kim går inte att ta bort än. De här korten är tilldelade Kim:\n• Card B2, on disk again (Test)\nÖppna varje kort, välj någon annan under Tilldelad och försök igen.', 'N9: somebody with cards cannot be removed, and the card is named');
@@ -249,6 +249,7 @@ try {
   writeFileSync(other, otherPlan);
   await openSettings();
   await page.getByRole('button', { name: 'Ta bort Tillf', exact: true }).click();
+  truthy((await dialog.textContent() ?? '').includes('Klara kort och äldre kommentarer ligger kvar som de är.'), 'N9: an id that is the same word as the name is not mentioned');
   await page.keyboard.press('Enter');
   truthy(await saved('agent tillf: Tillf', false), 'N9: and removed again');
   await until(async () => (await dialog.count()) === 0, 4000);
@@ -384,9 +385,9 @@ try {
   // ── N17 ──
   await p3.reload();
   await cardOf('Card B').waitFor();
-  for (const [value, label] of [['discuss', 'Diskutera'], ['design', 'Design']]) {
+  for (const [value, label] of [['discuss', 'Diskussion'], ['design', 'Design']]) {
     await openCard('Card B');
-    eq(await optionTexts(field('Typ')), ['– ingen –', 'Story', 'Task', 'Bug', 'Diskutera', 'Design'], `N17: ${value}: the types in the panel`);
+    eq(await optionTexts(field('Typ')), ['– ingen –', 'Story', 'Task', 'Bugg', 'Diskussion', 'Design'], `N17: ${value}: the types in the panel`);
     await field('Typ').selectOption({ label });
     await save();
     eq(disk3().includes(`### Card B\nDescription B.\n- **Type:** ${value}\n`), true, `N17: ${value}: it is in the file`);

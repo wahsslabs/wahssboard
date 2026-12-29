@@ -21,6 +21,8 @@ const TYPE: { value: string; key: Key }[] = [
 const options = (list: { value: string; key: Key }[]) => list.map(o => ({ value: o.value, label: t(o.key) }));
 export const priorityOptions = () => options(PRIORITY);
 export const typeOptions = () => options(TYPE);
+// The sizes are the same in every language.
+export const sizeOptions = () => ['XS', 'S', 'M', 'L', 'XL'].map(value => ({ value, label: value }));
 
 // Null for an unknown value: the caller then shows it as it is in the file.
 const label = (list: { value: string; key: Key }[], value: string | null | undefined) => {

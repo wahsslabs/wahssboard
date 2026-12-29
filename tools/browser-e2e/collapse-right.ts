@@ -264,6 +264,7 @@ try {
       for (const name of ['Waiting', 'Ready to ship', 'Done']) await strip(name).click();
       await rowIs(['Discovery', 'Waiting', 'Backlog', 'Doing', 'Ready to ship', 'Review', 'Done'], 'H6: all open again');
       eq(await inList(), LIST, 'H6: the list view with all open');
+      eq(await page.getByRole('button', { name: /i list-läge$/ }).count(), 3, 'H6: Discovery, Waiting and Backlog can be opened as a list');
     }
 
     // H9. The search field is behind a button on the phone, and the rule is the same.

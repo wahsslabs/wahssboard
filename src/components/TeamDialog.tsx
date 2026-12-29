@@ -56,7 +56,7 @@ export default function TeamDialog({ target, onSubmit, onDone }: {
     >
       {form => target.action === 'delete' ? (
         // The error says why it cannot be done, and what happens when it can is then only in the way.
-        !form.error && <div className="text-[13px] ink-muted wrap-anywhere">{t('team.removeBody', { id: target.member.id })}</div>
+        !form.error && <div className="text-[13px] ink-muted wrap-anywhere">{target.member.id === target.member.name?.toLowerCase() ? t('team.removeBodySame') : t('team.removeBody', { id: target.member.id })}</div>
       ) : (
         <>
           <NameInput kind="team" value={name} form={form} onChange={setName} />

@@ -997,8 +997,15 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
 /* The line between cards is shown with :hover only. State in JavaScript got out of
    step when the pointer passed quickly. */
 .insert-line .insert-line-bar { opacity: 0; transition: opacity 120ms; }
+/* Says what a click does. In the middle of the line, over the edges of the cards. */
+.insert-line-label {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; pointer-events: none;
+  padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-muted);
+  font-size: 11px; line-height: 16px; white-space: nowrap; opacity: 0; transition: opacity 120ms;
+}
 @media (hover: hover) {
   .insert-line:hover:not(:disabled) .insert-line-bar { opacity: 0.8; }
+  .insert-line:hover:not(:disabled) .insert-line-label { opacity: 1; }
 }
 /* Focus must not keep the line visible after a click. */
 .insert-line:focus { outline: none; }
@@ -1314,7 +1321,8 @@ textarea.markdown-edit {
   .panel-large .panel-heading { grid-area: 2 / 1; margin-bottom: 11px; }
   .panel-large .panel-fields { grid-area: 2 / 2; margin-bottom: 11px; }
   .panel-large .panel-fields + .panel-fields { grid-area: 3 / 2; }
-  .panel-large .panel-text { display: block; grid-area: 3 / 1 / -1 / auto; }
+  /* A long text is taller than its row and covers the padding of the body. */
+  .panel-large .panel-text { display: block; grid-area: 3 / 1 / -1 / auto; padding-bottom: 14px; }
   .panel-large .panel-side { display: flex; flex-direction: column; gap: 11px; grid-area: 4 / 2; }
   .panel-large .panel-notes:empty { display: none; }
   .panel-large .body.flow .html-editor-toolbar { top: -14px; }

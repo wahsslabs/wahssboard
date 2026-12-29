@@ -1704,8 +1704,8 @@ pendingSaves.__resetForTest();
 // not worked out from the module: every field × what was done in the panel × what happened
 // in the file.
 {
-  const K0: Record<string, string> = { title: 'T', description: 'd', priority: 'hög', type: 'bug', assigned: 'code', planned: '2026-11-11' };
-  eq([...EDIT_FIELDS], ['title', 'description', 'markdown', 'priority', 'type', 'assigned', 'planned'], 'EDIT_FIELDS: the fields the panel can change, the text in its two forms; size is not one of them');
+  const K0: Record<string, string> = { title: 'T', description: 'd', priority: 'hög', type: 'bug', assigned: 'code', size: 'M', planned: '2026-11-11' };
+  eq([...EDIT_FIELDS], ['title', 'description', 'markdown', 'priority', 'type', 'assigned', 'size', 'planned'], 'EDIT_FIELDS: the fields the panel can change, the text in its two forms');
   for (const f of EDIT_FIELDS) {
     // The whole text (`markdown`) is tried on a Markdown card, the other fields on a card
     // with its text on one line.
@@ -1787,7 +1787,7 @@ pendingSaves.__resetForTest();
   eq([Object.keys(unsaved({ title: { from: 'T', value: '' } }, null)), clashes({ planned: { from: '', value: 'x' } }, null)], [['title'], ['planned']], 'cardEdits: the card is gone, every change is unsaved and clashes');
   eq(toUpdates({ title: { from: 'a', value: '' }, description: { from: 'a', value: '' }, priority: { from: 'hög', value: '' }, type: { from: '', value: 'bug' }, assigned: { from: 'code', value: '' }, planned: { from: 'x', value: '' } }),
     { title: '', description: '', priority: null, type: 'bug', assigned: null, planned: null }, 'toUpdates: title and text as they are, empty choices and dates as null');
-  eq(shown({ title: 'T', size: 'M' }, {}), { title: 'T', description: '', markdown: '', priority: '', type: '', assigned: '', planned: '' }, 'shown: fields missing on the card are empty, and only the fields of the panel');
+  eq(shown({ title: 'T', added: '2026-11-01' }, {}), { title: 'T', description: '', markdown: '', priority: '', type: '', assigned: '', size: '', planned: '' }, 'shown: fields missing on the card are empty, and only the fields of the panel');
 }
 
 // ── caret.ts: the caret when the editor's text is rewritten under it ── Counted in
@@ -1823,7 +1823,7 @@ pendingSaves.__resetForTest();
     'draftEdits: old draft with a changed file: the old value counts too, but as a clash (nothing is written until the user has chosen)');
   eq(clashes(draftEdits(older, { ...THE_CARD, description: 'by the agent' }), { ...THE_CARD, description: 'by the agent' }), ['title', 'description'], 'draftEdits: an old draft clashes in every field it has');
   eq(draftEdits({ savedAt: 1, title: 'T', description: 'd' }, THE_CARD), {}, 'draftEdits: a field the draft does not have at all (a draft older than the field) is no change');
-  eq(draftEdits({ savedAt: 1, title: 'X', size: 'XL' }, THE_CARD), { title: { from: null, value: 'X' } }, 'draftEdits: size never becomes a change');
+  eq(draftEdits({ savedAt: 1, title: 'X', size: 'XL' }, THE_CARD), { title: { from: null, value: 'X' } }, 'draftEdits: in an old draft the size is no change, since the panel could not change it then');
   eq([draftEdits(null, THE_CARD), draftEdits({ title: 7, from: 'broken' }, THE_CARD)], [{}, {}], 'draftEdits: no draft or a broken one gives no changes');
   eq(draftEdits({ title: 'X', from: { title: 5 } }, THE_CARD), { title: { from: null, value: 'X' } }, 'draftEdits: a starting value that is not a string is unknown');
   // dropLanded: only fields whose value is what landed.
@@ -2543,7 +2543,7 @@ await inWorld(async v => {
   v.openCard('a'); v.restore();
   eq([v.clash(), v.save(), v.log], [['title', 'description'], 'check', []], 'old draft: a clash in every field, and Save sends nothing');
   v.takeTheirs();
-  eq([v.shown(), v.unsaved()].map(x => JSON.stringify(x)), [JSON.stringify({ title: 'ta', description: 'the agent\'s text', markdown: '', priority: '', type: '', assigned: '', planned: '' }), '[]'], 'old draft: the other button takes the file\'s values');
+  eq([v.shown(), v.unsaved()].map(x => JSON.stringify(x)), [JSON.stringify({ title: 'ta', description: 'the agent\'s text', markdown: '', priority: '', type: '', assigned: '', size: '', planned: '' }), '[]'], 'old draft: the other button takes the file\'s values');
 });
 
 // b2: the same field changes once more after the clash. b3: Save while the clash is shown.

@@ -17,6 +17,8 @@
 //   P9  a new card: the same size, the fields to the right, and nothing in the footer to move
 //   P10 the size works for the open page when the browser stores nothing
 //   P11 a Markdown card: the text being edited survives
+//   P12 a long text ends 14 px above the footer; the size of the card is chosen in the panel and
+//       is in the file, also for a new card; on a phone the five fields are in two rows
 
 /* global document, window, localStorage, Storage -- page.evaluate callbacks run in the browser */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -127,6 +129,36 @@ try {
   }
   await close(p);
   truthy(!readFileSync(rig.planPath, 'utf8').includes('Title '), 'P3: nothing is written to the file');
+
+  {
+    const inFile = (name: string) => readFileSync(rig.planPath, 'utf8').split('### ').find(c => c.startsWith(name)) ?? '';
+    const size = (q: Page) => panel(q).getByLabel('Storlek', { exact: true });
+    await open(p, 'long');
+    if (!await isLarge(p)) await toggle(p).click();
+    await panel(p).locator('.body').evaluate(b => { b.scrollTop = b.scrollHeight; });
+    const [text, foot] = [await boxOf(editor(p)), await boxOf(panel(p).locator('footer'))];
+    eq(Math.round(foot.y - (text.y + text.height)), 14, 'P12: a long text has room below it');
+    eq(await size(p).locator('option').allTextContents(), ['– ingen –', 'XS', 'S', 'M', 'L', 'XL'], 'P12: the sizes');
+    await size(p).selectOption('L');
+    await panel(p).getByRole('button', { name: 'Spara', exact: true }).click();
+    truthy(await until(() => inFile('Card long').includes('- **Size:** L'), 10000), 'P12: the size is in the file');
+    await gone(p);
+    await open(p, 'long');
+    eq(await size(p).inputValue(), 'L', 'P12: and in the panel');
+    if (await isLarge(p)) await toggle(p).click();
+    await size(p).selectOption('');
+    await panel(p).getByRole('button', { name: 'Spara', exact: true }).click();
+    truthy(await until(() => !inFile('Card long').includes('Size'), 10000), 'P12: none removes the line');
+    await gone(p);
+    truthy(await until(async () => (await rig.locks()).locks.length === 0, 10000), 'P12: no card is locked');
+    const phone = await newPage({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+    await open(phone, 'one');
+    const boxes = await panel(phone).locator('.panel-fields select, .panel-fields input').evaluateAll(l => l.map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.top), b.right <= 375 && b.width >= 100]; }));
+    eq([new Set(boxes.map(b => b[0])).size, boxes.length, boxes.every(b => b[1])], [2, 5, true], 'P12: five fields in two rows on a phone, all inside it');
+    await close(phone);
+    truthy(await until(async () => (await rig.locks()).locks.length === 0, 10000), 'P12: and its lock is gone');
+    await phone.context().close();
+  }
 
   {
     // A long text, whose lines move when its width changes: the caret in the middle is still seen.

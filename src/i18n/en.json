@@ -185,6 +185,7 @@
     "id": "Id on the cards",
     "removeHeading": "Remove {name}?",
     "removeBody": "Finished cards and older comments stay, but show {id} instead of the name.",
+    "removeBodySame": "Finished cards and older comments stay as they are.",
     "remove": "Remove",
     "notSaved": "The name wasn't saved. {message}",
     "gained": {
@@ -270,7 +271,7 @@
     "placeholder": "The new card goes here",
     "card": "+ Card",
     "header": "+ Section header",
-    "here": "Add here"
+    "here": "Create here"
   },
   "list": {
     "card": "Card",
@@ -341,7 +342,6 @@
     "newCard": "New card",
     "enlarge": "Enlarge the panel",
     "shrink": "Shrink the panel",
-    "sizeTitle": "Size estimate – set by {name}",
     "draft": "You have unsaved changes from {time}.",
     "restore": "Restore",
     "discard": "Discard",
@@ -363,6 +363,7 @@
     "title": "Title",
     "value": "Value",
     "type": "Type",
+    "size": "Size",
     "assigned": "Assignee",
     "planned": "Planned",
     "clearPlanned": "Clear planned date",
@@ -456,7 +457,8 @@
     "pin": "Pin {name} as a tab",
     "unpin": "Unpin {name} from the tab bar",
     "unpinHint": "Double-click to unpin the tab",
-    "menuFoot": "Click a project to switch. {pin} pins it as a tab."
+    "menuFoot": "Click a project to switch. {pin} pins it as a tab.",
+    "tabsHint": "Drag a tab to move it. Double-click it to unpin it."
   },
   "archive": {
     "title": "Archive – {project}",

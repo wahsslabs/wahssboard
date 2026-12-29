@@ -18,8 +18,7 @@
 //       The pinned ones are a group of their own, the newest last, and a pin that is
 //       tapped moves its row at once
 //   S8  the keyboard in the menu
-//   S9  the pin in the menu keeps the menu open and the project unchanged; the list is
-//       alphabetical whatever the tab order
+//   S9  the pin in the menu keeps the menu open and the project unchanged
 
 /* global document, window */
 import { readFileSync, existsSync } from 'node:fs';
@@ -35,7 +34,7 @@ const plan = (name) => [
   '## Doing', '', '## Review', '', '## Done', '',
 ].join('\n') + '\n';
 
-// The project list has them in alphabetical order. In the saved state the tabs have been
+// The server has them in alphabetical order. In the saved state the tabs have been
 // reordered (Cesar first), and Bravo and Erik are hidden.
 const ORDER = ['Cesar', 'Alfa', 'Bravo', 'David', 'Erik'];
 const rig = await startRig({
@@ -96,8 +95,10 @@ try {
   eq(readFileSync(uiStatePath, 'utf8'), before, 'S1: loading leaves ui-state.json untouched');
 
   await openMenu(page);
-  eq((await menu(page).locator('.pm-name').allInnerTexts()).map(s => s.trim()), ['Alfa', 'Bravo', 'Cesar', 'David', 'Erik'],
-    'S2: the menu is a flat alphabetical list, whatever the tab order');
+  eq((await menu(page).locator('.pm-name').allInnerTexts()).map(s => s.trim()), ['Cesar', 'Alfa', 'David', 'Bravo', 'Erik'],
+    'S2: the menu has the pinned projects first, in the order of the tabs, then the others');
+  eq(await menu(page).locator('[data-fidelity="pm-group"]').count(), 2, 'S2: with a heading for each group');
+  truthy((await menu(page).locator('[data-fidelity="pm-foot"]').innerText()).includes('Dra en flik för att flytta den. Dubbelklicka för att lossa den.'), 'S2: and says what can be done with the tabs');
   eq(await menu(page).locator('[data-fidelity="pm-pin-on"]').count(), 3, 'S2: three projects have a lit pin (the pinned ones)');
   eq(await menu(page).locator('[data-fidelity="pm-pin"]').count(), 2, 'S2: two projects have an unlit pin (the unpinned ones)');
   await row(page, 'Bravo').locator('.pm-row-main').click();
@@ -239,9 +240,10 @@ try {
   await page.keyboard.press('ArrowDown');
   eq(await focus(), 'Bravo', 'S8: arrow down goes to the next row');
   await page.keyboard.press('End');
-  eq(await focus(), 'Erik', 'S8: End goes to the last row');
+  eq(await focus(), 'David', 'S8: End goes to the last row');
   await page.keyboard.press('Home');
-  eq(await focus(), 'Alfa', 'S8: Home goes to the first row');
+  eq(await focus(), 'Erik', 'S8: Home goes to the first row');
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Tab');
   eq(await focus(), 'Bravo:pin', 'S8: Tab from the row reaches the row\'s pin');
@@ -249,9 +251,14 @@ try {
   truthy(await until(async () => (await tabs(page)).includes('Bravo'), 5000), 'S8: Enter on the pin pins the project');
   eq(await pageTitle(page), 'Alfa · Wahssboard', 'S8: Enter on the pin does not change project');
   eq(await menu(page).count(), 1, 'S8: the menu stays open after Enter on the pin');
+  // The row has moved to the pinned ones, and focus goes with it.
+  eq([await focus(), (await menu(page).locator('.pm-name').allInnerTexts())[0].trim()], ['Bravo:pin', 'Bravo'], 'S8: focus stays on the pin when its row moves');
   // Arrow down from a pin: the next row counted from the pin's row.
   await page.keyboard.press('ArrowDown');
-  eq(await focus(), 'Cesar', 'S8: arrow down from a pin goes to the next row');
+  eq(await focus(), 'Erik', 'S8: arrow down from a pin goes to the next row');
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowUp');
+  eq(await focus(), 'Cesar', 'S8: arrow up from the last row');
   await page.keyboard.press('Enter');
   truthy(await inProject(page, 'Cesar'), 'S8: Enter on a row changes project');
   eq(await menu(page).count(), 0, 'S8: Enter on a row closes the menu');

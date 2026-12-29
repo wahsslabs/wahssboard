@@ -12,13 +12,13 @@
 // 3. `from` is moved only by `keepMine` (the user picks their version) and by `afterSave`
 //   (their own save is settled).
 
-// The fields the panel can change. Size is missing on purpose: it is only shown.
+// The fields the panel can change.
 //
 // The text of a card is ONE of two fields: `description` when it is on one line,
 // `markdown`, the whole text, when it is not. The server only accepts the one that fits the
 // file, so a change always says which kind of text it was made in. If the kind has changed
 // in the file, that is a clash, and `keepMine` sends the user's text as `markdown`.
-export const EDIT_FIELDS = ['title', 'description', 'markdown', 'priority', 'type', 'assigned', 'planned'] as const;
+export const EDIT_FIELDS = ['title', 'description', 'markdown', 'priority', 'type', 'assigned', 'size', 'planned'] as const;
 // `from: null` means that the original value is unknown (an old draft). It never equals the
 // value in the file, so it is always a clash until the user has chosen.
 export type Edit = { from: string | null; value: string };

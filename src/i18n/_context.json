@@ -511,6 +511,9 @@
     "description": "Text of the dialog that removes a person or an agent.",
     "placeholders": "{id} is an id such as kim."
   },
+  "team.removeBodySame": {
+    "description": "The same text as team.removeBody, when the id is the same word as the name."
+  },
   "team.remove": {
     "description": "Primary button of the dialog that removes a person or an agent.",
     "max_length": 20
@@ -834,7 +837,8 @@
     "max_length": 18
   },
   "insert.here": {
-    "description": "Accessible name of the thin clickable gap between cards."
+    "description": "Accessible name of the thin clickable gap between cards, and the small label shown on it when the pointer is there.",
+    "max_length": 22
   },
   "list.card": {
     "description": "Short button in list view: add a card here (next to a plus icon). A noun.",
@@ -973,10 +977,6 @@
     "description": "Accessible name and tooltip of the same button when the card panel is large. Puts the panel back at the side of the screen.",
     "max_length": 30
   },
-  "panel.sizeTitle": {
-    "description": "Tooltip on the size badge in the panel: a size estimate and who sets it. 'Size' is how big the work is.",
-    "placeholders": "{name} is the agent name."
-  },
   "panel.draft": {
     "description": "Banner offering to restore a local draft.",
     "placeholders": "{time} is a formatted date and time."
@@ -1111,6 +1111,10 @@
   },
   "panel.type": {
     "description": "Label of the type select. Story, task, bug, discuss or design.",
+    "max_length": 12
+  },
+  "panel.size": {
+    "description": "Label of the field for how big the work is: XS, S, M, L or XL.",
     "max_length": 12
   },
   "panel.assigned": {
@@ -1267,6 +1271,10 @@
     "description": "Footer of the project menu.",
     "max_length": 80,
     "placeholders": "{pin} is replaced by a pin icon."
+  },
+  "projects.tabsHint": {
+    "description": "Second line in the footer of the project menu, on a computer. A tab is a pinned project.",
+    "max_length": 80
   },
   "archive.title": {
     "description": "Heading of the archive panel.",

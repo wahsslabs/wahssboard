@@ -113,7 +113,7 @@ eq(different, [], 'placeholders that differ between en.json and sv.json');
 // the list cannot grow old. The names of the languages, and texts with nothing but
 // placeholders, need no line.
 const SAME_AS_ENGLISH: Record<string, string[]> = {
-  sv: ['agent.terminal', 'language.system', 'toolbar.filter', 'type.story', 'type.task', 'type.bug', 'type.design', 'panel.text', 'panel.theirsText'],
+  sv: ['agent.terminal', 'language.system', 'toolbar.filter', 'type.story', 'type.task', 'type.design', 'panel.text', 'panel.theirsText'],
 };
 
 // What is written the same in every language: files, commands, formats and column names.

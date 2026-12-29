@@ -162,8 +162,8 @@
   "type": {
     "story": "Story",
     "task": "Task",
-    "bug": "Bug",
-    "discuss": "Diskutera",
+    "bug": "Bugg",
+    "discuss": "Diskussion",
     "design": "Design"
   },
   "assigned": {
@@ -184,7 +184,8 @@
     "add": "Lägg till",
     "id": "Id på korten",
     "removeHeading": "Ta bort {name}?",
-    "removeBody": "Klara kort och äldre kommentarer ligger kvar, men visar {id} i stället för namnet.",
+    "removeBody": "Klara kort och äldre kommentarer ligger kvar, men visar id:t {id} i stället för namnet.",
+    "removeBodySame": "Klara kort och äldre kommentarer ligger kvar som de är.",
     "remove": "Ta bort",
     "notSaved": "Namnet sparades inte. {message}",
     "gained": {
@@ -270,7 +271,7 @@
     "placeholder": "Nytt kort kommer hamna här",
     "card": "+ Kort",
     "header": "+ Underrubrik",
-    "here": "Lägg till här"
+    "here": "Skapa nytt här"
   },
   "list": {
     "card": "Kort",
@@ -341,7 +342,6 @@
     "newCard": "Nytt kort",
     "enlarge": "Förstora panelen",
     "shrink": "Förminska panelen",
-    "sizeTitle": "Uppskattad storlek – sätts av {name}",
     "draft": "Du har osparade ändringar från {time}.",
     "restore": "Återställ",
     "discard": "Kasta",
@@ -363,6 +363,7 @@
     "title": "Titel",
     "value": "Värde",
     "type": "Typ",
+    "size": "Storlek",
     "assigned": "Tilldelad",
     "planned": "Planerad",
     "clearPlanned": "Rensa planerat datum",
@@ -456,7 +457,8 @@
     "pin": "Fäst {name} som flik",
     "unpin": "Lossa {name} från flikraden",
     "unpinHint": "Dubbelklicka för att lossa fliken",
-    "menuFoot": "Klicka på ett projekt för att byta. {pin} fäster det som flik."
+    "menuFoot": "Klicka på ett projekt för att byta. {pin} fäster det som flik.",
+    "tabsHint": "Dra en flik för att flytta den. Dubbelklicka för att lossa den."
   },
   "archive": {
     "title": "Arkiv – {project}",

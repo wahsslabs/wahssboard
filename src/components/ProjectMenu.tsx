@@ -8,11 +8,10 @@ import { t, rich, locale } from '../lib/i18n.ts';
 
 const MENU_WIDTH = 300;
 
-// With a mouse: all projects in one list in alphabetical order, so that a row never moves when
-// it is pinned. The tab row shows which ones are pinned.
-//
-// On a touch screen there is no tab row, so the pinned ones are a group of their own, first. The
-// one pinned last is at the end, next to the others, so a row moves a short way when it is pinned.
+// The pinned projects are a group of their own, first, and the others come after in alphabetical
+// order. With a mouse the pinned ones have the order of the tabs. On a touch screen, where there
+// is no tab row, the one pinned last is at the end, next to the others, so a row moves a short way
+// when it is pinned.
 // The search has one list, and with only one of the groups there are no headings.
 //
 // - A click on the row opens the project. One without a tab is then shown in the plus tab.
@@ -67,7 +66,7 @@ export default function ProjectMenu({ open, onClose, anchorRef, align, projects,
   useLayoutEffect(() => { if (query && scrollRef.current) scrollRef.current.scrollTop = 0; }, [query]);
 
   const found = searchProjects(sortProjects(projects, locale()), query);
-  const groups = isMobile && !query.trim() ? groupProjects(found, projects.map(p => p.name), hiddenProjects) : null;
+  const groups = !query.trim() && !single ? groupProjects(found, projects.map(p => p.name), hiddenProjects, isMobile) : null;
   const rows = groups ? [...groups.pinned, ...groups.others] : found;
   // Enter in the search field opens the first hit that can be opened.
   const firstHit = query.trim() ? rows.find(p => p.exists) : undefined;
@@ -287,6 +286,7 @@ export default function ProjectMenu({ open, onClose, anchorRef, align, projects,
       {addFoot || (
         <div data-fidelity="pm-foot" className="pm-foot">
           {rich('projects.menuFoot', { pin: <Icon name="pin" size={11} className="pm-foot-pin" /> })}
+          <div>{t('projects.tabsHint')}</div>
         </div>
       )}
     </div>,

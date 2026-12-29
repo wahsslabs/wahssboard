@@ -377,6 +377,11 @@ try {
     await page.getByPlaceholder('Sök titel/beskrivning').fill('Gamma');
     await until(async () => (await cardTitle(page, 'Alfa').count()) === 0, 5000);
     const backlog = page.locator('[data-col-scroll="backlog"]');
+    const label = backlog.locator('.insert-line').last().locator('.insert-line-label');
+    const seen = () => label.evaluate(e => getComputedStyle(e).opacity);
+    eq([await seen(), await label.textContent()], ['0', 'Skapa nytt här'], 'the line between cards has a hidden label');
+    await backlog.locator('.insert-line').last().hover();
+    truthy(await until(async () => await seen() === '1', 5000), 'which is shown when the pointer is there');
     await backlog.locator('.insert-line').last().click();
     await backlog.getByText('+ Underrubrik').click();
     await page.keyboard.type('Gammas');

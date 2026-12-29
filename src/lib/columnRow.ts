@@ -26,6 +26,11 @@ export function canCollapse(column: ColumnRef, optionalIds: Set<string>): boolea
   return column.id === 'backlog' || isReviewOrDone(column.id) || columnActions(column, optionalIds).remove;
 }
 
+// The columns that hold a lot of cards and can be opened as a list. The others are steps that
+// a card passes through.
+const LIST_IDS = ['discovery', 'backlog', 'waiting', 'later'];
+export const hasListView = (id: string): boolean => LIST_IDS.includes(id);
+
 // The hidden columns, without those that cannot be hidden. The stored list is not checked by
 // the server, and an empty Done must not disappear because its id is there.
 export function hiddenOnBoard(columns: ColumnRef[], storedIds: Set<string>, optionalIds: Set<string>): Set<string> {

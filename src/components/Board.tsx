@@ -47,7 +47,7 @@ import { mergePoll, mergeWriteResponse } from '../lib/boardMerge.ts';
 import { computeSectionMove, sectionCardIds } from '../../server/section-move.ts';
 import { colsToUnhide } from '../lib/hiddenColumns.ts';
 import { columnErrorText, type ColumnOp } from '../lib/columnForm.ts';
-import { canCollapse, columnRow, hiddenOnBoard, isReviewOrDone, REDUCED_MOTION_QUERY, rightIds, scrollToShow } from '../lib/columnRow.ts';
+import { canCollapse, columnRow, hasListView, hiddenOnBoard, isReviewOrDone, REDUCED_MOTION_QUERY, rightIds, scrollToShow } from '../lib/columnRow.ts';
 import { MOBILE_UX_QUERY } from '../lib/useMobileUx.ts';
 import { buildSectionMoveLayout, buildCardMoveLayout, cardMovePosition, headingAbove } from '../lib/sectionMoveLayout.ts';
 import { looseErrorText, looseMove, looseOps, type LooseMove } from '../lib/looseCards.ts';
@@ -1564,8 +1564,6 @@ export default function Board({
                 />
               );
             }
-            // The columns that tend to get long.
-            const isExpandable = col.id === 'backlog' || col.id === 'discovery';
             return (
               <Column
                 key={`${col.id}:${dragSeq}`}
@@ -1591,7 +1589,7 @@ export default function Board({
                 createPosition={createShownAt}
                 collapsesRight={onRight.has(col.id)}
                 onCollapse={canCollapse(col, togglableIds) ? () => toggleColCollapsed(col.id) : null}
-                onExpand={isExpandable ? () => toggleColExpanded(col.id) : null}
+                onExpand={hasListView(col.id) ? () => toggleColExpanded(col.id) : null}
                 // Says that Done only keeps the latest cards, and where the rest are.
                 foot={col.id === 'done' && col.cards.some(c => !c.isHeader) ? (
                   <div data-fidelity="done-foot" className="column-foot">

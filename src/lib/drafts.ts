@@ -9,8 +9,7 @@ import { SWEDISH_VALUE_WORDS, englishValue } from './fieldValues.ts';
 import { EDIT_FIELDS, unsaved, afterSave, type Edits, type CardLike } from './cardEdits.ts';
 
 // The names and the order are a contract with drafts already stored in a browser, and with
-// a tab that runs older code. That is why size is here, although the panel cannot change
-// it.
+// a tab that runs older code.
 export const DRAFT_FIELDS = ['title', 'description', 'priority', 'type', 'assigned', 'size', 'planned', 'markdown'];
 
 export const DRAFT_PREFIX = 'wahss-draft:';
@@ -62,7 +61,8 @@ export function draftEdits(draft: Record<string, any> | null | undefined, card: 
     if (typeof draft[f] !== 'string') continue;
     if (from) {
       if (f in from) out[f] = { from: typeof from[f] === 'string' ? from[f] as string : null, value: draft[f] };
-    } else if (draft[f] !== (card?.[f] || '')) {
+    // The panel could not change the size when drafts had no `from`.
+    } else if (f !== 'size' && draft[f] !== (card?.[f] || '')) {
       out[f] = { from: null, value: draft[f] };
     }
   }

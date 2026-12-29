@@ -28,7 +28,7 @@ import { assignedPanelOptions } from '../lib/assigned.ts';
 import { agentName, genitive, type Team } from '../lib/team.ts';
 import { useTeam } from '../lib/useTeam.ts';
 import { t, locale, type Key } from '../lib/i18n.ts';
-import { priorityOptions, typeOptions, withUnknownOption } from '../lib/fieldLabels.ts';
+import { priorityOptions, sizeOptions, typeOptions, withUnknownOption } from '../lib/fieldLabels.ts';
 
 // The empty option means no value.
 const withNone = (options: { value: string; label: string }[]) => [{ value: '', label: t('common.noneOption') }, ...options];
@@ -37,7 +37,7 @@ const withNone = (options: { value: string; label: string }[]) => [{ value: '', 
 const FIELD_LABELS: { field: string; key: Key }[] = [
   { field: 'title', key: 'panel.title' }, { field: 'description', key: 'panel.text' }, { field: 'markdown', key: 'panel.text' },
   { field: 'priority', key: 'panel.value' }, { field: 'type', key: 'panel.type' },
-  { field: 'assigned', key: 'panel.assigned' }, { field: 'planned', key: 'panel.planned' },
+  { field: 'assigned', key: 'panel.assigned' }, { field: 'size', key: 'panel.size' }, { field: 'planned', key: 'panel.planned' },
 ];
 const fieldLabel = (field: string) => {
   const found = FIELD_LABELS.find(x => x.field === field);
@@ -130,8 +130,7 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
     setEditsState(editsRef.current);
   }
   const change = (field: string, value: string) => writeEdits(prev => setField(prev, seen(), field, value, isCreate ? {} : pendingSaves.pendingEdits(projectName, card?.id)));
-  const { title, description, markdown, priority, type, assigned, planned } = shown(base, edits);
-  const size: string = card?.size || '';
+  const { title, description, markdown, priority, type, assigned, size, planned } = shown(base, edits);
   // The text is one of two fields (cardEdits.ts → EDIT_FIELDS): one line in the editor, or
   // a whole Markdown text (MarkdownText.tsx). A change that has begun decides which one is
   // shown, also when the text has changed kind in the file, so that what the user wrote
@@ -786,7 +785,7 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
         priority: now.priority || null,
         type: now.type || null,
         assigned: now.assigned || null,
-        size: null,
+        size: now.size || null,
         planned: now.planned || null
       };
       // Board adds column and position.
@@ -1040,16 +1039,6 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
                 {columnName}
               </span>
             )}
-            {/* Size is only shown: it is set by whoever does the work. */}
-            {size && (
-              <span
-                data-fidelity="panel-size-badge"
-                className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 surface-2 rounded-sm whitespace-nowrap"
-                title={t('panel.sizeTitle', { name: codeName })}
-              >
-                {size}
-              </span>
-            )}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             {/* The width is the same as in index.css → .panel-large. */}
@@ -1296,7 +1285,8 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
           </div>
 
           {/* A native date field gives exactly the format that the server wants. */}
-          <div className="panel-fields shrink-0 grid grid-cols-2 gap-3">
+          {/* The type has the longest words, and gets a little more of a narrow phone. */}
+          <div className="panel-fields shrink-0 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.12fr)] gap-2">
             <div>
               <label htmlFor="panel-value-field" className="block text-xs ink-muted mb-1">{t('panel.value')}</label>
               <select
@@ -1307,6 +1297,20 @@ export default function CardDetailPanel({ mode = 'edit', card, columnName, colum
                 className="w-full h-9 px-2 surface-2 border border-soft rounded-sm text-base"
               >
                 {withUnknownOption(withNone(priorityOptions()), priority).map(o => (
+                  <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="panel-size-field" className="block text-xs ink-muted mb-1">{t('panel.size')}</label>
+              <select
+                id="panel-size-field"
+                value={size}
+                onChange={e => change('size', e.target.value)}
+                disabled={readOnly}
+                className="w-full h-9 px-2 surface-2 border border-soft rounded-sm text-base"
+              >
+                {withUnknownOption(withNone(sizeOptions()), size).map(o => (
                   <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>
                 ))}
               </select>

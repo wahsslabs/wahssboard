@@ -105,11 +105,11 @@ export function searchProjects<P extends { name: string }>(projects: P[], query:
   return wanted ? projects.filter(p => simplify(p.name).includes(wanted)) : projects;
 }
 
-// The two groups of the sheet on a touch screen: the pinned projects and the others as they
-// come in `sorted`. A new tab goes first in the row, and the pinned ones have the opposite order:
-// the newest is last, next to the others.
-export function groupProjects<P extends { name: string }>(sorted: P[], order: string[], hidden: Set<string>): { pinned: P[]; others: P[] } {
-  const pinned = sorted.filter(p => isPinned(hidden, p.name)).sort((a, b) => order.indexOf(b.name) - order.indexOf(a.name));
+// The two groups of the project menu: the pinned projects and the others as they come in
+// `sorted`. The pinned ones have the order of the tabs. On a touch screen, where no tabs are
+// seen, `newestLast` turns it round: a new one lands next to the others.
+export function groupProjects<P extends { name: string }>(sorted: P[], order: string[], hidden: Set<string>, newestLast: boolean): { pinned: P[]; others: P[] } {
+  const pinned = sorted.filter(p => isPinned(hidden, p.name)).sort((a, b) => (order.indexOf(a.name) - order.indexOf(b.name)) * (newestLast ? -1 : 1));
   const others = sorted.filter(p => !isPinned(hidden, p.name));
   return { pinned, others };
 }
