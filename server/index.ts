@@ -340,7 +340,7 @@ function checkCardLocked(req: ReqLike, projectName: string, cardId: string): Loc
 // is added.
 function columnNotFoundMsg(projName: string, requestedCol: string, parsed: Plan) {
   const avail = parsed.columns.map(c => c.id).join(', ');
-  return message(TOGGLABLE_COLUMNS.has(requestedCol) ? 'column-unknown-optional' : 'column-unknown',
+  return message(columnDef(requestedCol) ? 'column-unknown-optional' : 'column-unknown',
     { column: requestedCol, project: projName, columns: avail });
 }
 

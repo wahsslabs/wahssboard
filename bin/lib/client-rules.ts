@@ -17,7 +17,16 @@ export const NOT_SENT_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN',
 
 // Node puts the code on `cause`, not on the error from fetch.
 export function neverSent(e: any) {
-  return NOT_SENT_CODES.has(e.cause?.code || e.code);
+  return NOT_SENT_CODES.has(e.cause?.code || e.code) || connectForbidden(e);
+}
+
+// The system refused the connection itself, before anything was sent. That is what a sandbox
+// without network does, also for an address on this computer. A name with several addresses,
+// such as localhost, has one error for each.
+export function connectForbidden(e: any): boolean {
+  const cause = e.cause ?? e;
+  const errors: any[] = Array.isArray(cause.errors) && cause.errors.length > 0 ? cause.errors : [cause];
+  return errors.every(x => (x.code === 'EPERM' || x.code === 'EACCES') && x.syscall === 'connect');
 }
 
 // Variables that agents set for the commands they run. Only ones that are documented or in

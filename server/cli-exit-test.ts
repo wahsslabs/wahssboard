@@ -12,6 +12,7 @@ import { dirname, resolve, join } from 'node:path';
 import { writeFileSync, readFileSync, rmSync, mkdtempSync, existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { WRITE_FIELDS } from './write-fields.ts';
+import { AGENT_ENV } from '../bin/lib/client-rules.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WAHSS_BIN = resolve(__dirname, '../bin/wahss');
@@ -1206,7 +1207,27 @@ try {
   eq(failing.code, 0, 'a page with 500, as Express sends: wahss pause exits 0');
   // The commit hook relies on this.
   const closed = await runWahssIO('http://127.0.0.1:1', ['pause', '--project', 'Foo']);
-  truthy(closed.code === 0 && /did not answer/.test(closed.err) && /No pause is needed/.test(closed.err), `a server that is down: wahss pause exits 0 (${closed.err.trim()})`);
+  truthy(closed.code === 0 && /did not answer/.test(closed.err) && /No pause was taken/.test(closed.err), `a server that is down: wahss pause exits 0 (${closed.err.trim()})`);
+  // In some sandboxes a running server looks as if it is down, so an agent hears about both.
+  const closing = createServer();
+  await new Promise<void>(r => closing.listen(0, '127.0.0.1', r));
+  const closedPort = (closing.address() as AddressInfo).port;
+  await new Promise(r => closing.close(r));
+  const nobody = Object.fromEntries(AGENT_ENV.map(name => [name, '']));
+  for (const args of [['list', '--project', 'Foo'], ['search', 'x', '--project', 'Foo']]) {
+    const agent = await runWahssIO(`http://127.0.0.1:${closedPort}`, args, { ...nobody, CODEX_THREAD_ID: 'x' });
+    truthy(agent.code === 1 && /ECONNREFUSED/.test(agent.err) && /wahss start|launchctl/.test(agent.err) && /if this command ran in a sandbox/.test(agent.err), `the server is down: an agent hears about the sandbox too, wahss ${args[0]} (${agent.err.trim()})`);
+    const person = await runWahssIO(`http://127.0.0.1:${closedPort}`, args, nobody);
+    truthy(person.code === 1 && /ECONNREFUSED/.test(person.err) && /wahss start|launchctl/.test(person.err) && !/sandbox/.test(person.err), `the server is down: a person does not, wahss ${args[0]}`);
+  }
+  // The real thing, where the system has it.
+  if (process.platform === 'darwin') {
+    const boxed = (...args: string[]) => spawnSync('sandbox-exec', ['-p', '(version 1)(allow default)(deny network*)', 'node', WAHSS_BIN, ...args], { encoding: 'utf8', env: CLI_ENV({ ...nobody, WAHSS_URL: `http://localhost:${closedPort}` }) });
+    const r = boxed('list', '--project', 'Foo');
+    truthy(r.status === 1 && /sandbox without network access/.test(r.stderr) && !/wahss start|launchctl/.test(r.stderr), `in a sandbox: the advice is to leave it (${r.stderr.trim()})`);
+    const p = boxed('pause', '--project', 'Foo');
+    truthy(p.status === 0 && /EPERM/.test(p.stderr) && /No pause was taken/.test(p.stderr), `in a sandbox: wahss pause exits 0 and shows the cause (${p.stderr.trim()})`);
+  }
 }
 {
   // (b) The server answers the project list and then closes: the POST is refused and never

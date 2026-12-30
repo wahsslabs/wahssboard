@@ -1030,8 +1030,8 @@
     {
       "name": "outcome: the cause is hidden behind 'fetch failed'",
       "file": "bin/wahss.ts",
-      "from": "const reason = e.cause?.code || e.code || e.cause?.message || e.message;",
-      "to": "const reason = e.code || e.message;",
+      "from": "const errorReason = (e: any): string => e.cause?.code || e.code || e.cause?.message || e.message;",
+      "to": "const errorReason = (e: any): string => e.message;",
       "command": "node server/cli-exit-test.ts"
     },
     {

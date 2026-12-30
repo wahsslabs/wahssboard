@@ -1856,6 +1856,19 @@ eq([[404, { error: 'x', code: 'card-unknown' }], [404, { error: 'okänt card-id:
 eq([[404, { error: 'x', code: 'project-unknown' }], [404, {}], [404, null], [400, { code: 'card-unknown' }]].map(([s, d]) => isUnknownCard(s as number, d)), [false, false, false, false],
   'unknown card: CONTROL other answers are not');
 
+// An agent's sandbox refuses the connection before anything is sent. The error is on `cause`.
+import { neverSent, connectForbidden } from '../bin/lib/client-rules.ts';
+{
+  const err = (code: string, syscall: string) => ({ message: 'fetch failed', cause: { code, syscall } });
+  const several = (...codes: string[]) => ({ message: 'fetch failed', cause: { code: codes[0], errors: codes.map(code => ({ code, syscall: 'connect' })) } });
+  const both = (e: any) => [neverSent(e), connectForbidden(e)];
+  eq([err('EPERM', 'connect'), err('EACCES', 'connect'), several('EPERM', 'EPERM')].map(both), [[true, true], [true, true], [true, true]],
+    'sandbox: a forbidden connection was never sent, also to a name with two addresses');
+  eq([err('EPERM', 'write'), err('ECONNRESET', 'read'), several('EPERM', 'ECONNRESET')].map(both), [[false, false], [false, false], [false, false]],
+    'sandbox: any other error may have been sent');
+  eq(both(err('ECONNREFUSED', 'connect')), [true, false], 'sandbox: CONTROL a closed port is not forbidden');
+}
+
 // matchCardRef: which card a title points out. A write takes the whole title
 // and no beginning of it: when the card with that title is gone, the same text would hit the next.
 import { matchCardRef, wholeTitleSlug } from '../bin/lib/client-rules.ts';

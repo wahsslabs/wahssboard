@@ -41,7 +41,7 @@ This gives you one command, `wahss`.
 
 ## The first five minutes
 
-Start the server and leave the terminal open:
+Start the server and leave the terminal open. It also prints a log there, for example when a change is refused because a card is locked:
 
 ```bash
 wahss start
@@ -64,7 +64,7 @@ wahss move export-to-csv doing
 
 `wahss list` shows each card with its id. A command takes the id, or the whole title in lower case with hyphens, as in `export-to-csv`.
 
-**If you already have a `PLAN.md`,** `wahss init` does not change it, but it needs at least one column, for example a line with `## Backlog`. Three things to know first:
+**If you already have a `PLAN.md`,** `wahss init` does not change it, but it needs at least one column, for example a line with `## Backlog`. The agent text further down also uses Doing, Review and Done: add one that is missing with `wahss column add doing`. Three things to know first:
 
 - Some changes to a card without an id in the file are refused, `wahss move` for example. `wahss init` tells you how many cards and headings have none, and `wahss repair --write` adds them.
 - The board does not show text directly under a `##` heading, and it shows a `###` with nothing under it as a section heading. `wahss init` tells you how many of each it found.
@@ -82,7 +82,7 @@ To start the server when you log in: [docs/autostart.md](docs/autostart.md).
 - **Click** a card to edit its title, text and fields, tick its checklist and write comments. The **+** in a column adds a card there.
 - **Search and filter** at the top, by words, value, type and assignee.
 - **Archive** shows `PLAN-ARCHIVE.md`.
-- **Settings** (the gear) has the theme, the language, the board's name (your own, or none), the columns, and how many cards Done keeps.
+- **Settings** (the gear) has the theme, the language, the board's name (your own, or none), who new cards on the board are assigned to, the columns, and how many cards Done keeps.
 
 The board reloads by itself when the file changes, whether an agent, an editor or git changed it.
 
@@ -107,6 +107,21 @@ echo "$(npm root -g)/wahssboard/docs/agent-guide"
 ```
 
 The longer guide is `skills/board/SKILL.md` in the same package. An MCP client gets its instructions from the server, so it needs neither.
+
+#### If the agent runs commands in a sandbox
+
+Some agents run commands without network access, and then `wahss` cannot reach the board, although it is on the same computer. The agent has to run `wahss` outside the sandbox. It can ask you each time, or you can add a rule that always allows it:
+
+- **Codex** has no network in its sandbox by default. Add this line to `~/.codex/rules/default.rules` and restart Codex ([rules](https://developers.openai.com/codex/rules)):
+
+  ```python
+  prefix_rule(pattern = ["wahss"], decision = "allow")
+  ```
+
+  It can still ask when `wahss` is one of several commands on a line, or when the line has `$(...)` or a variable.
+- **Antigravity** has no network in its sandbox by default. Add the allow rule `command(wahss)` in its permissions, or `unsandboxed(wahss)` on a business account ([sandbox](https://antigravity.google/docs/sandbox)). This is from its documentation. We have not tested it.
+
+The agent can then run `wahss` without asking, also to delete cards.
 
 ### Claude Code with MCP
 
@@ -141,7 +156,7 @@ In a clone of the source, the hooks are in `.claude/hooks/` and end with `.ts`.
 
 Install the extension:
 
-1. Download `wahssboard-X.Y.Z.mcpb` from the release page.
+1. Download `wahssboard-X.Y.Z.mcpb` from [the latest release](https://github.com/wahsslabs/wahssboard/releases/latest).
 2. In Claude Desktop, open **Settings > Desktop app** and click **Manage** next to **Extensions**. In older versions, open **Settings > Extensions**.
 3. Click **Advanced settings**, then **Install Extension**, and choose the file.
 

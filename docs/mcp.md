@@ -4,7 +4,7 @@
 
 How to add it to Claude Code, Claude Desktop and other clients is in the [README](../README.md#connect-your-agent).
 
-For Claude Desktop there is an extension, `wahssboard-X.Y.Z.mcpb` on the release page. It has the same MCP server inside, with the same tools, and runs in the app's own Node. It only talks to 127.0.0.1. Wahssboard itself is not in it and must be installed and running. The app's own Node must be 24.12 or newer, and otherwise the app looks for one on the computer.
+For Claude Desktop there is an extension, `wahssboard-X.Y.Z.mcpb` that the [README](../README.md#claude-desktop) links to. It has the same MCP server inside, with the same tools, and runs in the app's own Node. It only talks to 127.0.0.1. Wahssboard itself is not in it and must be installed and running. The app's own Node must be 24.12 or newer, and otherwise the app looks for one on the computer.
 
 If the board runs on another port than 5004, set `WAHSS_URL`, or **Port** in the settings of the extension. In Claude Code:
 

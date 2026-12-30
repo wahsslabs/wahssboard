@@ -462,6 +462,10 @@ try {
     eq([r.status, read(resolve(folder, 'PLAN.md')) === text], [201, true], `register: a file with only an own column is registered, and the file is untouched (${JSON.stringify(r.data)})`);
     const b = await api('GET', `/api/board/${encodeURIComponent(r.data?.project ?? 'Free text')}`);
     eq(b.data?.columns?.map(c => [c.id, c.custom]), [['notes', true]], 'register: the board shows the own column');
+    // Every built-in column can be added, so the message says how. Not for a name that is only wrong.
+    const missing = async (column: string) => (await api('POST', `/api/cards/${encodeURIComponent(r.data?.project ?? 'Free text')}`, { title: 'x', column })).data?.error ?? '';
+    eq([/Add it with wahss column add doing$/.test(await missing('doing')), /there is no column "typo"/.test(await missing('typo')), /column add/.test(await missing('typo'))], [true, true, false],
+      'missing column: a built-in one can be added, and the message says how');
     // CONTROL: without any ## heading the file is refused.
     const without = resolve(dir, 'Withoutcolumn');
     mkdirSync(without, { recursive: true });

@@ -129,6 +129,8 @@ An MCP answer always has `outcome`. When it is `not-written`, nothing was saved,
 
 Never use a write to test whether a card is locked. Never use `--force` to get past the person's lock.
 
+If the message says that a sandbox stops `wahss`, the server is probably running. Run the command outside the sandbox, and ask the person for permission if you need it.
+
 If the server is not running, start it or ask the person to. Do not edit `PLAN.md` by hand instead: the server is what validates the format and keeps your changes and the person's from overwriting each other. If someone has edited the file by hand, `wahss repair` shows what needs mending and `wahss repair --write` mends it.
 
 ## Things only the person decides

@@ -404,10 +404,10 @@ eq(patch(fileOf(['T', '```', 'x', '```']), { appendBody: 'B\n- [ ] new' }).out, 
     return r.ok ? performance.now() - start : NaN;
   };
   // 4,900 lines is just below the limit where the lines are compared pair by pair
-  // (line-diff.ts).
+  // (line-diff.ts). A computer under load can need more tries before the shortest time is a fair one.
   for (const [small, large, max] of [[4900, 15_000, 3], [15_000, 60_000, 8]]) {
     let [a, b] = [Infinity, Infinity];
-    for (let i = 0; i < 5; i++) { a = Math.min(a, time(small)); b = Math.min(b, time(large)); }
+    for (let i = 0; i < 5 || (i < 15 && !(b / a < max)); i++) { a = Math.min(a, time(small)); b = Math.min(b, time(large)); }
     eq(b / a < max, true, `markdown: ${large} changed lines take at most ${max} times as long as ${small} (${(b / a).toFixed(1)})`);
     if (!(b / a < max)) break; // without the limit the next size takes minutes
   }

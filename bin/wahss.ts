@@ -23,7 +23,7 @@ import { unusedInput } from './lib/command-flags.ts';
 import type { Parsed } from './lib/command-flags.ts';
 import { archiveCards, searchCards, queryWords, SEARCH_MAX_HITS } from './lib/search.ts';
 import type { SearchSource } from './lib/search.ts';
-import { agentFromEnv, commentClient, DEFAULT_BASE_URL, neverSent, isUnknownCard, findProjectByName, matchCardRef, wholeTitleSlug, locateCwd, projectsInRepo, parseGitLink, findOpsFiles, SERVICE_LABELS, launchdRestart, serviceAdvice } from './lib/client-rules.ts';
+import { agentFromEnv, commentClient, DEFAULT_BASE_URL, neverSent, connectForbidden, AGENT_ENV, isUnknownCard, findProjectByName, matchCardRef, wholeTitleSlug, locateCwd, projectsInRepo, parseGitLink, findOpsFiles, SERVICE_LABELS, launchdRestart, serviceAdvice } from './lib/client-rules.ts';
 
 import type { GitLink } from './lib/client-rules.ts';
 import type { Card } from '../server/parser.ts';
@@ -158,6 +158,16 @@ function lockHolder(lock: any, what = 'the card'): string {
 // How to start the server. Where launchd runs it, `wahss start` would take its port.
 function startAdvice(): string {
   return serviceAdvice(homedir(), existsSync) ?? 'Start it with: wahss start. If it runs as a service, restart the service instead.';
+}
+const errorReason = (e: any): string => e.cause?.code || e.code || e.cause?.message || e.message;
+// What to do when the server did not answer. In some sandboxes the error is the same as when the
+// server is down, so an agent hears about both.
+function noAnswerAdvice(e: any): string {
+  if (!connectForbidden(e)) {
+    return sentence(startAdvice()) + (AGENT_ENV.some(name => process.env[name])
+      ? ' But if this command ran in a sandbox without network access, the server may be running all the same. Then run wahss outside the sandbox first' : '');
+  }
+  return 'The command seems to run in a sandbox without network access, and the server may be running all the same. Run wahss outside the sandbox, and ask the person for permission if you need it. Do not edit PLAN.md instead';
 }
 // The server's errors may or may not end with a full stop.
 const sentence = (text: string) => text.replace(/[.\s]*$/, '.');
@@ -510,7 +520,7 @@ async function getArchive(project: string): Promise<{ text: string; file: string
   } catch (e) {
     if (isRedirect(e)) die(otherProgram(), 1);
     die(
-      `the server at ${BASE_URL} did not answer (${e.code || e.message}). ${startAdvice()}`,
+      `the server at ${BASE_URL} did not answer (${errorReason(e)}). ${noAnswerAdvice(e)}`,
       1,
     );
   }
@@ -792,13 +802,13 @@ async function api(method: string, path: string, body?: Record<string, any>, { a
       }
       // If the connection broke after the call was sent, the change may have been saved.
       // Called "not saved", it would be made again, and there would be two cards.
-      const reason = e.cause?.code || e.code || e.cause?.message || e.message;
+      const reason = errorReason(e);
       const attempts = attempt + 1;
       if (reason === 'bad port') die(`web browsers and wahss refuse the port in ${BASE_URL}. Choose another one, for example 5005: PORT=5005 wahss start, and WAHSS_URL=http://127.0.0.1:5005`, 1);
       if (!reachedServer || method === 'GET') {
         die(
           `the server at ${BASE_URL} did not answer (${reason}) after ${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}` +
-          `${method === 'GET' ? '' : ', and nothing was saved'}. ${startAdvice()}`,
+          `${method === 'GET' ? '' : ', and nothing was saved'}. ${noAnswerAdvice(e)}`,
           1,
         );
       }
@@ -1052,7 +1062,7 @@ async function cmdSearch(opts: Opts) {
       const res = await fetch(`${BASE_URL}${path}`, { headers: { 'X-Wahss-Client': 'cli' }, redirect: 'error' });
       return { status: res.status, body: await res.text() };
     } catch (e) {
-      if (neverSent(e)) die(`the server at ${BASE_URL} did not answer (${e.code || e.message}). ${startAdvice()}`, 1);
+      if (neverSent(e)) die(`the server at ${BASE_URL} did not answer (${errorReason(e)}). ${noAnswerAdvice(e)}`, 1);
       return { status: null, body: e.code || e.message };
     }
   };
@@ -1725,7 +1735,7 @@ function pauseFetch(path: string, init: RequestInit = {}) {
 
 // A TimeoutError has no `code`.
 function pauseErrorReason(e: any) {
-  return e.name === 'TimeoutError' ? `no answer in ${PAUSE_TIMEOUT_MS / 1000} s` : (e.code || e.message);
+  return e.name === 'TimeoutError' ? `no answer in ${PAUSE_TIMEOUT_MS / 1000} s` : errorReason(e);
 }
 
 function pauseHolderFile() {
@@ -1756,7 +1766,7 @@ async function pauseProjects(opts: Opts, pausing: boolean): Promise<Project[]> {
     projects = data.projects || [];
   } catch (e) {
     if (isRedirect(e)) { pauseMeetsOther(pausing); return []; }
-    process.stderr.write(`wahss: the server did not answer (${pauseErrorReason(e)}). No pause is needed, continuing.\n`);
+    process.stderr.write(`wahss: the server did not answer (${pauseErrorReason(e)}). No pause was taken, continuing.\n`);
     return [];
   }
   let chosen: (Project | undefined)[];

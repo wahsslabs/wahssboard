@@ -9,8 +9,8 @@
 // The content is compared with files.txt. One file too many stops the build just like one that
 // is missing: a plan or a private setting must never go along because nobody excluded it.
 //
-// `private: true` goes into the package, so that npm publish refuses. Writes only in build/, and
-// uses no network.
+// The package can be published, the repository cannot: its own package.json has `private: true`,
+// so npm publish refuses there. Publish the .tgz. Writes only in build/, and uses no network.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -112,7 +112,7 @@ export async function buildPackage(): Promise<string> {
 
   const { name, version, description, license, author, repository, homepage, bugs, engines } = pkg;
   writeFileSync(join(OUT, 'package.json'), JSON.stringify({
-    name, version, private: true, description, license, author, repository, homepage, bugs, type: 'module', engines,
+    name, version, description, license, author, repository, homepage, bugs, type: 'module', engines,
     bin: { wahss: 'bin/main.js' },
     files: ['bin', 'server', 'dist', 'skills', 'hooks', 'docs', 'CONTRIBUTING.md', 'SECURITY.md', 'npm-shrinkwrap.json'],
     dependencies: Object.fromEntries(RUNTIME_DEPENDENCIES.map(n => [n, lock[`node_modules/${n}`].version])),
