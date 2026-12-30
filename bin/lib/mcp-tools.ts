@@ -81,11 +81,11 @@ export const TOOL_INPUTS = {
     project: projectArg,
     id: idArg,
     title: z.string().min(1).optional(),
-    body: z.string().optional().describe(`Replaces the WHOLE text. The newest goes first, so prefer prependBody. The checklist stays. Refused when wahssboard_show_card says bodyFormat "markdown". ${bodyText}`),
+    body: z.string().optional().describe(`Replaces the WHOLE text. The checklist stays. News about the card goes in a comment instead (wahssboard_comment_card). Refused when wahssboard_show_card says bodyFormat "markdown". ${bodyText}`),
     markdown: z.string().optional().describe('The WHOLE text as it should stand in PLAN.md, for a card with bodyFormat "markdown": the body from wahssboard_show_card with your changes. Only the lines that differ are written. Needs markdownKey. Not together with body, prependBody or appendBody.'),
     markdownKey: z.string().min(1).optional().describe('With markdown: markdownKey from wahssboard_show_card, which says what text you have read. If the text has changed since then, nothing is written.'),
     appendBody: z.string().optional().describe('Adds text after what is there.'),
-    prependBody: z.string().optional().describe('Adds text before what is there. The newest goes first.'),
+    prependBody: z.string().optional().describe('Adds text before what is there. For the text that says what the card is, not for news about it: that goes in a comment (wahssboard_comment_card).'),
     type: clearable(VALID_TYPES).optional().describe(`${typeText} "" clears the field.`),
     value: clearable(VALUE_INPUTS).optional().describe('"" clears the field.'),
     size: clearable(VALID_SIZES).optional().describe('"" clears the field.'),
@@ -755,7 +755,7 @@ export function registerTools(server: McpServer, { baseUrl, budgetMs, clientName
   server.registerTool('wahssboard_create_card', {
     title: 'Create card',
     description: 'Creates a card. Without column, position and section, bugs and tasks go to the top of Backlog and everything else to the end of it. '
-      + 'The answer lists related open cards (related). If the new one belongs on one of them, add the text there with prependBody instead.',
+      + 'The answer lists related open cards (related). If the new one belongs on one of them, say it there in a comment instead (wahssboard_comment_card).',
     inputSchema: TOOL_INPUTS.create,
     annotations: WRITE(false),
   }, (args, ctx) => write(ctx, args, {
@@ -765,7 +765,7 @@ export function registerTools(server: McpServer, { baseUrl, budgetMs, clientName
 
   server.registerTool('wahssboard_edit_card', {
     title: 'Edit card',
-    description: 'Changes the title, text or fields of a card. What you leave out is not changed. The newest text goes first: use prependBody. body replaces the whole text. '
+    description: 'Changes the title, text or fields of a card. What you leave out is not changed. The text says what the card is now. What happened, and anything you add to somebody else\'s card, goes in a comment (wahssboard_comment_card). body replaces the whole text, prependBody and appendBody add to it. '
       + 'A card whose body is Markdown (bodyFormat "markdown" in wahssboard_show_card) refuses body; prependBody and appendBody add a paragraph before or after it, and markdown replaces the whole text. '
       + 'id can also be a section heading: title then renames it.',
     inputSchema: TOOL_INPUTS.edit,

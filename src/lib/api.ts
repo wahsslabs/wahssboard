@@ -1,7 +1,7 @@
 // Relative, so that the board works both at "/" and behind a proxy with a path prefix,
 // without knowing the prefix.
 import type { Member } from '../../server/team.ts';
-import type { TeamOp } from './team.ts';
+import type { OpenCards, TeamOp } from './team.ts';
 import { t } from './i18n.ts';
 import { serverError, serverText } from './serverText.ts';
 
@@ -339,12 +339,14 @@ export function applyOps(project: string, body: { ops: Record<string, unknown>[]
 }
 
 // The people and agents, the same in every project.
-export const getTeam = (): Promise<{ team: Member[] }> => fetchJson(`${BASE}/team`);
-/** `unread`: projects whose cards could not be looked at. `gained`: how many cards already had the id. */
-export type TeamAnswer = { member: Member; team: Member[]; unread?: string[]; gained?: number };
+// `cards` and `projects` are missing from an older server.
+export const getTeam = (): Promise<{ team: (Member & Partial<OpenCards>)[] }> => fetchJson(`${BASE}/team`);
+/** `unread`: projects whose cards could not be looked at. `gained`: how many cards already had the id.
+    `moved`: the cards that were given to somebody else. */
+export type TeamAnswer = { member: Member; team: Member[]; unread?: string[]; gained?: number; moved?: OpenCards };
 export function changeTeam(op: TeamOp, signal?: AbortSignal): Promise<TeamAnswer> {
   const who = op.action === 'add' ? '' : `/${encodeURIComponent(op.member.id)}`;
-  const body = op.action === 'add' ? { kind: op.kind, name: op.name, ...(op.id && { id: op.id }) } : op.action === 'rename' ? { name: op.name } : null;
+  const body = op.action === 'add' ? { kind: op.kind, name: op.name, ...(op.id && { id: op.id }) } : op.action === 'rename' ? { name: op.name } : op.giveTo ? { giveTo: op.giveTo } : null;
   return fetchJson(`${BASE}/team${who}`, {
     method: { add: 'POST', rename: 'PATCH', delete: 'DELETE' }[op.action],
     ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),

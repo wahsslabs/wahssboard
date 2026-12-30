@@ -231,6 +231,7 @@ wahss team add person "Kim Berg"
 wahss team add agent Codex
 wahss team rename codex "Codex in the cloud"
 wahss team delete codex
+wahss team delete kim-berg --give-to codex
 ```
 
 `wahss team` lists who can take a card: the id, whether it is a person or an agent, the name, and the number of cards outside Done in all projects. The list is the same in every project, so it works in any folder, and `--project` is refused. It also says how comments that you write from there are signed. `--json` works here.
@@ -240,16 +241,18 @@ wahss team delete codex
 - **With one agent,** `wahss team rename code Codex` is enough: its comments are signed `code` and shown with the name.
 - **With several agents,** add the others. A comment is then signed with the id of the agent that writes it. Codex is recognized as `codex` and Gemini CLI as `gemini`. For any other, set `WAHSS_AGENT` to its id where it runs. An agent that is not in the list signs as `code`, and nobody can sign as a person this way. `wahss team` says what your comments are signed with.
 - **On the board,** the same names are in the settings, under All projects.
-- **The names are saved on the computer that runs the board,** in `~/.wahss/config.json`. `PLAN.md` only has the ids. A pause does not stop a change. See [the file format](format.md#people-and-agents).
+- **The names are saved on the computer that runs the board,** in `~/.wahss/config.json`. `PLAN.md` only has the ids. A pause does not stop a change, except `--give-to`. See [the file format](format.md#people-and-agents).
 - **A cloud session or another computer** does not have your names. It shows the id as text, without a warning. Add the same one there with `wahss team add agent Codex --id codex`.
 - **In a shared repository,** give each person an id of their own. `human` means whoever reads the board.
 - **The id** is made from the name: `Kim Berg` gives `kim-berg`. It never changes, also when the name does. `--id` chooses another. It is required when the name has other letters than a to z, with or without accents, or starts with a digit.
 - **`add` needs `person` or `agent`,** so that an agent is never added as a person by mistake.
 - **`rename` and `delete`** take the id or the name.
 - **`delete` is refused** while somebody has cards outside Done in any project, and the message lists them. Cards in Done and comments keep the id, see below. For `human` and `code` it only removes the name.
+- **`delete --give-to`** gives those cards to somebody else first, in all projects, and says how many they were. It takes the id or the name. There is no undo, and afterwards the board cannot tell which cards were moved.
+- **If a project cannot be written,** for example while it commits or when a card is open on the board, `--give-to` moves the cards in the others. Nobody is deleted, the message lists what remains and why, and the exit code is 1. It does not wait for a commit or a lock, not even with `--wait`. Run the same command again to take the rest.
 - **After `delete`, the cards in Done still have the id,** as history. The board and `wahss show` show the id as text, and there is nothing to correct.
 - **If cards already have the id** of somebody new, in Done or elsewhere, `add` is refused and says how many. `--id kim` gives those cards to the new one, and `add` says how many they were. For somebody else, choose another id.
-- **If a `PLAN.md` cannot be read,** its cards are not counted. `wahss team` names the project, and so do `add` and `delete`. It does not stop the change.
+- **If a `PLAN.md` cannot be read,** its cards are not counted. `wahss team` names the project, and so do `add` and `delete`. It does not stop the change, except with `--give-to`.
 - **Some words cannot be a name or an id,** since they mean something else: see [the file format](format.md#people-and-agents).
 
 ## Many changes at once
@@ -324,7 +327,7 @@ A card that is open on the board is locked, so that your text and an agent's do 
 
 | Option | Does |
 |---|---|
-| `--wait` | Waits up to 60 seconds for the lock. Waits for a pause as long as it lasts |
+| `--wait` | Waits up to 60 seconds for the lock. Waits for a pause as long as it lasts. Not with [`team delete --give-to`](#people-and-agents) |
 | `--force` | Writes past a lock that has been abandoned. Refused if the lock was renewed in the last 90 seconds |
 
 ```bash

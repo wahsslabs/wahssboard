@@ -73,7 +73,7 @@ curl -s -X POST http://127.0.0.1:5004/api/cards/my-project \
 | `GET /api/team` | | The [people and agents](#people-and-agents) |
 | `POST /api/team` | `kind`, `name`, `id` | Adds a person or an agent |
 | `PATCH /api/team/:id` | `name` | Changes the name |
-| `DELETE /api/team/:id` | | Deletes somebody who has no cards outside Done |
+| `DELETE /api/team/:id` | `giveTo` | Deletes somebody. `giveTo` gets the cards outside Done |
 | `POST /api/doc-title/:project` | `title`, `file`, `mtime` | Changes the first line of `PLAN.md` (`"file": "plan"`) or `PLAN-ARCHIVE.md` (`"archive"`) |
 | `GET /api/archive/:project` | | `PLAN-ARCHIVE.md` as it is, as `text/markdown`. Windows line endings become LF. The header `X-Wahss-Archive` has the name of the file, which is `ARCHIVE.md` in a project [from an earlier version](format.md#the-archive). `404` if there is none |
 | `GET /api/prune/:project` | | What [pruning the archive](#prune-the-archive) would remove |
@@ -207,22 +207,25 @@ The list is the same in every project. It is saved in [`~/.wahss/config.json`](f
 ```json
 {
   "team": [
-    { "id": "human", "kind": "person", "name": "Robin", "builtIn": true, "cards": 2 },
-    { "id": "code", "kind": "agent", "name": null, "builtIn": true, "cards": 5 },
-    { "id": "codex", "kind": "agent", "name": "Codex", "builtIn": false, "cards": 0 }
+    { "id": "human", "kind": "person", "name": "Robin", "builtIn": true, "cards": 2, "projects": 1 },
+    { "id": "code", "kind": "agent", "name": null, "builtIn": true, "cards": 5, "projects": 2 },
+    { "id": "codex", "kind": "agent", "name": "Codex", "builtIn": false, "cards": 0, "projects": 0 }
   ],
   "unread": []
 }
 ```
 
-`human` and `code` are always there, and `name` is `null` for one that has none. `cards` is the number of cards outside Done in all projects. `unread` names the projects whose `PLAN.md` cannot be read now, so their cards are not counted. `GET /api/projects` and `GET /api/board/:project` have the same list in `team`, without `cards`.
+`human` and `code` are always there, and `name` is `null` for one that has none. `cards` is the number of cards outside Done in all projects, and `projects` is how many projects they are in. `unread` names the projects whose `PLAN.md` cannot be read now, so their cards are not counted. `GET /api/projects` and `GET /api/board/:project` have the same list in `team`, without `cards` and `projects`.
 
 - **Add:** `{ "kind": "agent", "name": "Codex" }`. The id is made from the name, or is the one in `id`.
   `409` if cards already have the id that was made from the name. They are in `cards`. Send it as `id` to give them to the new one.
 - **Rename:** `{ "name": "Codex in the cloud" }`. The id stays.
 - **Delete:** no body. `409` lists the cards that stop it in `cards`, with `project`, `id`, `title` and `column`. `human` and `code` only lose their name.
+- **Delete, and give the cards to somebody else:** `{ "giveTo": "kim" }`, an id or a name. The cards outside Done in every project are moved first, and the answer has the numbers in `moved`: `{ "cards": 12, "projects": 3 }`.
+  If a project cannot be written now, the others are still done, and nobody is deleted. The answer is `409` with the code `team-cards-left`, what was done in `moved`, and each project that remains in `left`, with `project`, `cards`, `title`, `error`, `code` and `params`. `cards` is `null` if the plan cannot be read, and `title` is only there when one card is in the way. Send the same request again to take the rest.
+  Another error also has `moved` if cards had been moved before it.
 
-`:id` can also be the name. Encode it for the URL. The answer has the changed one in `member`, the new `team` and `unread`. When you add somebody with an `id` that cards already have, `gained` is the number of those cards in all projects, Done included. It is left out when there are none. A refusal has a `code` and its values in `params`. A pause never stops these calls.
+`:id` can also be the name. Encode it for the URL. The answer has the changed one in `member`, the new `team` and `unread`. When you add somebody with an `id` that cards already have, `gained` is the number of those cards in all projects, Done included. It is left out when there are none. A refusal has a `code` and its values in `params`. A pause only stops a `DELETE` with `giveTo`, and only in the project that is paused.
 
 A card's `assigned` is the id. A value in the form of an id is given in lower case, without a warning, also when `team` does not have it. Anything else is given as it stands, with a warning.
 
@@ -270,7 +273,7 @@ Every answer also has some of `ok`, `project`, `path`, `mtime`, `writer`, `card`
 
 A project is paused while it commits, so that nothing is written in the middle. `POST /api/pause/:project` starts a pause of `ttlSeconds` (600 if you leave it out, at most 1800) and returns `holder`, which you use to release it. The project is paused until every holder has released it or its time is out.
 
-During a pause every write to the project gets `423` with `pause`. [People and agents](#people-and-agents) are not in a project and can still be changed. A client that cannot wait sends `X-Wahss-Defer: 1` to `POST /api/apply/:project`. The change is then checked and queued, and the answer is `202` with `queueId`. **It is not saved yet.** It is saved when the pause is released, before any later change.
+During a pause every write to the project gets `423` with `pause`. [People and agents](#people-and-agents) are not in a project and can still be changed, but the cards of the paused project cannot be given to somebody else. A client that cannot wait sends `X-Wahss-Defer: 1` to `POST /api/apply/:project`. The change is then checked and queued, and the answer is `202` with `queueId`. **It is not saved yet.** It is saved when the pause is released, before any later change.
 
 `GET /api/queue/:project` shows what happened. Each entry has `queueId` and `status`:
 

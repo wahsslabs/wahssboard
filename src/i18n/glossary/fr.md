@@ -28,10 +28,12 @@ T: Trello uses the word. G: GitHub does. Without a letter it is a choice made he
 | column | la colonne | liste | G. Trello has lists, but here a list is another view of a column |
 | section header | la rubrique | en-tête, sous-titre, intertitre | It is inside a column, over a group of cards. The other words are about the page or do not fit |
 | section | la rubrique et ses cartes | section | Only where the cards matter |
+| loose card | la carte isolée | carte libre, carte orpheline | A card without a section header. Where there is room: *sans rubrique* |
 | heading (in the file) | le titre | en-tête | Say *titre de colonne* where it can be mistaken for the title of a card |
 | title (of a card) | le titre | nom, intitulé |  |
 | archive (noun, verb) | les archives, archiver | l'archive, historique | The noun is plural. G has the verb |
 | delete | supprimer | effacer, retirer |  |
+| clear (a search, a filter, a date) | effacer | supprimer | Nothing in the file goes away. *Vider* for a field of a card |
 | assignee | Responsable | assigné, destinataire | No gender. *Destinataire*, which GitHub has, is one who gets a letter |
 | unassigned | Non assignée | personne | *Personne* is also the word for a person. The gender is that of *carte* |
 | value | la valeur | priorité, prix | What the card is worth to the project. *Haute, Moyenne, Basse*, since the word is feminine |
@@ -45,6 +47,7 @@ T: Trello uses the word. G: GitHub does. Without a letter it is a choice made he
 | plan file | le fichier de plan | le plan, planning | Say `PLAN.md` when the English does |
 | file | le fichier | la file | *La file* is the queue |
 | field | le champ | propriété | G |
+| id | l'id, *les id* | identifiant, ID | The name of the field in the file is `Id`, and the word has to fit on a button. *Id* with a capital only for the line in the file |
 | queue, queued | la file d'attente, en attente | la queue |  |
 | draft | le brouillon | ébauche |  |
 | unsaved changes | modifications non enregistrées | changements non sauvegardés |  |
@@ -62,6 +65,10 @@ These words are longer than the button or label, which `_context.json` gives a l
 - `card.locked` (8): *Verrou*, not *Verrouillée*
 - `filter.priorityAll` (12): *Toute valeur*, not *Valeur : toutes*
 - `column.readOnly` (10): *lecture*, not *lecture seule*
+- `section.inputPlaceholder` (46): *valider*, not *enregistrer*. Everywhere else it is *enregistrer*
+- `panel.saveAnyway` (16): *Garder les deux*, not *Enregistrer quand même*. The card already has the same text
+- `panel.saving` (12): *En cours…*, and `status.saving` (12): *écriture…*, not *Enregistrement…*
+- `repair.show` (16): *Prévisualiser*, not *Prévisualiser la réparation*. `serverText.id-would-change` quotes the button
 
 ## Signs
 

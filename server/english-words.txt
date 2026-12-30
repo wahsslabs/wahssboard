@@ -7,7 +7,7 @@ anyway apart api append applet application applied applies apply archivable arch
 area argument arguments around array article as aside asked asks assertion assigned assignee at
 attempt attempts audio author auto automatic away back backlog backticks bad base basefont bdi bdo be
 became because become becomes been before begin beginning behind being belong belongs below bgsound bidi
-big bin blank blink block blockquote blocks board body bom boolean both br break broke broken bug
+big bin blank blink block blocked blockquote blocks board body bom boolean both br break broke broken bug
 bugs build built bullet but button by byte cache call called calls can cannot canvas caption capture card
 cards case cat cc cdn center certs cf cgi change changed changes changing characters charset chat check
 checklist checklists checkout checks choices choose chooses cite claude claudecode clear clears
@@ -27,12 +27,12 @@ exists exit exp expected expired extended extension extra fail failed false fata
 figcaption figure file files filled filters find findings finds finish finished first fit fits fixed folder follow
 follows font footer for forbidden force form format formatting forwarded found four frame frameset free fresh
 from full function gained gave gemini generic get gets getuid gi git gitdir give given gives go goes gone
-good got gt gu guess gui gzip had hand has hash have head header headers heading headings held help here hex hgroup
+good got gt gu guess gui gzip had hand happened has hash have head header headers heading headings held help here hex hgroup
 hidden high history holder hook host how hr href html http https human hyphen hyphens id identity
 ids if iframe ignorable ignore image img in included includes incomplete indented index info init inline input ins
 inside install instead instructions intended intention internal interpreted interrupted into invalid invisible
 is isindex iso issuer it item items its itself iy javascript job jose js json jsonl just jwks jwt kanban kbd keep
-keeps kept key keygen keys kickstart kim kind know label lacks lands large larger last later latest latin launch
+keeps kept key keygen keys kickstart kim kind know label labels lacks lands large larger last later latest latin launch
 launchctl launchd layout leads least leave leaves left legacy legend length lets letter letters level lf li lib
 library like limit line lines link linked list listen listening listing lists load loaded localhost
 lock locked locker locks log logged logs lone long longer longest looks loopback lose losing lost low
@@ -40,16 +40,16 @@ lower lt made mail main make malformed manifest many map mark markdown marked ma
 matched matches math matter max may mb mc mcp md me mean meaning means meant meanwhile medium mentioned menu
 menuitem merge message meta meter microsoft milliseconds misdirected missing mix mjs mm mn mode modules
 moment month months more most move moved moves ms msg mtime multicol must my name named names nav need needed
-needs neither net never new newer newest newhdr next nextid nfc nfd nfkd no nobody nobr node noembed noframes
+needs neither net never new newer newest newhdr news next nextid nfc nfd nfkd no nobody nobr node noembed noframes
 non none nor normally noscript nosniff not note nothing notices now npm null number object of off ok ol old older on
 once one oneline ones only op open opened opens operation operations ops optgroup option optional options or
 order ordinary origin original other others otherwise out outcome output outside over overridden own
-owns package panel paragraph paragraphs param parse part parts pass past paste patch path pause
+owns package panel paragraph paragraphs param parent parse part parts pass past paste patch path pause
 paused payload people per permission person picture ping pipe place places plain plaintext plan planerad
 planned plist point points policy porcelain port position possible post pre prefer prepend present preview prints
 priority process program progress project projects protected proven prune put question queue queued quot quotation quotes ran ranges
 raw rb reach read readable reads ready real rearrange reason recorded redirect ref refresh refused refuses register
-registered registry rejected rejection related release released relevant remote removal remove
+registered registry rejected rejection related release released relevant remain remote removal remove
 removed removes rename renamed renames renewed repair repaired repairs replace replaced replaces repo
 reports repository req request requested resemble reserved rest restart restarted restarting result resume
 resumed returned rev revalidate review right rm robin room row rp rs rt rtc ruby rule rules run running runs

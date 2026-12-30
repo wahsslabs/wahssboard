@@ -243,7 +243,9 @@ It starts with a hyphen, and the name is spelled with a capital first letter. It
 - **A value outside the table** is kept and shown with a warning on the card. Upper and lower case do not matter when a value is read. `Added`, `Started` and `Completed` are not checked.
 - **The same field on two lines:** the last one is read. The field cannot be changed until one of the lines is gone, and the card has a warning.
 - **A field with another name** (`- **Files:** a.ts`) is part of the card's text.
-- **A line that is almost a field** (`* **Planned:** …`, `- **planned:** …`) is not read as one, and the card has a warning.
+- **Four names are reserved** for later versions: `Parent`, `Blocked by`, `Related` and `Labels`. A line with one of them stays in the file, also when the text of the card is replaced. The board and the search do not show its value, and the card has a warning. The value is on the same line as the name. Only this exact spelling is reserved: `- **parent:** x` is a field with another name. Do not use the names for something of your own.
+- **The folder `attachments/`** beside `PLAN.md` is reserved too, for files that belong to a card: `attachments/CARD-ID/`. Nothing reads or writes it yet.
+- **A line that is almost one of the fields in the table** (`* **Planned:** …`, `- **planned:** …`) is not read as one, and the card has a warning.
 
 ## People and agents
 

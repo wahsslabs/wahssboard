@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -35,15 +35,17 @@ const reset = (team: unknown[] | null = null, text = PLAN, otherText = QUIET) =>
   writeFileSync(config, JSON.stringify(team ? { ...REST, team } : REST));
 };
 reset();
-const port = await new Promise<number>(r => {
+const freePort = () => new Promise<number>(r => {
   const probe = createServer();
   probe.listen(0, '127.0.0.1', () => { const p = (probe.address() as AddressInfo).port; probe.close(() => r(p)); });
 });
+const port = await freePort();
 const url = `http://127.0.0.1:${port}`;
 const env = { ...process.env, HOME: dir, WAHSS_URL: url, WAHSS_LOCK_FILE: join(dir, 'lock.json') };
-const server = spawn('node', [join(ROOT, 'server/index.ts')], {
-  env: { ...env, PORT: String(port), WAHSS_CONFIG: config, WAHSS_STATE_DIR: join(dir, 'state'), XPC_SERVICE_NAME: '' }, stdio: ['ignore', 'pipe', 'ignore'],
+const start = (at: string, state: string, more = {}, options: string[] = []) => spawn('node', [...options, join(ROOT, 'server/index.ts')], {
+  env: { ...env, PORT: at, WAHSS_CONFIG: config, WAHSS_STATE_DIR: join(dir, state), XPC_SERVICE_NAME: '', ...more }, stdio: ['ignore', 'pipe', 'ignore'],
 });
+const server = start(String(port), 'state');
 let log = '';
 server.stdout.setEncoding('utf8').on('data', d => { log += d; });
 // Without the variables that this test may inherit from an agent that runs it.
@@ -58,14 +60,17 @@ const wahssIn = (folder: string, as: Record<string, string>, ...args: string[]) 
   child.stderr.on('data', d => { err += d; });
   child.on('close', code => done({ code, out, err }));
 });
-const call = async (method: string, route: string, body?: unknown, headers = {}) => {
-  const res = await fetch(url + route, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+const call = async (method: string, route: string, body?: unknown, headers = {}, at = url) => {
+  const res = await fetch(at + route, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: res.status, body: await res.json() as any };
 };
 
 try {
-  const until = Date.now() + 120_000;
-  while (Date.now() < until && !(await fetch(`${url}/api/projects`).then(r => r.ok, () => false))) await new Promise(r => setTimeout(r, 50));
+  const answers = async (at: string) => {
+    const until = Date.now() + 120_000;
+    while (Date.now() < until && !(await fetch(`${at}/api/projects`).then(r => r.ok, () => false))) await new Promise(r => setTimeout(r, 50));
+  };
+  await answers(url);
 
   // ── The commands ──
   const builtIn = await wahss('team');
@@ -134,13 +139,15 @@ try {
   eq([await teamOf('P'), await teamOf('Q')], [ALL, ALL], 'GET /api/board has everybody, the same in every project');
   const projects = (await call('GET', '/api/projects')).body;
   eq([projects.team, projects.projects.some((p: any) => 'team' in p)], [ALL, false], 'GET /api/projects has everybody once');
-  eq((await call('GET', '/api/team')).body, { team: ALL.map(m => ({ ...m, cards: ['human', 'codex'].includes(m.id) ? 1 : 0 })), unread: [] }, 'GET /api/team has the number of cards too');
+  eq((await call('GET', '/api/team')).body, { team: ALL.map(m => ({ ...m, cards: ['human', 'codex'].includes(m.id) ? 1 : 0, projects: ['human', 'codex'].includes(m.id) ? 1 : 0 })), unread: [] }, 'GET /api/team has the number of cards too, and of projects with them');
   const answer = await call('POST', '/api/team', { kind: 'person', name: 'Kim' });
   const kim = { ...person('kim', 'Kim'), builtIn: false };
   eq([answer.status, answer.body], [200, { member: kim, team: [...ALL, kim], unread: [] }], 'POST /api/team answers with the new one and the list');
   eq([(await call('PATCH', '/api/team/Kim', { name: 'Kim Berg' })).body.member, (await teamOf('Q')).at(-1).name], [{ ...kim, name: 'Kim Berg' }, 'Kim Berg'], 'PATCH /api/team/:id takes the name too, and the other projects have the new name');
   eq([(await call('DELETE', '/api/team/kim')).body, saved(), file()], [{ member: { ...kim, name: 'Kim Berg' }, team: ALL, unread: [] }, NAMED, PLAN], 'DELETE /api/team/:id');
   eq([(await call('DELETE', '/api/team/constructor')).status, (await call('POST', '/api/team/P', { kind: 'agent', name: 'X' }).catch(() => ({ status: 'not JSON' }))).status], [404, 'not JSON'], 'a person and a route that do not exist');
+  reset(NAMED, PLAN.replace('** human', '** codex'));
+  eq((await call('GET', '/api/team')).body.team.map((m: any) => [m.id, m.cards, m.projects]), [['human', 0, 0], ['code', 0, 0], ['codex', 2, 1]], 'GET /api/team: two cards in the same project are in one project');
   // The rest of the file, and an entry that somebody wrote wrong by hand.
   const wrong = { id: 'Old Bot', kind: 'agent', name: '<b>' };
   reset([wrong, ...NAMED]);
@@ -155,7 +162,7 @@ try {
   reset(NAMED, FREE, inQ);
   const blocked = await call('DELETE', '/api/team/codex');
   eq([blocked.status, blocked.body.cards, saved()], [409, [{ project: 'Q', id: 'q:4', title: 'Four', column: 'doing' }], NAMED], 'I5: a card in another project stops DELETE, and is listed');
-  eq([blocked.body.code, blocked.body.params], ['team-has-cards', { id: 'codex', who: 'Codex', count: 1, cards: '\u2022 Four (Q)' }], 'and a code and the values, for the text on the board');
+  eq([blocked.body.code, blocked.body.params], ['team-has-cards', { id: 'codex', who: 'Codex', count: 1, projects: 1 }], 'and a code and the values, for the text on the board');
   const conflict = () => log.split('\n').filter(l => l.startsWith('[conflict] ')).map(l => JSON.parse(l.slice('[conflict] '.length))).findLast(l => l.path === '/api/team/codex');
   const logged = Date.now() + 20_000;
   while (Date.now() < logged && !conflict()) await new Promise(r => setTimeout(r, 20));
@@ -192,6 +199,108 @@ try {
   }
   await call('DELETE', `/api/pause/P/${ours}`);
 
+  // ── Giving the cards away ── What is left and why is in team-test.ts. Here are the files, the
+  // locks, the pauses and the queue of a real server.
+  const KIM = person('kim', 'Kim'), TWO = [...NAMED, KIM];
+  const Q_PLAN = '# Q\n\n## Doing\n\n### Four\nText\n- **Assigned:** codex\n- **Id:** q:4\n\n### Five\n- **Assigned:** codex\n- **Id:** q:5\n\n## Done\n';
+  const [P_KIM, Q_KIM] = [PLAN.replace('** codex\n- **Id:** a:2', '** kim\n- **Id:** a:2'), Q_PLAN.replaceAll('** codex', '** kim')];
+  const both = () => [file(), readFileSync(other, 'utf8')];
+  const history = () => { try { return readFileSync(join(dir, 'state', 'card-history.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch { return []; } };
+  reset(TWO, PLAN, Q_PLAN);
+  const events = history().length;
+  const gave = await wahss('team', 'delete', 'CODEX', '--give-to', 'Kim');
+  eq([gave.code, gave.out, gave.err], [0, 'deleted\tcodex\n', 'wahss: 3 cards in 2 projects now belong to Kim\n'], 'wahss team delete --give-to');
+  eq([both(), saved()], [[P_KIM, Q_KIM], [ROBIN, KIM]], 'only the assignee of the cards outside Done has changed, in both files');
+  eq(history().slice(events).map(({ ts: _ts, ...e }) => e), [['P', 'a:2', 'Two'], ['Q', 'q:4', 'Four'], ['Q', 'q:5', 'Five']].map(([project, cardId, title]) => ({ project, cardId, title, action: 'edit', writer: 'code', fields: ['assigned'] })), 'each card has it in its history');
+  eq((await call('GET', '/api/board/Q')).body.writer, 'code', 'and the board knows who wrote the file');
+  const gives = () => log.split('\n').filter(l => l.startsWith('[team] ')).map(l => JSON.parse(l.slice('[team] '.length)));
+  const shown = Date.now() + 20_000;
+  while (Date.now() < shown && gives().length < 2) await new Promise(r => setTimeout(r, 20));
+  eq(gives().map(({ ts, ...l }) => [typeof ts, l]), [['P', ['a:2']], ['Q', ['q:4', 'q:5']]].map(([project, cards]) => ['number', { event: 'give', project, from: 'codex', to: 'kim', cards }]), 'the log of the server says which cards were given away in each project, by id and without titles');
+
+  // One project is committing. The other is written, and the next try takes the rest.
+  reset(TWO, PLAN, Q_PLAN);
+  const { body: { holder: pausing } } = await call('POST', '/api/pause/Q', { ttlSeconds: 600 });
+  const partly = await wahss('team', 'delete', 'codex', '--give-to', 'kim');
+  eq([partly.code, partly.out, /codex \(Codex\) is still in the list\. Cards that were moved: 1 card in 1 project\.[^]*\n\u2022 Q is committing/.test(partly.err), both(), saved()], [1, '', true, [P_KIM, Q_PLAN], TWO], `a paused project is left, and the command says what was moved (${partly.err})`);
+  const retried = await call('DELETE', '/api/team/codex', { giveTo: 'kim' });
+  const { error: whole, ...rest } = retried.body;
+  eq([retried.status, rest], [409, { code: 'team-cards-left', params: { id: 'codex', who: 'Codex' }, moved: { cards: 0, projects: 0 }, left: [{ project: 'Q', cards: 2, error: 'Q is committing. Try again in a while', code: 'project-paused', params: { project: 'Q' } }] }], `the answer of the API, without anything that makes a client try again by itself (${whole})`);
+  await call('DELETE', `/api/pause/Q/${pausing}`);
+  const done = await call('DELETE', '/api/team/codex', { giveTo: 'kim' });
+  eq([done.status, done.body.moved, both(), saved()], [200, { cards: 2, projects: 1 }, [P_KIM, Q_KIM], [ROBIN, KIM]], 'the next try takes the rest');
+
+  // A card that is open on the board, and one that the caller has locked.
+  reset(TWO, PLAN, Q_PLAN);
+  const { lock } = (await call('POST', '/api/lock', { project: 'Q', cardId: 'q:5', locker: 'ui-1', reason: 'open' })).body;
+  const held = await call('DELETE', '/api/team/codex', { giveTo: 'kim' });
+  eq([held.status, held.body.left?.map((l: any) => [l.project, l.code, l.params]), both(), saved()], [409, [['Q', 'cards-locked', { cards: '"Five"' }]], [P_KIM, Q_PLAN], TWO], 'a locked card: nothing in its project is written');
+  eq([(await call('DELETE', '/api/team/codex', { giveTo: 'kim' }, { 'X-Wahss-Lock-Id': lock.lockId })).status, both()], [200, [P_KIM, Q_KIM]], 'the one who has the lock can');
+  await call('DELETE', `/api/lock/${lock.lockId}`);
+
+  // The list cannot be saved when the cards have been given away. `wahss` makes a 503 again by itself,
+  // and the new try would say nothing about them.
+  for (const [what, send] of [['the API', async () => { const { status, body } = await call('DELETE', '/api/team/codex', { giveTo: 'kim' }); return [status === 503 && JSON.stringify(body.moved) === '{"cards":3,"projects":2}', body.error]; }],
+    ['wahss', async () => { const { code, err } = await wahss('team', 'delete', 'codex', '--give-to', 'kim'); return [code === 1, err]; }]] as [string, () => Promise<[boolean, string]>][]) {
+    reset(TWO, PLAN, Q_PLAN);
+    chmodSync(dir, 0o555);
+    let ok, text;
+    try { [ok, text] = await send(); } finally { chmodSync(dir, 0o755); }
+    eq([ok, /could not write the project list .*\. Cards that were moved: 3 cards in 2 projects/.test(text), both(), saved()], [true, true, [P_KIM, Q_KIM], TWO], `the list cannot be saved, by ${what}: the answer says what was moved (${text})`);
+  }
+
+  // Refused before anything is written, and without `giveTo` nothing is new.
+  reset(TWO, PLAN, Q_PLAN);
+  for (const [body, status, code] of [[{ giveTo: 'Codex' }, 400, 'team-give-same'], [{ giveTo: 'stina' }, 404, 'team-unknown'], [{ giveTo: '' }, 400, undefined], [{ giveTo: 5 }, 400, undefined], [{ giveTo: null }, 409, 'team-has-cards'], [{ giveTo: 'kim', name: 'X' }, 400, undefined]] as const) {
+    const r = await call('DELETE', '/api/team/codex', body);
+    eq([r.status, r.body.code, both(), saved()], [status, code, [PLAN, Q_PLAN], TWO], `refused: DELETE with ${JSON.stringify(body)} (${r.body.error})`);
+  }
+  for (const [args, says] of [[['--give-to'], /--give-to needs a value/], [['--give-to', ''], /--give-to needs a value/], [[], /To give them to somebody: wahss team delete codex --give-to ID/]] as [string[], RegExp][]) {
+    const r = await wahss('team', 'delete', 'codex', ...args);
+    eq([r.code, says.test(r.err), both(), saved()], [1, true, [PLAN, Q_PLAN], TWO], `refused: wahss team delete codex ${args.join(' ')} (${r.err})`);
+  }
+
+  // A card for the one who is removed waits in the queue. The pause is over, and nothing but the
+  // request itself executes the queue: this server looks at it by itself only every ten minutes.
+  //
+  // The same server has another program that saves a plan at a certain moment, as the file `arm` says:
+  // `read`, right after the plan of Q was read to be changed (the first reading counts the cards), and
+  // `written`, a card for the one who is removed, in P when Q has been written.
+  {
+    const arm = join(dir, 'arm');
+    writeFileSync(join(dir, 'save.mjs'), `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
+const { openSync, closeSync, renameSync } = fs, [arm, p, q] = ${JSON.stringify([arm, path, other])};
+const armed = () => (fs.existsSync(arm) ? fs.readFileSync(arm, 'utf8') : '');
+const save = (file, from, to) => { fs.unlinkSync(arm); fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(from, to)); };
+let opened = 0, second = -1;
+fs.openSync = (file, ...more) => { const fd = openSync(file, ...more); if (file === q && armed() === 'read' && ++opened === 2) second = fd; return fd; };
+fs.closeSync = fd => { closeSync(fd); if (fd === second) { second = -1; save(q, '# Q', '# Q, saved by an editor'); } };
+fs.renameSync = (from, to) => { renameSync(from, to); if (to === q && armed() === 'written') save(p, '## Done', '### Late\\n- **Assigned:** codex\\n- **Id:** a:9\\n\\n## Done'); };
+syncBuiltinESMExports();
+`);
+    const slow = `http://127.0.0.1:${await freePort()}`;
+    const second = start(new URL(slow).port, 'state-2', { WAHSS_QUEUE_TICK_MS: '600000' }, ['--import', join(dir, 'save.mjs')]);
+    try {
+      await answers(slow);
+      reset(TWO, PLAN);
+      const paused = (await call('POST', '/api/pause/P', { ttlSeconds: 600 }, {}, slow)).body;
+      const waits = await call('POST', '/api/apply/P', { ops: [{ op: 'add', title: 'Queued', assigned: 'codex' }] }, { 'X-Wahss-Defer': '1', 'X-Wahss-Client': 'cli' }, slow);
+      await call('DELETE', `/api/pause/P/${paused.holder}`, undefined, {}, slow);
+      const before = file();
+      const r = await call('DELETE', '/api/team/codex', { giveTo: 'kim' }, {}, slow);
+      eq([waits.status, before, r.status, r.body.moved, /### Queued\n- \*\*Assigned:\*\* kim\n/.test(file()), saved()], [202, PLAN, 200, { cards: 2, projects: 1 }, true, [ROBIN, KIM]], 'a queued card is written first, and is then given away too');
+
+      reset(TWO, PLAN, Q_PLAN);
+      writeFileSync(arm, 'read');
+      const edited = await call('DELETE', '/api/team/codex', { giveTo: 'kim' }, {}, slow);
+      eq([edited.status, edited.body.left?.map((l: any) => [l.project, l.code]), both(), saved()], [409, [['Q', 'file-changed']], [P_KIM, Q_PLAN.replace('# Q', '# Q, saved by an editor')], TWO], 'what an editor saves between the reading and the write is kept');
+      reset(TWO, PLAN, Q_PLAN);
+      writeFileSync(arm, 'written');
+      const late = await call('DELETE', '/api/team/codex', { giveTo: 'kim' }, {}, slow);
+      eq([late.status, late.body.code, late.body.cards?.map((k: any) => k.id), late.body.moved, saved()], [409, 'team-has-cards', ['a:9'], { cards: 3, projects: 2 }, TWO], 'a card that comes when its project has been written stops the removal');
+    } finally { second.kill(); }
+  }
+
   // ── `chat` and `design` ── Built in before, and now added like everybody else.
   const CHAT_CARD = PLAN.replace('- **Assigned:** codex\n- **Id:** a:2', '- **Assigned:** Chat\n- **Id:** a:2');
   reset(null, CHAT_CARD);
@@ -223,12 +332,38 @@ try {
   });
   await new Promise<void>(r => { oldServer.listen(0, '127.0.0.1', () => r()); });
   try {
-    for (const args of [[], ['add', 'agent', 'Grok'], ['rename', 'human', 'Bo'], ['delete', 'codex']]) {
+    for (const args of [[], ['add', 'agent', 'Grok'], ['rename', 'human', 'Bo'], ['delete', 'codex'], ['delete', 'codex', '--give-to', 'code']]) {
       asked.length = 0;
       const r = await wahssAs({ WAHSS_URL: `http://127.0.0.1:${(oldServer.address() as AddressInfo).port}` }, 'team', ...args);
       eq([r.code, /older than wahss team\. Nothing was sent\. Restart it with: restart me/.test(r.err), asked], [1, true, ['GET /api/projects']], `an older server, wahss team ${args[0] ?? ''} (${r.err})`);
     }
   } finally { oldServer.close(); }
+  // One that has the list, but would remove without giving anything away.
+  const newer = createServer((req, res) => {
+    asked.push(`${req.method} ${req.url}`);
+    res.setHeader('Content-Type', 'application/json').end(JSON.stringify({ projects: [], team: [], writeFields: { 'team.create': ['kind', 'name', 'id'], 'team.rename': ['name'] }, restartCommand: 'restart me' }));
+  });
+  await new Promise<void>(r => { newer.listen(0, '127.0.0.1', () => r()); });
+  try {
+    asked.length = 0;
+    const r = await wahssAs({ WAHSS_URL: `http://127.0.0.1:${(newer.address() as AddressInfo).port}` }, 'team', 'delete', 'codex', '--give-to', 'code');
+    eq([r.code, /older than wahss\. Restart it with: restart me/.test(r.err), asked], [1, true, ['GET /api/projects']], `a server that does not know --give-to is asked for nothing (${r.err})`);
+  } finally { newer.close(); }
+  // The connection breaks when the cards may have been moved. Another try would only tell what that
+  // one moved, or that nobody has the name.
+  const breaks = createServer((req, res) => {
+    asked.push(`${req.method} ${req.url}`);
+    if (req.method === 'DELETE') { req.socket.destroy(); return; }
+    res.setHeader('Content-Type', 'application/json').end(JSON.stringify({ projects: [], team: [], writeFields: { 'team.delete': ['giveTo'] } }));
+  });
+  await new Promise<void>(r => { breaks.listen(0, '127.0.0.1', () => r()); });
+  try {
+    for (const [args, tries] of [[['--give-to', 'code'], 1], [[], 3]] as [string[], number][]) {
+      asked.length = 0;
+      const r = await wahssAs({ WAHSS_URL: `http://127.0.0.1:${(breaks.address() as AddressInfo).port}` }, 'team', 'delete', 'codex', ...args);
+      eq([r.code, /unknown outcome/.test(r.err), asked.filter(a => a.startsWith('DELETE')).length], [1, true, tries], `a broken connection, wahss team delete codex ${args.join(' ')} (${r.err})`);
+    }
+  } finally { breaks.close(); }
 
   // ── Who signs a comment ──
   const authors = () => [...file().matchAll(/^> - \*\*\S+ \S+ (\S+?)(?: \(edited \S+ \S+ (\S+)\))?:\*\*/gm)].map(m => m.slice(1).filter(Boolean).join('/'));

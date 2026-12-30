@@ -13,6 +13,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { parsePlan, serializePlan } from './parser.ts';
+import { RESERVED_KEYS } from './fields.ts';
 import { readTeam } from './team.ts';
 import type { Card } from './parser.ts';
 import { patchCardCore } from './patch-core.ts';
@@ -30,7 +31,7 @@ function eq(got: unknown, expected: unknown, label: string) {
 }
 
 const fileOf = (rows: string[]) => ['# P', '', '## Backlog', '', '### Card', ...rows, '- **Id:** x1', '', '### Next', 'n', '- **Id:** n1', '', '## Doing', '', '## Done', ''].join('\n');
-const cardOf = (text: string): Card => parsePlan(text).columns.flatMap(c => c.cards)[0];
+const cardOf = (text: string): Card => { const all = parsePlan(text).columns.flatMap(c => c.cards); return all.find(c => c.id === 'x1') ?? all[0]; };
 const read = (...rows: string[]) => cardOf(fileOf(rows));
 // `text` is the card's text, `md` whether it is Markdown, `items` the items as `[x]2 text`:
 // the box, the depth and the text.
@@ -263,6 +264,7 @@ const WHOLE: Whole[] = [
   ['a field line', ['T', 'U'], 'T\n- **Type:** bug', 'markdown-field-line'],
   ['an indented field line', ['T', 'U'], 'T\n  - **Id:** z', 'markdown-field-line'],
   ['a Swedish field line', ['T', 'U'], 'T\n- **Typ:** bug', 'markdown-field-line'],
+  ['a line with a reserved name', ['T', 'U'], 'T\n- **Blocked by:** x', 'markdown-reserved-line'],
   ['an HTML comment that is never closed', ['T', 'U'], 'T\n<!-- x', 'markdown-not-readable'],
   ['an HTML comment at the end is not shown again', ['T', 'U'], 'T\nU\n<!-- x\ny -->', ['T', 'U', '<!-- x', 'y -->'], 1],
   // Clearing, and a card that changes form.
@@ -290,6 +292,46 @@ for (const [name, before, markdown, after, notices = 0] of WHOLE) {
   eq(r.ok ? r.out : r.code ?? r.error, Array.isArray(after) ? wrap(after) : after, `markdown ${name}`);
   if (r.ok) eq(r.notices.length, notices, `markdown ${name}: notice`);
 }
+// ── Names that are reserved for a later version (RESERVED_KEYS) ──
+// The lines are not text and not in use, so no change of the card may take them away.
+const RESERVED = RESERVED_KEYS.map((key, i) => `- **${key}:** value ${i}`);
+eq(RESERVED_KEYS, ['Parent', 'Blocked by', 'Related', 'Labels'], 'reserved: the names in format.md');
+const reservedIn = (out: string) => out.split('\n').filter(line => RESERVED.includes(line));
+const RESERVED_CARDS = {
+  'one line of text': ['T', '- [ ] a', ...RESERVED, '- **Type:** bug', '- **Size:** S', NOTE],
+  'several lines of text': ['T', RESERVED[0], '', 'U', '- [ ] a', ...RESERVED.slice(1), '- **Type:** bug', '- **Size:** S', NOTE],
+};
+for (const [kind, rows] of Object.entries(RESERVED_CARDS)) {
+  const card = parsePlan(fileOf(rows)).columns[0].cards[0];
+  eq(`${card.description}${card.markdown ?? ''}`.includes('value'), false, `reserved, ${kind}: the values are not shown as text`);
+  eq(card.markdown === null, kind === 'one line of text', `reserved, ${kind}: the lines do not decide how the text is edited`);
+  eq(card.warningCodes, RESERVED_KEYS.map(field => ({ code: 'warn-field-reserved', params: { field } })), `reserved, ${kind}: the card says that they are there`);
+  const changes: Record<string, Record<string, unknown>> = {
+    title: { title: 'New' }, 'text added after': { appendBody: 'x' }, 'text added before': { prependBody: 'x' },
+    'the whole text': { markdown: 'New\n\ntext\n- [x] b' }, 'the text cleared': { markdown: '' },
+    'a field changed': { type: 'task' }, 'a field removed': { size: null }, 'a field added': { planned: '2030-01-02' },
+    'moved to Done': { column: 'done' }, 'an item ticked': { itemKey: A, itemDone: true }, 'an item changed': { itemKey: A, item: 'b' },
+    'an item added': { item: 'b' }, 'the item deleted': { deleteItem: A },
+    ...(card.markdown === null ? { 'the line of text': { description: 'New' } } : {}),
+  };
+  for (const [what, body] of Object.entries(changes)) {
+    const r = patch(fileOf(rows), body);
+    eq(r.ok ? reservedIn(r.out) : r.error, RESERVED, `reserved, ${kind}: ${what}`);
+    eq(r.ok && r.out !== fileOf(rows), true, `reserved, ${kind}: ${what}, and the card did change`);
+  }
+}
+eq(parsePlan(patch(fileOf(RESERVED_CARDS['one line of text']), { column: 'done' }).out).columns.find(col => col.id === 'done')?.cards.length, 1, 'reserved: the card is in Done');
+// Back from Done: the server takes Completed away there, and nothing else.
+const inDone = patch(fileOf(RESERVED_CARDS['one line of text']), { column: 'done' }).out;
+const back = patch(inDone, { column: 'backlog' }).out;
+eq([reservedIn(back), /Completed/.test(inDone), /Completed/.test(back)], [RESERVED, true, false], 'reserved: moved to Done and back');
+eq(shape(read('T', '', 'U', '- **parent:** x')).text, 'T\n\nU\n- **parent:** x', 'reserved: another spelling is an ordinary line, and is shown');
+for (const key of RESERVED_KEYS) {
+  eq(parsePlan(fileOf(['T', `- **${key}:**`])).columns[0].cards[0].warningCodes, [{ code: 'warn-field-reserved', params: { field: key } }], `reserved: ${key} without a value has the warning too`);
+  eq(patch(fileOf(['T', 'U']), { markdown: `T\n- **${key}:** x` }).code, 'markdown-reserved-line', `reserved: ${key} in a new text is refused`);
+}
+eq(parsePlan(fileOf(['T', '- **parent:** x', '- **Relates:** y', '<!--', '- **Parent:** z', '-->', '- **Size:** S'])).columns[0].cards[0].warningCodes, [], 'reserved: another spelling, another name and a line in an HTML comment are as before');
+
 eq(patch(fileOf(['T', '- [ ] a', '- **Files:** a.ts']), { markdown: 'U' }).notices, ['these lines on the card were not in the new text, and are gone: - [ ] a | - **Files:** a.ts'], 'markdown: the notice names the lines');
 eq(patch(fileOf(['T', '- [ ] a', '- **Files:** a.ts']), { markdown: 'U\n- [x] a' }).notices, ['these lines on the card were not in the new text, and are gone: - **Files:** a.ts'], 'markdown: an item that was only ticked has not disappeared');
 eq(patch(fileOf(['T', 'U']), { markdown: 'T\n- **Typ:** bug' }).error.includes('- **Typ:** bug'), true, 'markdown: the error names the line');

@@ -57,7 +57,7 @@ import type { DragPreview } from '../lib/sectionDrag.ts';
 import { dropPlace, type DropPlace } from '../lib/columnDrop.ts';
 import { dropAgain } from '../lib/dropAgain.ts';
 import { useColumnUiState } from '../lib/useColumnUiState.ts';
-import { agentName, readTeam, lastWriterOf, teamErrorText, type TeamOp } from '../lib/team.ts';
+import { agentName, nameOf, readTeam, lastWriterOf, teamErrorText, type TeamOp } from '../lib/team.ts';
 import { assignedForNew } from '../lib/assigned.ts';
 import type { LastWriter } from '../lib/team.ts';
 import { t, tn, rich } from '../lib/i18n.ts';
@@ -900,13 +900,22 @@ export default function Board({
     setFocusAfterDialog({ columnId });
   }
 
-  // A change of the people and agents, in every project. PLAN.md is not written. Rejected with a
-  // finished text and the server's `code`, after the list has been read again: somebody may be gone.
+  // A change of the people and agents, in every project. PLAN.md is only written when somebody is
+  // removed and gives their cards away. Rejected with a finished text, the server's `code` and how many
+  // cards everybody has (`counts`), after the list has been read again: somebody may be gone.
   async function handleTeamOp(op: TeamOp, signal?: AbortSignal): Promise<void> {
+    const gives = op.action === 'delete' && !!op.giveTo;
+    // Some of the cards may have been moved also when the answer is an error.
+    const rereadIfGiven = async () => {
+      const fresh = gives ? await getBoard(projectName).catch(() => null) : null;
+      if (fresh) showLoaded(fresh);
+    };
     try {
       const answer = await changeTeam(op, signal);
       showTeam(answer);
+      await rereadIfGiven();
       const notices = [
+        ...(gives && answer.moved?.cards ? [tn('team.given', answer.moved.cards, { to: nameOf(readTeam(answer.team).get(op.giveTo!)!), name: nameOf(op.member) })] : []),
         ...(answer.gained ? [tn('team.gained', answer.gained, { id: answer.member.id })] : []),
         ...(op.action !== 'rename' && !answer.member.builtIn && answer.unread?.length ? [t('team.unread', { projects: answer.unread.join(', '), id: answer.member.id })] : []),
       ];
@@ -914,7 +923,8 @@ export default function Board({
     } catch (e: any) {
       const fresh = await getTeam().catch(() => null);
       if (fresh) showTeam(fresh);
-      throw Object.assign(new Error(teamErrorText(e, readTeam((fresh ?? boardRef.current)?.team))), { code: e.body?.code });
+      await rereadIfGiven();
+      throw Object.assign(new Error(teamErrorText(e, readTeam((fresh ?? boardRef.current)?.team), gives)), { code: e.body?.code, counts: fresh?.team });
     }
   }
   function showTeam({ team: list }: { team: Member[] }) {

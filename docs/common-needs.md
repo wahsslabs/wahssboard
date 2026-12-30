@@ -49,12 +49,12 @@ Move the card to Waiting and write what it waits for. A new plan does not have t
 ```bash
 wahss column add "Waiting" --before doing
 wahss move pay-by-invoice waiting
-wahss edit pay-by-invoice --append-body "Blocked by: Pay by card"
+wahss edit pay-by-invoice --append-body "Waits for: Pay by card"
 wahss edit pay-by-invoice --planned 2030-03-04
-wahss search "Blocked by"
+wahss search "Waits for"
 ```
 
-The last line finds every card that is blocked, if you always write it the same way.
+The last line finds every card that waits for another, if you always write it the same way.
 
 ## A link to another card
 
@@ -62,7 +62,7 @@ Write the title or the id of the other card in the text. `wahss search` and the 
 
 ## Pictures and files
 
-Put the file in a folder in the project, such as `attachments/`, and write the path on the card: "The error: attachments/payment-error.png". The agent can open the file, and it goes with the project in git. The board shows the path, not the picture.
+Put the file in a folder in the project, such as `docs/images/`, and write the path on the card: "The error: docs/images/payment-error.png". The agent can open the file, and it goes with the project in git. The board shows the path, not the picture.
 
 Films and other big files make a git repository slow to clone, and they stay in its history. Keep them somewhere else and write the address on the card.
 

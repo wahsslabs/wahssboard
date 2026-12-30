@@ -13,7 +13,7 @@
 //
 // No React here. The context that carries the team is in lib/useTeam.ts.
 import type { Member } from '../../server/team.ts';
-import { t, getLanguage } from './i18n.ts';
+import { t, tn, getLanguage } from './i18n.ts';
 import { serverError } from './serverText.ts';
 
 export type TeamMember = { id: string; kind: Member['kind']; name: string | null; icon: string; builtIn: boolean };
@@ -84,7 +84,18 @@ export function genitive(name: string) {
 export type TeamOp =
   | { action: 'add'; kind: Member['kind']; name: string; id?: string }
   | { action: 'rename'; member: TeamMember; name: string }
-  | { action: 'delete'; member: TeamMember };
+  // `giveTo`: the id of the one who gets the cards outside Done.
+  | { action: 'delete'; member: TeamMember; giveTo?: string };
+
+/** How many cards somebody has outside Done, and in how many projects. */
+export type OpenCards = { cards: number; projects: number };
+
+/** The numbers in the answer of `GET /api/team`. null when it does not have them: an older server, and
+    then the cards cannot be given away either. */
+export function openCardsOf(list: unknown, id: string): OpenCards | null {
+  const m = Array.isArray(list) ? list.find(x => x?.id === id) : null;
+  return typeof m?.cards === 'number' && typeof m.projects === 'number' ? { cards: m.cards, projects: m.projects } : null;
+}
 
 /** What a changed name means. null: nothing. An empty name on a built-in one takes its name away, so
     that it has its usual name again. */
@@ -95,13 +106,22 @@ export function renameOp(member: TeamMember, text: string): TeamOp | null {
 }
 
 /** Why the change was refused, as a sentence. The server's texts start in lower case and have no
-    full stop. */
-export function teamErrorText(err: { status?: number; body?: any; message?: string }, team: Team): string {
-  if (err.status === undefined) return t('columnForm.noServer');
+    full stop. `gives`: cards were on their way to somebody else, and may have been moved. */
+export function teamErrorText(err: { status?: number; body?: any; message?: string }, team: Team, gives = false): string {
+  if (err.status === undefined) return t(gives ? 'team.noAnswer' : 'columnForm.noServer');
   const params = err.body?.params;
   // The server has only the id of a built-in one without a name.
   const member = knownMember(team, params?.id ?? '');
   const text = serverError(member && params.who === params.id ? { ...err.body, params: { ...params, who: nameOf(member) } } : err.body);
   if (typeof err.body?.code !== 'string' || !text) return t('error.withContext', { context: t('columnForm.failed'), message: text || err.message || String(err.status) });
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+  // Cards that were given away before the error came. The text of the server, above, says it itself.
+  const cards = err.body.moved?.cards;
+  const moved = cards ? ` ${tn('team.moved', cards)}` : '';
+  const sentence = `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+  if (err.body.code !== 'team-cards-left') return `${sentence}.${moved}`;
+  // One line for each project, with the card when one of them is in the way. Some reasons have the
+  // name of the project already.
+  const rows = (Array.isArray(err.body.left) ? err.body.left : []).map((l: any) => l.params?.project === l.project ? `• ${serverError(l)}` :
+    t('team.leftRow', { project: l.title === undefined ? l.project : `${l.project} – ${l.title}`, reason: serverError(l) }));
+  return [sentence, ...rows].join('\n');
 }

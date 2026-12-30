@@ -11,6 +11,7 @@ import { editedMark } from './card-comments.ts';
 import { localMinuteString } from './board-rules.ts';
 import { writerFromReq } from './card-history.ts';
 import { signingAgent } from './team.ts';
+import { RESERVED_KEYS, splitFieldLine } from './fields.ts';
 import { message } from './messages.ts';
 import { stringTypeError } from './write-fields.ts';
 import type { CoreFail } from './create-card.ts';
@@ -153,7 +154,7 @@ export function newMarkdown(body: Record<string, any>, card: Pick<Card, 'markdow
 // which other lines disappeared with it.
 export function writeMarkdown(raw: string, markdown: string, shown: boolean): CoreFail | { ok: true; raw: string; notices: string[]; } {
   const r = setMarkdownInRaw(raw, markdown);
-  if (!r.ok) return { ok: false, status: 400, ...(r.reason === 'field-line' ? message('markdown-field-line', { line: r.line.trim() }) : message('markdown-not-readable')) };
+  if (!r.ok) return { ok: false, status: 400, ...(r.reason === 'field-line' ? message(RESERVED_KEYS.includes(splitFieldLine(r.line)?.rawKey.trim() ?? '') ? 'markdown-reserved-line' : 'markdown-field-line', { line: r.line.trim() }) : message('markdown-not-readable')) };
   const lines = raw.split('\n');
   const { items, shown: rows, kinds } = bodyRows(lines);
   const content = (line: string) => parseItemLine(line)?.text ?? line.trim();

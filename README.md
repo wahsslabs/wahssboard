@@ -331,7 +331,7 @@ npm test
 
 How to run all checks, and what is accepted: [CONTRIBUTING.md](CONTRIBUTING.md).
 
-The board is available in English and Swedish. It follows the browser, and you can choose in the settings. The command line, the MCP server and the documentation are in English. Your cards can be in any language.
+The board is available in English, German, French, Spanish and Swedish. It follows the browser, and you can choose in the settings. The command line, the MCP server and the documentation are in English. Your cards can be in any language.
 
 ## License
 

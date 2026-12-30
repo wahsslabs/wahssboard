@@ -40,6 +40,9 @@ export type PluralKey = Paths<typeof en, EnglishPlural>;
 type Texts = Record<keyof typeof en, unknown>;
 const FILES: Record<Exclude<Language, 'en'>, () => Promise<{ default: Translation<typeof en> }>> = {
   sv: () => import('../i18n/sv.json', { with: { type: 'json' } }),
+  de: () => import('../i18n/de.json', { with: { type: 'json' } }),
+  fr: () => import('../i18n/fr.json', { with: { type: 'json' } }),
+  es: () => import('../i18n/es.json', { with: { type: 'json' } }),
 };
 
 const texts: Partial<Record<Language, Texts>> = { en };

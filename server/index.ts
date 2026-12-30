@@ -9,8 +9,9 @@ import { loadConfig, findProject, expandPath, registerProject, saveTeam, Registr
 import { parsePlan, serializePlan, normalizeLineEndings, columnDef, PlanParseError } from './parser.ts';
 import { addColumn, renameColumn, deleteColumn, firstTextLine } from './column-ops.ts';
 import { readTeam } from './team.ts';
-import { addMember, deleteMember, renameMember } from './team-ops.ts';
+import { addMember, deleteMember, projectsOf, renameMember } from './team-ops.ts';
 import type { AssignedCard, TeamOpDone, TeamOpFail } from './team-ops.ts';
+import { deleteAndGive, movedText } from './team-give.ts';
 import { ALLOWED_HTML_TAGS } from './html-sanitize.ts';
 import { patchCardCore, takenNotice } from './patch-core.ts';
 import { bypassesLock, cardToHeading, commentStamp } from './card-changes.ts';
@@ -573,7 +574,8 @@ router.use((req, res, next) => {
 // `/api/<resource>/<project>…` reaches a route: it gets 423, or is queued. It does not list the
 // routes that write, so a new one is covered without anybody thinking of it. Only the pause
 // itself is exempt, and the people and agents, who are not in a project: `/api/team/codex` is not
-// the project "codex". Reading always works. The paths of the locks have a lock id and never a
+// the project "codex". Removing somebody can write in every project, and team-give.ts then checks the
+// pause and the queue of each. Reading always works. The paths of the locks have a lock id and never a
 // project.
 //
 // When the project is NOT paused, the queue is executed before the request goes on, so that a
@@ -1545,17 +1547,24 @@ router.delete('/api/columns/:project/:columnId', (req, res) => {
 });
 
 // The people and agents (team.ts), the same in every project. They are in config.json and not in a
-// plan, so a paused project does not stop a change. From the reading to the write everything is
-// synchronous, so no other request can write in between.
+// plan, so a paused project does not stop a change. The exception is DELETE with `giveTo`, which
+// writes the plans (team-give.ts). From the reading to the write everything is synchronous, so no
+// other request can write in between.
 router.get('/api/team', (_req, res) => {
   const { cards, unread } = assignedCards();
   const open = cards.filter(k => k.column !== 'done');
-  // `cards`: how many somebody has outside Done, in all projects.
-  res.json({ team: currentTeam().map(m => ({ ...m, cards: open.filter(k => k.assigned === m.id).length })), unread });
+  // `cards`: how many somebody has outside Done, in all projects. `projects`: in how many projects.
+  res.json({
+    team: currentTeam().map(m => {
+      const theirs = open.filter(k => k.assigned === m.id);
+      return { ...m, cards: theirs.length, projects: projectsOf(theirs) };
+    }),
+    unread,
+  });
 });
 
 // Every card with an assignee, in all projects. `unread` are the projects whose plan cannot be read
-// now. They never stop a change, but the answer has them.
+// now. They only stop a change that gives cards away, and the answer has them.
 function assignedCards(): { cards: AssignedCard[]; unread: string[]; } {
   const cards: AssignedCard[] = [];
   const unread: string[] = [];
@@ -1573,9 +1582,16 @@ function assignedCards(): { cards: AssignedCard[]; unread: string[]; } {
 
 // The work and its checks are in team-ops.ts. `:id` can also be the name.
 function sendTeam(res: Response, r: TeamOpFail | TeamOpDone, unread: string[] = []) {
-  if (!r.ok) return res.status(r.status).json({ ...errorBody(r), ...(r.cards ? { cards: r.cards } : {}) });
-  saveTeam(r.entries);
-  res.json({ member: r.member, team: readTeam(r.entries), unread, ...(r.gained ? { gained: r.gained } : {}) });
+  if (!r.ok) {
+    const { cards, moved, left } = r;
+    return res.status(r.status).json({ ...errorBody(r), ...(cards && { cards }), ...(moved && { moved }), ...(left && { left }) });
+  }
+  try { saveTeam(r.entries); } catch (e) {
+    // The cards have been given away, but nobody is deleted.
+    if (!r.moved?.cards || !(e instanceof RegistryError)) throw e;
+    return res.status(503).json({ ...errorBody(e.coded), error: `${e.coded.error}. ${movedText(r.moved)}, and nobody was deleted`, moved: r.moved });
+  }
+  res.json({ member: r.member, team: readTeam(r.entries), unread, ...(r.gained ? { gained: r.gained } : {}), ...(r.moved && { moved: r.moved }) });
 }
 router.post('/api/team', (req, res) => {
   if (rejectUnknownFields(req, res, 'team.create')) return;
@@ -1587,8 +1603,30 @@ router.patch('/api/team/:id', (req, res) => {
   sendTeam(res, renameMember(loadConfig().team ?? [], req.params.id, (req.body || {}).name));
 });
 router.delete('/api/team/:id', (req, res) => {
-  const { cards, unread } = assignedCards();
-  sendTeam(res, deleteMember(loadConfig().team ?? [], req.params.id, cards), unread);
+  if (rejectUnknownFields(req, res, 'team.delete')) return;
+  const { projects, team = [] } = loadConfig();
+  const { giveTo } = req.body || {};
+  let { cards, unread } = assignedCards();
+  if (giveTo === undefined || giveTo === null) return sendTeam(res, deleteMember(team, req.params.id, cards), unread);
+  const r = deleteAndGive(team, req.params.id, giveTo, projects.map(({ name, path }) => ({ name, path: expandPath(path) })), {
+    isPaused: name => Boolean(activePause(name)),
+    drain: name => writeQueue.drain(name),
+    read: readProjectVersion,
+    // Afterwards nothing else tells which cards somebody had. Only ids, no titles.
+    log: line => console.log('[team] ' + JSON.stringify({ ts: Date.now(), event: 'give', ...line })),
+    replace: replaceProjectFile,
+    isLocked: (name, cardId) => checkCardLocked(req, name, cardId) !== null,
+    written(name, path, given) {
+      const writer = writerFromReq(req);
+      for (const { id, title } of given) appendEvent({ project: name, cardId: id, title, action: 'edit', writer, fields: ['assigned'] });
+      finishWrite(path, name, req);
+    },
+    cards() {
+      ({ cards, unread } = assignedCards());
+      return cards;
+    },
+  });
+  sendTeam(res, r, unread);
 });
 
 // Creates a missing PLAN.md for a project in the list (bootstrap-plan.ts). An existing file

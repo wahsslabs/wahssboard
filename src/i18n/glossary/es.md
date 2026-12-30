@@ -40,6 +40,7 @@ T: Trello uses the word. G: GitHub does. Without a letter it is a choice made he
 | type | el tipo | clase | *Story, Tarea, Bug* |
 | planned | Prevista | vencimiento | It is not a deadline |
 | lock, locked | el bloqueo, bloqueada | candado, cerrada | The word is also used for work that cannot go on, so say by whom where there is room: *Bloqueada por {name}* |
+| override (a lock) | anular el bloqueo | forzar el bloqueo | *Forzar el bloqueo* can be read as putting the lock on. The button that saves over a lock is still *Forzar* |
 | checklist, item | la checklist, el elemento | lista de verificación, punto | Short, and known from other boards |
 | comment | el comentario, comentar | nota, observación |  |
 | repair | reparar, la reparación | corregir, arreglar | It gives cards the id that they lack, nothing more |
@@ -54,6 +55,10 @@ T: Trello uses the word. G: GitHub does. Without a letter it is a choice made he
 | settings | Configuración | ajustes, preferencias |  |
 | computer, phone | el equipo, el teléfono | ordenador, computadora, móvil, celular | The usual words differ between Spain and America |
 | is committing | está haciendo un commit | confirmando, comprometiendo | *El commit*, plural *los commits* |
+| add | añadir | agregar, sumar | One word all through. *Agregar* is usual in America, but *añadir* is understood everywhere |
+| id | el id, plural *los id* | ID, identificador | The field in the file is `Id`. The plural has no ending, so the word looks as in the file |
+| human (assignee) | Persona | humano | No gender. The value in the file is still `human` |
+| clear (search, filter) | limpiar | borrar, eliminar | Nothing is deleted |
 | Nothing was saved | No se ha guardado nada |  | A promise: always the same words |
 
 ## Where there is little room
@@ -61,7 +66,10 @@ T: Trello uses the word. G: GitHub does. Without a letter it is a choice made he
 These words are longer than the button or label, which `_context.json` gives a length:
 
 - `card.locked` (8): *Bloqueo*, not *Bloqueada*
+- `card.pending` (22): *se guarda tras commit*, not *se guarda tras el commit*, and not *pendiente del commit*, which can be read as being about the card and not the change
 - `column.readOnly` (10): *solo leer*, not *solo lectura*
+- `insert.header` (18) and `list.header` (8): *Sección*, not *Título de sección*
+- `panel.saveAsNew` (16): *Guardar aparte*, not *Guardar como nuevo*
 
 ## Signs
 

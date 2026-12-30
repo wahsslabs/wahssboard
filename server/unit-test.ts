@@ -2236,6 +2236,7 @@ import { WRITE_FIELDS, LEGACY_SERVER_FIELDS, REMOVED_ENDPOINTS, unknownWriteFiel
     'columns.rename': ['name', 'mtime'],
     'team.create': ['kind', 'name', 'id'],
     'team.rename': ['name'],
+    'team.delete': ['giveTo'],
     'pause.create': ['ttlSeconds', 'holder'],
     'doc.title': ['title', 'file', 'mtime'],
     'plan.create': [],

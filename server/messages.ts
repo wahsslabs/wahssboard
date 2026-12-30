@@ -36,6 +36,7 @@ const TEXTS = {
   'registry-invalid': 'the project list {path} is not valid: {reason}',
   // Several writers at the same time
   'file-changed': 'the file changed at the same time',
+  'plan-not-saved': 'PLAN.md could not be saved: {reason}',
   'project-paused': '{project} is committing. Try again in a while',
   'queue-not-saved': 'the queue for {project} could not be saved, so nothing was saved. Queued changes are written before newer ones. Try again in a while',
   'card-locked': 'the card is locked',
@@ -59,6 +60,7 @@ const TEXTS = {
   'card-id-shared': '"{title}" shares its title or its id with another card in PLAN.md, so the change could reach the wrong one. Nothing was saved. Give each card its own id first, with wahss repair --write or the repair message on the board',
   'markdown-changed': 'the text of this card has changed since you read it. Nothing was saved. Read the card again, and make your change in the new text',
   'markdown-field-line': 'this line in the text would become a field of the card: {line}. Nothing was saved. Change the field instead, or write the line in another way',
+  'markdown-reserved-line': 'the name in this line is reserved for a later version: {line}. Nothing was saved. Use another name, or write the line without it',
   'markdown-not-readable': 'the text opens or closes an HTML comment so that other lines of the card would be hidden or shown. Nothing was saved. Close the comment in the text',
   'card-to-heading': 'without text and fields this card would become a section heading. Nothing was saved. Give it a text or a field first, or delete the card',
   'field-twice': '{field} is on {count} lines in this card. The last one is read but the first one would be changed. Nothing was saved. Remove the extra line in PLAN.md, or clear the field',
@@ -94,7 +96,10 @@ const TEXTS = {
   'team-unknown': '{who} is no longer in the list. Nothing was saved',
   'team-name-same': '{who} already has that name',
   'team-no-name': '{who} has no name to remove',
-  'team-has-cards': '{who} cannot be removed yet. These cards are assigned to {who}:\n{cards}\nOpen each card, choose another assignee, and try again',
+  'team-has-cards': '{who} still has open cards: {count}. Choose who gets them',
+  'team-give-same': 'the cards cannot go to the one being removed',
+  // The board and the command line write the projects under it, one on each line.
+  'team-cards-left': '{who} is still in the list. These projects remain:',
   // Settings, restart and repair
   'done-keep-invalid': 'doneKeep must be one of {choices} (got {value})',
   'restart-not-service': 'the server does not run as a service that the board can restart. Restart it where you started it',
@@ -115,7 +120,8 @@ const TEXTS = {
   'warn-comment-open': 'an HTML comment is never closed, so everything after it is hidden, fields too',
   'warn-field-bullet': 'the line "{key}" starts with the wrong list mark. A field starts with a hyphen: - **{field}:**',
   'warn-field-spelling': 'the line "{key}" is not read as the field {field}. Write it like this: - **{field}:**',
-  'warn-title-emoji': 'the title has a priority emoji. The board shows the value already',
+  'warn-field-reserved': 'the line "{field}" is kept in PLAN.md but not shown. The name is reserved for a later version',
+  'warn-title-emoji': 'the title has an emoji for the value. The board shows the value already',
   'warn-value-extra': 'the value "{value}" has more than the word. Write only "{word}" and put the rest in the text',
   'warn-value': 'unknown value "{value}". Allowed: {allowed}',
   'warn-type': 'unknown type "{value}". Allowed: {allowed}',

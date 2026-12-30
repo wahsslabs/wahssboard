@@ -299,6 +299,12 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
 }
 .toolbar-menu-pad { padding: 0 12px 6px; }
 .toolbar-menu-pad.row { display: flex; gap: 6px; }
+/* The text is larger on a touch screen. Two lists that are too long for one row, in some
+   languages, get a row each. */
+@media (pointer: coarse) {
+  .toolbar-menu-pad.row { flex-wrap: wrap; gap: 6px 4px; }
+  .toolbar-menu-pad.row .toolbar-select { flex: 1 1 calc(50% - 2px); min-width: max-content; }
+}
 /* "Clear filters" in the menu. */
 .toolbar-clear {
   width: 100%;
@@ -394,6 +400,8 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1;
 }
 /* A long label in another language must not push the list out of the menu. */
 .settings-row .toolbar-select { flex-shrink: 1; min-width: 0; }
+/* A list is as wide as its longest choice, and the label takes two rows instead. */
+.settings-row select.toolbar-select { flex-shrink: 0; max-width: 65%; }
 .settings-board-name { width: 132px; }
 @media (pointer: coarse) { .settings-menu.typed-in { max-height: 44dvh; } }
 /* A name in the settings. The text is written, so it has the size of the rows. */

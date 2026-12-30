@@ -11,6 +11,7 @@
 //   I5  Nobody who has cards outside Done can be removed, in any project.
 //   I6  Nobody silently gets the cards of somebody else.
 //   I7  No agent signs as a person.
+//   I8  Nobody is removed while a project has cards for them that could not be given away.
 import { parseCommentLine } from './card-comments.ts';
 import { CLIENT_WRITERS } from './card-history.ts';
 import { createCardCore } from './create-card.ts';
@@ -20,8 +21,11 @@ import type { Card } from './parser.ts';
 import { patchCardCore } from './patch-core.ts';
 import { repairPlanText } from './repair-ids.ts';
 import { assigneeId, idFromName, MCP_WRITER, nameProblem, readTeam, signingAgent } from './team.ts';
-import { addMember, deleteMember, renameMember } from './team-ops.ts';
+import { addMember, deleteMember, reassignOpenCards, renameMember } from './team-ops.ts';
+import { deleteAndGive } from './team-give.ts';
+import { ProjectFileError } from './project-file.ts';
 import type { AssignedCard, TeamOpDone, TeamOpFail } from './team-ops.ts';
+import type { ReadVersion } from './project-file.ts';
 
 let failed = 0, passed = 0;
 function eq(got: unknown, expected: unknown, label: string) {
@@ -45,6 +49,45 @@ const out = (r: Result) => (r.ok ? r.entries : `${r.status} ${r.error}`);
 const refused = (r: Result, status: number, says: RegExp, label: string) => eq([r.ok ? 'done' : r.status, r.ok ? '' : says.test(r.error)], [status, true], `${label} (${r.error})`);
 const cardOf = (assigned: string, column = 'backlog', project = 'P'): AssignedCard => ({ project, id: 'a:1', title: 'Card', column, assigned });
 
+// A world of plans in memory, for `deleteAndGive`. Each project's path is its name.
+type Over = { isPaused?: (project: string) => boolean; drain?: (project: string) => boolean; isLocked?: (project: string, id: string) => boolean; unreadable?: string; savedDuring?: string; full?: string; notNoted?: string; late?: AssignedCard; };
+function give(who: unknown, giveTo: unknown, plans: Record<string, string | null>, { unreadable, savedDuring, full, notNoted, late, ...over }: Over = {}) {
+  const files = { ...plans };
+  const writes: string[] = [], logged: string[] = [], log: string[] = [];
+  const run = (): Result => deleteAndGive(LIST, who, giveTo, Object.keys(plans).map(name => ({ name, path: name })), {
+    isPaused: () => false, drain: () => true, isLocked: () => false, ...over,
+    read(path) {
+      if (path === unreadable) throw new ProjectFileError(message('file-unreadable', { path: 'PLAN.md', reason: 'EACCES' }));
+      const text = files[path];
+      if (path === savedDuring) files[path] = `${text}saved\n`;
+      return text === null ? null : { text } as ReadVersion;
+    },
+    log({ project, from, to, cards }) { log.push(`${project} ${from} ${to} ${cards} ${writes.includes(project)}`); },
+    replace(path, text, was) {
+      if (path === full) throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
+      if (was?.text !== files[path]) throw new ProjectFileError(message('file-changed'), 409, 1);
+      files[path] = text;
+      writes.push(path);
+    },
+    written(project, _path, cards) {
+      if (project === notNoted) throw new Error('the file is gone');
+      logged.push(`${project} ${cards.length}`);
+    },
+    // A plan that cannot be read is left out, as in index.ts.
+    cards: () => [...Object.entries(files).flatMap(([project, text]) => {
+      try {
+        return parsePlan(text!).columns.flatMap(c => c.cards.flatMap(k => (k.assigned === null ? [] : [{ project, id: k.id, title: k.title, column: c.id, assigned: k.assigned }])));
+      } catch { return []; }
+    }), ...(late ? [late] : [])],
+  });
+  let r: Result;
+  // What the log of the server gets.
+  const errors: string[] = [], { error } = console;
+  console.error = (...args: unknown[]) => { errors.push(args.map(String).join(' ')); };
+  try { r = run(); } catch (e) { r = { ok: false, status: 500, error: `it threw: ${(e as Error).message}` }; } finally { console.error = error; }
+  return { r, files, writes, logged, log, errors };
+}
+
 /** A plan with one card that is assigned to `who`. */
 const withCard = (who: string) => `# P\n\n## Backlog\n\n### Card\nText\n- **Assigned:** ${who}\n- **Id:** a:1\n`;
 const only = (text: string): Card => parsePlan(text).columns[0].cards[0];
@@ -67,12 +110,14 @@ const only = (text: string): Card => parsePlan(text).columns[0].cards[0];
     ['the same name', rename(LIST, 'human', 'Robin'), 409, 'team-name-same'],
     ['no name to remove', remove([], 'human'), 400, 'team-no-name'],
     ['cards outside Done', remove(LIST, 'codex', [cardOf('codex')]), 409, 'team-has-cards'],
+    ['the cards to the one who is removed', give('codex', 'Codex', {}).r, 400, 'team-give-same'],
+    ['a project that is left', give('codex', 'code', { P: null }).r, 409, 'team-cards-left'],
   ];
   for (const [what, r, status, code] of table) {
     const text = r.code ? message(r.code, r.params).error : '';
     eq([r.status, r.code, text !== '' && !/[{}]/.test(text)], [status, code, true], `code: ${what} (${text || r.error})`);
   }
-  eq(table[12][1].params, { id: 'codex', who: 'Codex', count: 1, cards: '\u2022 Card (P)' }, 'code: the values say who, which cards and in which project');
+  eq(table[12][1].params, { id: 'codex', who: 'Codex', count: 1, projects: 1 }, 'code: the values say who, and how many cards in how many projects');
 }
 
 // ── I7 ──
@@ -207,7 +252,129 @@ for (const [column, project] of [['backlog', 'P'], ['doing', 'Q'], ['own', 'Q']]
 eq(remove(LIST, 'codex', [cardOf('codex', 'done'), cardOf('human')]).ok, true, 'I5: a card in Done does not stop it, nor somebody else\'s');
 {
   const r = remove(LIST, 'codex', Array.from({ length: 12 }, () => cardOf('codex')));
-  eq([/12 cards outside Done/.test(r.error ?? ''), / and 2 more\. /.test(r.error ?? ''), r.cards?.length, String(r.params?.cards).endsWith('Card (P)\n\u2026 +7')], [true, true, 12, true], 'I5: many cards are counted, and the texts have the first ones');
+  eq([/12 cards outside Done/.test(r.error ?? ''), / and 2 more\. /.test(r.error ?? ''), r.cards?.length, r.params?.count], [true, true, 12, 12], 'I5: many cards are counted, and the text has the first ones');
+  eq(r.error?.endsWith('Nothing was saved. To give them to somebody: wahss team delete codex --give-to ID'), true, 'I5: and says how they are given away');
+  const two = remove(LIST, 'codex', [cardOf('codex'), cardOf('codex', 'doing', 'Q'), cardOf('codex', 'own', 'Q'), cardOf('codex', 'done', 'R')]);
+  eq([two.params?.count, two.params?.projects], [3, 2], 'I5: the projects are counted too, without the ones that only have cards in Done');
+}
+
+// ── Giving the cards away ──
+// Every kind of line that must stay: text that looks like a field, a comment in HTML, a comment on the
+// card, a heading, a card without an id, two with the same title, and a value in upper case.
+const RICH = `# P
+
+Intro with - **Assigned:** codex
+
+## Backlog
+
+### Heading
+
+### Same
+Text about codex
+<!--
+- **Assigned:** codex
+-->
+- **Type:** bug
+- **Assigned:** codex
+- **Color:** codex
+
+> - **2030-01-01 10:00 codex:** I am codex
+
+### Same
+- **Assigned:** Codex
+- **Id:** a:2
+
+### Other's
+- **Assigned:** human
+- **Id:** a:3
+
+### Nobody's
+- **Id:** a:4
+
+## Own column
+
+#### In an own column
+- **Assigned:** codex
+- **Id:** a:5
+
+## Done
+
+### Finished
+- **Assigned:** codex
+- **Id:** a:6
+`;
+const GIVEN = RICH.replace('bug\n- **Assigned:** codex', 'bug\n- **Assigned:** kim-berg').replace('- **Assigned:** Codex', '- **Assigned:** kim-berg').replace('- **Assigned:** codex\n- **Id:** a:5', '- **Assigned:** kim-berg\n- **Id:** a:5');
+{
+  const r = reassignOpenCards(parsePlan(RICH), 'codex', 'kim-berg');
+  eq([r.out, r.cards.length, r.twice], [GIVEN, 3, null], 'give: only the assignee of the cards outside Done is changed, and the rest is byte for byte the same');
+  eq(reassignOpenCards(parsePlan(RICH), 'stina', 'kim-berg').out, RICH, 'give: CONTROL somebody without cards changes nothing');
+  const twice = withCard('human').replace('- **Id:**', '- **Assigned:** codex\n- **Id:**');
+  eq(reassignOpenCards(parsePlan(twice), 'codex', 'code').twice, { title: 'Card', count: 2 }, 'give: a card with the field on two lines is found');
+}
+
+const PLANS = { P: RICH, Q: withCard('codex') };
+{
+  const { r, files, writes, logged, log } = give('Codex', 'Kim Berg', { ...PLANS, R: withCard('human') });
+  eq([r.ok, r.ok && r.entries, r.moved], [true, [ROBIN, KIM], { cards: 4, projects: 2 }], 'give: by name, and the one is removed');
+  eq([files, writes, logged], [{ P: GIVEN, Q: withCard('kim-berg'), R: withCard('human') }, ['P', 'Q'], ['P 3', 'Q 1']], 'give: each project with cards is written once, and the others not at all');
+  eq(log.map(l => l.replace(/[^ ,]*:same[^ ,]*/, 'same')), ['P codex kim-berg same,a:2,a:5 false', 'Q codex kim-berg a:1 false'], 'give: the log has the ids of the cards, before the file is written');
+}
+// What stops one project does not stop the others, and nobody is removed.
+const Q_LEFT = { P: GIVEN, Q: PLANS.Q };
+for (const [what, plans, over, left, files] of [
+  ['a pause', PLANS, { isPaused: p => p === 'Q' }, { cards: 1, code: 'project-paused' }, Q_LEFT],
+  ['a pause, and no card is seen', { ...PLANS, Q: withCard('human') }, { isPaused: p => p === 'Q' }, { cards: 0, code: 'project-paused' }, { P: GIVEN, Q: withCard('human') }],
+  ['a pause, and no file', { ...PLANS, Q: null }, { isPaused: p => p === 'Q' }, { cards: null, code: 'project-paused' }, { P: GIVEN, Q: null }],
+  ['a queue that is not empty', PLANS, { drain: p => p !== 'Q' }, { cards: 1, code: 'queue-not-saved' }, Q_LEFT],
+  ['a locked card', PLANS, { isLocked: (p, id) => p === 'Q' && id === 'a:1' }, { cards: 1, code: 'cards-locked' }, Q_LEFT],
+  ['a file that is missing', { ...PLANS, Q: null }, {}, { cards: null, code: 'plan-missing' }, { P: GIVEN, Q: null }],
+  ['a file that is no plan', { ...PLANS, Q: '## Backlog\n\n## Backlog\n' }, {}, { cards: null, code: 'plan-column-twice' }, { P: GIVEN, Q: '## Backlog\n\n## Backlog\n' }],
+  ['a file that cannot be read', PLANS, { unreadable: 'Q' }, { cards: null, code: 'file-unreadable' }, Q_LEFT],
+  ['a field on two lines', { ...PLANS, Q: withCard('human\n- **Assigned:** codex') }, {}, { cards: 1, title: 'Card', code: 'field-twice' }, { P: GIVEN, Q: withCard('human\n- **Assigned:** codex') }],
+  ['a full disk', PLANS, { full: 'Q' }, { cards: 1, code: 'plan-not-saved' }, Q_LEFT],
+  ['a file that was saved meanwhile', PLANS, { savedDuring: 'Q' }, { cards: 1, code: 'file-changed' }, { P: GIVEN, Q: `${PLANS.Q}saved\n` }],
+] as [string, Record<string, string | null>, Over, object, object][]) {
+  // The one that is left is first in one run and last in the other.
+  for (const order of [['P', 'Q'], ['Q', 'P']]) {
+    const world = give('codex', 'kim-berg', Object.fromEntries(order.map(p => [p, plans[p]])), over);
+    const { r } = world;
+    const shown = r.left?.map(({ error: _error, params: _params, project, ...rest }) => ({ project, ...rest }));
+    eq([r.ok, r.status, r.code, shown, r.moved], [false, 409, 'team-cards-left', [{ project: 'Q', ...left }], { cards: 3, projects: 1 }], `I8, ${what}: the answer says what was moved, what is left and why`);
+    eq([world.files.P, world.files.Q], Object.values(files), `I8, ${what}: the other project is written, and this one is as it was`);
+    eq(world.errors.map(l => /^Q: .*ENOSPC/.test(l)), what === 'a full disk' ? [true] : [], `I8, ${what}: only what nobody expected is in the log (${world.errors})`);
+    eq((r.error?.split('\n').at(-1)?.match(/\bQ\b/g) ?? []).length, 1, `I8, ${what}: the line has the name of the project once (${r.error})`);
+    eq([/codex \(Codex\) is still in the list\. Cards that were moved: 3 cards in 1 project\./.test(r.error ?? ''), /\n\u2022 .*\bQ\b/.test(r.error ?? ''), /[{}]/.test(r.error ?? '')], [true, true, false], `I8, ${what}: and so does the text (${r.error})`);
+  }
+}
+{
+  // The rest is taken by the next try.
+  const first = give('codex', 'code', PLANS, { isPaused: p => p === 'Q' });
+  const { r, files, writes } = give('codex', 'code', first.files);
+  eq([r.ok, r.moved, writes, files.Q], [true, { cards: 1, projects: 1 }, ['Q'], withCard('code')], 'I8: a new try takes the rest, and does not write what is done');
+}
+{
+  const many = `# P\n\n## Backlog\n${Array.from({ length: 7 }, (_, i) => `\n### C${i}\n- **Assigned:** codex\n- **Id:** c:${i}\n`).join('')}`;
+  eq(give('codex', 'code', { P: many }, { isLocked: (_, id) => id !== 'c:0' }).r.left?.[0].params, { cards: '"C1", "C2", "C3", "C4", "C5", +1' }, 'I8: the locked cards are named, and only the first ones');
+}
+{
+  // Another program saves a card for the one who is removed, after its project was written.
+  const { r } = give('codex', 'code', PLANS, { late: cardOf('codex', 'doing', 'P') });
+  eq([r.ok, r.code, r.moved, r.cards?.length], [false, 'team-has-cards', { cards: 4, projects: 2 }, 1], 'I8: a card that comes last stops the removal');
+  eq([/Nothing was saved/.test(r.error ?? ''), r.error?.includes('Cards that were moved: 4 cards in 2 projects. To give them')], [false, true], `I8: and the text says what was moved (${r.error})`);
+  const none = give('codex', 'code', { P: withCard('human') }, { late: cardOf('codex', 'doing', 'P') }).r;
+  eq(none.error?.includes('Nothing was saved. To give them'), true, `I8: CONTROL and that nothing was saved when nothing was (${none.error})`);
+}
+{
+  const { r, files, errors } = give('codex', 'code', PLANS, { notNoted: 'P' });
+  eq([r.ok, r.moved, files.Q, errors.length], [true, { cards: 4, projects: 2 }, withCard('code'), 1], 'give: what fails after a write is only in the log, since the cards have moved');
+}
+for (const [what, who, to, status, says] of [
+  ['the same one, by name', 'codex', 'Codex', 400, /cannot go to the one being removed/], ['somebody unknown', 'codex', 'stina', 404, /nobody called "stina"/], ['an empty receiver', 'codex', ' ', 400, /giveTo must be/],
+  ['a receiver that is no string', 'codex', 5, 400, /giveTo must be/], ['a list', 'codex', ['code'], 400, /giveTo must be/], ['a built-in one', 'human', 'code', 400, /built in/], ['nobody to remove', 'stina', 'code', 404, /nobody called "stina"/],
+] as [string, unknown, unknown, number, RegExp][]) {
+  const { r, writes, files } = give(who, to, PLANS);
+  refused(r, status, says, `give, refused: ${what}`);
+  eq([writes, files], [[], PLANS], `give, refused: ${what}: no plan is written`);
 }
 
 // ── `chat` and `design` ── They were built in before, and are now added like everybody else.

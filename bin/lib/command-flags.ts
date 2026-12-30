@@ -41,7 +41,7 @@ export const COMMAND_FLAGS: Readonly<Record<string, readonly string[]>> = {
   team: [],
   'team add': ['id'],
   'team rename': [],
-  'team delete': [],
+  'team delete': ['give-to'],
   begin: ['reason', 'ttl', 'locker'],
   end: [],
 };

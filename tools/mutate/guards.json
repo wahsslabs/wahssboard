@@ -47,7 +47,7 @@
     "node server/linear-time-test.ts": 3,
     "node server/archive-prune-test.ts": 14,
     "node server/team-test.ts": 3,
-    "node server/team-e2e-test.ts": 30,
+    "node server/team-e2e-test.ts": 31,
     "node server/visible-output-test.ts": 25,
     "node server/heading-cards-test.ts": 20,
     "node server/plan-race-test.ts": 12,
@@ -60,6 +60,27 @@
       "from": "  return text.replace(/\\r\\n/g, '\\n');",
       "to": "  return text;",
       "command": "node server/roundtrip-test.ts"
+    },
+    {
+      "name": "the reserved names are not known: a new text removes them from the card",
+      "file": "server/parser.ts",
+      "from": ", LEGACY_VALUE_KEY, ...RESERVED_KEYS]);",
+      "to": ", LEGACY_VALUE_KEY]);",
+      "command": "node server/checklist-test.ts"
+    },
+    {
+      "name": "a card that comes back from Done loses a reserved line",
+      "file": "server/parser.ts",
+      "from": "raw = removeMetadataInRaw(raw, 'Completed');",
+      "to": "raw = removeMetadataInRaw(removeMetadataInRaw(raw, 'Completed'), 'Related');",
+      "command": "node server/checklist-test.ts"
+    },
+    {
+      "name": "a reserved name gives no warning: the line disappears from the card without a word",
+      "file": "server/parser.ts",
+      "from": "RESERVED_KEYS.filter(key => key in metadata)",
+      "to": "RESERVED_KEYS.filter(() => false)",
+      "command": "node server/checklist-test.ts"
     },
     {
       "name": "the CRLF regex also takes a lone CR: it splits a line and turns prose into cards",
@@ -8376,8 +8397,8 @@
     {
       "name": "team: the board does not get the code of a refusal",
       "file": "server/index.ts",
-      "from": "...errorBody(r), ...(r.cards",
-      "to": "error: r.error, ...(r.cards",
+      "from": "...errorBody(r), ...(cards",
+      "to": "error: r.error, ...(cards",
       "command": "node server/team-e2e-test.ts"
     },
     {
@@ -8488,8 +8509,8 @@
     {
       "name": "wahss team delete: nothing is said about a project that cannot be read",
       "file": "bin/wahss.ts",
-      "from": "member.id}\\n`);\n    sayUnread(unread);",
-      "to": "member.id}\\n`);",
+      "from": "to ${giveTo}\\n`);\n    sayUnread(unread);",
+      "to": "to ${giveTo}\\n`);",
       "command": "node server/team-e2e-test.ts"
     },
     {
@@ -8505,6 +8526,237 @@
       "from": "const open = cards.filter(k => k.column !== 'done');",
       "to": "const open = cards;",
       "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team, give: cards in Done are given away too",
+      "file": "server/team-ops.ts",
+      "from": "(column.id === 'done' ? column : {",
+      "to": "(false ? column : {",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: a card with the field on two lines is changed",
+      "file": "server/team-ops.ts",
+      "from": "if (repeated) twice ??=",
+      "to": "if (false) twice ??=",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: a paused project is written",
+      "file": "server/team-give.ts",
+      "from": "deps.isPaused(name) ? message(",
+      "to": "false ? message(",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: a paused project without a card that is seen does not stop the removal",
+      "file": "server/team-give.ts",
+      "from": "  if (busy) return left(cards.length, busy);\n  if (cards.length === 0) return { cards };",
+      "to": "  if (cards.length === 0) return { cards };\n  if (busy) return left(cards.length, busy);",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: the queue is not executed first",
+      "file": "server/team-give.ts",
+      "from": "deps.drain(name) ? null",
+      "to": "true ? null",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: a locked card is changed",
+      "file": "server/team-give.ts",
+      "from": "  if (locked.length) return",
+      "to": "  if (false) return",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: a plan that cannot be read is skipped",
+      "file": "server/team-give.ts",
+      "from": "    return left(null, busy ?? problemOf(e)",
+      "to": "    return { cards: [] }; return left(null, busy ?? problemOf(e)",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: a plan that is missing is skipped",
+      "file": "server/team-give.ts",
+      "from": "if (was === null) return left(null,",
+      "to": "if (was === null) return { cards: [] }; if (was === null) return left(null,",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: a file that was saved meanwhile stops the other projects",
+      "file": "server/team-give.ts",
+      "from": "    const problem = problemOf(e);\n",
+      "to": "    throw e;\n    const problem = problemOf(e);\n",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: somebody is removed although a project is left",
+      "file": "server/team-give.ts",
+      "from": "  if (left.length) {\n",
+      "to": "  if (false) {\n",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: the cards are not read again before the removal",
+      "file": "server/team-give.ts",
+      "from": "deps.cards(), moved",
+      "to": "[], moved",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: the cards can go to the one who is removed",
+      "file": "server/team-give.ts",
+      "from": "if (to === member.id) return",
+      "to": "if (false) return",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: the cards of a built-in one can be given away",
+      "file": "server/team-give.ts",
+      "from": "if (member.builtIn) return",
+      "to": "if (false) return",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: the plan is written over a file that somebody else has saved",
+      "file": "server/team-give.ts",
+      "from": "deps.replace(path, out, was);",
+      "to": "deps.replace(path, out, deps.read(path)!);",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: one write for each card",
+      "file": "server/team-give.ts",
+      "from": "try { deps.replace(path, out, was); }",
+      "to": "try { for (const _ of cards) deps.replace(path, out, deps.read(path)!); }",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: the server does not check the pause of each project",
+      "file": "server/index.ts",
+      "from": "isPaused: name => Boolean(activePause(name)),\n    drain",
+      "to": "isPaused: () => false,\n    drain",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team, give: the server does not execute the queue of each project",
+      "file": "server/index.ts",
+      "from": "drain: name => writeQueue.drain(name),",
+      "to": "drain: () => true,",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team, give: the server does not check the locks",
+      "file": "server/index.ts",
+      "from": "isLocked: (name, cardId) => checkCardLocked(req, name, cardId) !== null,",
+      "to": "isLocked: () => false,",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team, give: the history does not have the cards",
+      "file": "server/index.ts",
+      "from": "for (const { id, title } of given) appendEvent(",
+      "to": "for (const { id, title } of given.slice(0, 0)) appendEvent(",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "wahss team delete --give-to: a try that moved some of the cards is made again",
+      "file": "bin/wahss.ts",
+      "from": "data?.moved === undefined && ",
+      "to": "",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "wahss team delete --give-to: a server that does not know it is asked anyway",
+      "file": "bin/wahss.ts",
+      "from": "if (body) assertServerAccepts('team.delete', body);",
+      "to": "",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team, give: a full disk stops the other projects",
+      "file": "server/team-give.ts",
+      "from": "    if (!problem) console.error(",
+      "to": "    if (!problem) throw e;\n    if (!problem) console.error(",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: a full disk counts as moved cards",
+      "file": "server/team-give.ts",
+      "from": "    if (!problem) console.error(",
+      "to": "    if (!problem) return { cards };\n    if (!problem) console.error(",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: an error after a write stops the answer about what was moved",
+      "file": "server/team-give.ts",
+      "from": "} catch (e) { console.error(`${name}: the cards were moved",
+      "to": "} catch (e) { throw e; console.error(`${name}: the cards were moved",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: a card that comes last hides what was moved",
+      "file": "server/team-give.ts",
+      "from": "moved.cards ? movedText(moved) : undefined",
+      "to": "undefined",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "team, give: a list that cannot be saved hides what was moved",
+      "file": "server/index.ts",
+      "from": "if (!r.moved?.cards || !(e instanceof RegistryError)) throw e;",
+      "to": "throw e;",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "wahss team delete --give-to: a 503 or a broken connection after the cards were moved is made again",
+      "file": "bin/wahss.ts",
+      "from": "(method === 'DELETE' && body?.giveTo === undefined)",
+      "to": "method === 'DELETE'",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "GET /api/team: each card counts as a project",
+      "file": "server/index.ts",
+      "from": "projects: projectsOf(theirs)",
+      "to": "projects: theirs.length",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "board, team: what was moved before an error is not said",
+      "file": "src/lib/team.ts",
+      "from": "const moved = cards ? ",
+      "to": "const moved = false ? ",
+      "command": "node server/client-state-test.ts"
+    },
+    {
+      "name": "team, give: the server reads the file again and writes over what an editor saved",
+      "file": "server/index.ts",
+      "from": "    replace: replaceProjectFile,\n    isLocked",
+      "to": "    replace: (path, text) => replaceProjectFile(path, text, readProjectVersion(path)),\n    isLocked",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team, give: the server does not read the cards again before the removal",
+      "file": "server/index.ts",
+      "from": "      ({ cards, unread } = assignedCards());\n      return cards;",
+      "to": "      return [];",
+      "command": "node server/team-e2e-test.ts"
+    },
+    {
+      "name": "team, give: the log has the cards after the write",
+      "file": "server/team-give.ts",
+      "from": "  deps.log({ project: name, from, to, cards: cards.map(k => k.id) });\n  try { deps.replace(path, out, was); }",
+      "to": "  try { deps.replace(path, out, was); deps.log({ project: name, from, to, cards: cards.map(k => k.id) }); }",
+      "command": "node server/team-test.ts"
+    },
+    {
+      "name": "board, team: a broken connection says that nothing was saved, though cards may have been moved",
+      "file": "src/lib/team.ts",
+      "from": "t(gives ? 'team.noAnswer' : 'columnForm.noServer')",
+      "to": "t('columnForm.noServer')",
+      "command": "node server/client-state-test.ts"
     },
     {
       "name": "wahss team: --project is let through",

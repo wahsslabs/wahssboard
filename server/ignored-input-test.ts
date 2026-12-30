@@ -60,6 +60,7 @@ writeFileSync(textFile, 'from a file');
 const CONFIG = join(dir, 'config.json');
 // Without a name for anybody.
 const NOBODY = JSON.stringify({ projects: [...QUEUES.map(name => ({ name, path: join(dir, name, 'PLAN.md') })), { name: 'Q', path: join(dir, 'Q', 'PLAN.md') }] });
+const SOMEBODY = JSON.stringify({ ...JSON.parse(NOBODY), team: [{ id: 'codex', kind: 'agent', name: 'Codex' }] });
 writeFileSync(CONFIG, NOBODY);
 
 const port = await new Promise<number>(r => {
@@ -176,7 +177,9 @@ try {
     team: { base: ['team'], samples: {} },
     'team add': { base: ['team', 'add', 'agent', 'Codex'], samples: { id: 'codex-2' } },
     'team rename': { base: ['team', 'rename', 'human', 'Robin'], samples: {} },
-    'team delete': { base: ['team', 'delete', 'human'], samples: {} },
+    'team delete': { base: ['team', 'delete', 'human'], samples: {
+      'give-to': { base: ['team', 'delete', 'codex'], with: ['team', 'delete', 'codex', '--give-to', 'code'], plan: PLAN.replace('- **Planned:**', '- **Assigned:** codex\n- **Planned:**'), before: async () => writeFileSync(CONFIG, SOMEBODY) },
+    } },
     begin: { base: ['begin', ALPHA], samples: { reason: 'why', ttl: '900', locker: 'me' } },
     end: { base: ['end'], samples: {} },
   };
@@ -191,8 +194,8 @@ try {
   const run = async ({ reset, files, locks, free, wahss, name }: Place, args: string[], { plan, before }: Pair, cwd?: string) => {
     await free();
     reset(plan);
-    await before?.(name);
     if (args[0] === 'team') writeFileSync(CONFIG, NOBODY);
+    await before?.(name);
     const { code, out } = await wahss(args, cwd && join(dir, cwd));
     return plain([code, out.replaceAll('b/new', 'a/new'), files(), await locks()]);
   };
@@ -372,6 +375,7 @@ try {
     'columns.rename': { call: b => send('PATCH', '/api/columns/P/own', b), base: { name: 'New' }, samples: { name: 'Newer', mtime: 1 } },
     'team.create': { call: b => sendTeam('POST', '/api/team', b), base: { kind: 'agent', name: 'New' }, samples: { kind: 'person', name: 'Newer', id: 'another' } },
     'team.rename': { call: b => sendTeam('PATCH', '/api/team/human', b), base: { name: 'New' }, samples: { name: 'Newer' } },
+    'team.delete': { call: b => { writeFileSync(CONFIG, SOMEBODY); return send('DELETE', '/api/team/codex', b); }, base: {}, samples: { giveTo: 'code' } },
     'pause.create': { call: b => send('POST', '/api/pause/P', b), base: {}, samples: { ttlSeconds: 1500, holder: 'a-holder-of-mine' } },
     'doc.title': { call: b => send('POST', '/api/doc-title/P', b), base: { title: 'N' }, samples: { title: 'O', file: 'archive', mtime: 1 } },
     'plan.create': { call: b => send('POST', '/api/plan/P', b), base: {}, samples: {} },

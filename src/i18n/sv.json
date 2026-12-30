@@ -138,7 +138,10 @@
   "language": {
     "system": "System",
     "en": "English",
-    "sv": "Svenska"
+    "sv": "Svenska",
+    "de": "Deutsch",
+    "fr": "Français",
+    "es": "Español"
   },
   "toolbar": {
     "clearAllTitle": "Rensa sök och filter",
@@ -191,6 +194,7 @@
     "add": "Lägg till",
     "id": "Id på korten",
     "removeHeading": "Ta bort {name}?",
+    "removeNamed": "Ta bort {name}",
     "removeBody": "Klara kort och äldre kommentarer ligger kvar, men visar id:t {id} i stället för namnet.",
     "removeBodySame": "Klara kort och äldre kommentarer ligger kvar som de är.",
     "remove": "Ta bort",
@@ -199,7 +203,30 @@
       "one": "{count} kort hade redan id:t {id} och hör nu dit.",
       "other": "{count} kort hade redan id:t {id} och hör nu dit."
     },
-    "unread": "Korten i {projects} gick inte att läsa. Något av dem kan ha id:t {id}."
+    "unread": "Korten i {projects} gick inte att läsa. Något av dem kan ha id:t {id}.",
+    "giveBody": "{name} har {cards} i {projects}. Klara kort lämnas som de är.",
+    "openCards": {
+      "one": "{count} öppet kort",
+      "other": "{count} öppna kort"
+    },
+    "projectCount": {
+      "one": "{count} projekt",
+      "other": "{count} projekt"
+    },
+    "giveTo": "Ge korten till",
+    "choose": "Välj…",
+    "giveAndRemove": "Flytta korten och ta bort",
+    "chooseFirst": "Välj vem som ska få korten.",
+    "given": {
+      "one": "{count} öppet kort hör nu till {to}. {name} är borttagen.",
+      "other": "{count} öppna kort hör nu till {to}. {name} är borttagen."
+    },
+    "leftRow": "• {project}: {reason}",
+    "moved": {
+      "one": "{count} kort är flyttat.",
+      "other": "{count} kort är flyttade."
+    },
+    "noAnswer": "Servern svarar inte, så det är osäkert om alla kort är flyttade. Försök igen."
   },
   "card": {
     "priorityTitle": "Värde: {value}",
@@ -551,6 +578,7 @@
     "registry-not-json": "projektlistan {path} är inte giltig JSON: {reason}",
     "registry-invalid": "projektlistan {path} har fel form: {reason}",
     "file-changed": "filen ändrades samtidigt av någon annan",
+    "plan-not-saved": "PLAN.md gick inte att spara: {reason}",
     "project-paused": "{project} committar. Försök igen om en stund",
     "queue-not-saved": "kön för {project} gick inte att spara, så inget sparades. Köade ändringar sparas före nyare. Försök igen om en stund",
     "card-locked": "kortet är låst",
@@ -573,6 +601,7 @@
     "card-id-shared": "”{title}” delar titel eller id med ett annat kort i PLAN.md, så ändringen kunde ha nått fel kort. Inget sparades. Ge varje kort ett eget id först, med Visa lagning på boarden eller wahss repair --write",
     "markdown-changed": "kortets text har ändrats sedan du läste det. Inget sparades. Läs kortet igen, och gör din ändring i den nya texten",
     "markdown-field-line": "den här raden i texten skulle bli ett av kortets fält: {line}. Inget sparades. Ändra fältet i stället, eller skriv raden på ett annat sätt",
+    "markdown-reserved-line": "namnet på den här raden är reserverat för en senare version: {line}. Inget sparades. Använd ett annat namn, eller skriv raden utan det",
     "markdown-not-readable": "texten öppnar eller stänger en HTML-kommentar så att andra rader på kortet skulle döljas eller visas. Inget sparades. Stäng kommentaren i texten",
     "card-to-heading": "utan text och fält skulle kortet bli en sektionsrubrik. Inget sparades. Ge det en text eller ett fält först, eller ta bort kortet",
     "field-twice": "{field} står på {count} rader i kortet. Den sista läses, men den första skulle ändras. Inget sparades. Ta bort den extra raden i PLAN.md, eller rensa fältet",
@@ -606,7 +635,9 @@
     "team-unknown": "{who} finns inte längre i listan. Ingenting sparades",
     "team-name-same": "{who} heter redan så",
     "team-no-name": "{who} har inget namn att ta bort",
-    "team-has-cards": "{who} går inte att ta bort än. De här korten är tilldelade {who}:\n{cards}\nÖppna varje kort, välj någon annan under Tilldelad och försök igen",
+    "team-has-cards": "{who} har öppna kort kvar: {count}. Välj vem som ska få dem",
+    "team-give-same": "korten kan inte gå till den som tas bort",
+    "team-cards-left": "{who} är kvar i listan. De här projekten återstår:",
     "done-keep-invalid": "doneKeep ska vara ett av {choices} (fick {value})",
     "restart-not-service": "servern körs inte som en tjänst som boarden kan starta om. Starta om den där du startade den",
     "restart-fresh": "servern kör redan koden på disken",
@@ -625,6 +656,7 @@
     "warn-comment-open": "en HTML-kommentar stängs aldrig, så allt efter den är dolt, också fälten",
     "warn-field-bullet": "raden ”{key}” börjar med fel listmarkör. Ett fält börjar med bindestreck: - **{field}:**",
     "warn-field-spelling": "raden ”{key}” läses inte som fältet {field}. Skriv så här: - **{field}:**",
+    "warn-field-reserved": "raden ”{field}” finns kvar i PLAN.md men visas inte. Namnet är reserverat för en senare version",
     "warn-title-emoji": "titeln har en värdeemoji. Boarden visar redan värdet",
     "warn-value-extra": "värdet ”{value}” har mer än ordet. Skriv bara ”{word}” och lägg resten i texten",
     "warn-value": "okänt värde ”{value}”. Tillåtna: {allowed}",

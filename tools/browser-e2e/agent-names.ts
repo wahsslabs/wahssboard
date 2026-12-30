@@ -15,7 +15,7 @@
 //       a refused name stays with the reason under it, Escape takes it back, and closing the menu
 //       saves
 //   N9  the list under them: somebody is added, renamed and removed, the id is asked for only when it
-//       is needed, and somebody with cards cannot be removed
+//       is needed, and somebody with cards cannot be removed without choosing who gets them
 //   N10 two with the same icon have their names on the cards; an unknown value is shown as it is
 //       written, last in the filter; the filter can stay on somebody who is removed
 //   N11 the default assignee is somebody that is not in the list: a new card gets `code`
@@ -27,6 +27,9 @@
 //   N15 the settings say what is for all projects and what is only for this one
 //   N16 without a list there are only the user and the agent. A card that has `chat` from before shows
 //       its usual name, and can keep it or lose it. The board can add Chat again
+//   N18 somebody with cards is removed: how many there are, who gets them, a project that is
+//       committing remains and is taken by the next try. On a phone, on a low screen and in the dark
+//       every part can be reached, also with a long list of projects
 //   N17 the types discuss and design: from the panel to the file and back, and in the filter
 //
 //   WAHSS_SCREENSHOTS=FOLDER saves pictures of the settings and of a card.
@@ -52,6 +55,10 @@ let browser = null;
 const rig = await startRig({ prefix: 'agent-names', projectName: 'Test', planText: PLAN, extraProjects: [{ name: 'Other', planText: PLAN }], team: TEAM });
 // The default is codex, and the list has no codex.
 const rig2 = await startRig({ prefix: 'agent-names-default', projectName: 'Test', planText: PLAN, uiState: { defaultAssigned: 'codex', projectOrder: ['Test'] }, extraProjects: [{ name: 'Other', planText: PLAN }], team: TEAM });
+// Codex has cards in every project. There are many, so that the list of what remains is long.
+const CODEX_PLAN = PLAN.replaceAll('- **Type:** task\n- **Assigned:** code', '- **Type:** task\n- **Assigned:** codex');
+const MANY = Array.from({ length: 12 }, (_, i) => `Project with a longer name ${i + 1}`);
+const rig4 = await startRig({ prefix: 'agent-names-give', projectName: 'Test', planText: CODEX_PLAN, extraProjects: MANY.map(name => ({ name, planText: CODEX_PLAN })), team: [{ id: 'codex', kind: 'agent', name: 'Codex' }, { id: 'kim', kind: 'person', name: 'Kim' }] });
 // Nobody has been added, and one card is from when chat was built in.
 const rig3 = await startRig({ prefix: 'agent-names-new', projectName: 'Test', planText: PLAN.replace('- **Assigned:** code', '- **Assigned:** Chat') });
 const SCREENSHOTS = process.env.WAHSS_SCREENSHOTS || '';
@@ -224,10 +231,11 @@ try {
   await until(async () => (await dialog.count()) === 0, 4000);
   await openSettings();
   await page.getByRole('button', { name: 'Ta bort Kim', exact: true }).click();
-  eq([await dialog.getAttribute('role'), /visar id:t kim-berg i stället för namnet/.test(await dialog.textContent() ?? '')], ['alertdialog', true], 'N9: removing asks first');
+  await dialog.locator('#team-give-to').waitFor();
+  eq(await dialog.getAttribute('role'), 'alertdialog', 'N9: removing asks first');
   await page.keyboard.press('Enter');
   await dialog.getByRole('alert').waitFor();
-  eq(await dialog.getByRole('alert').textContent(), 'Kim går inte att ta bort än. De här korten är tilldelade Kim:\n• Card B2, on disk again (Test)\nÖppna varje kort, välj någon annan under Tilldelad och försök igen.', 'N9: somebody with cards cannot be removed, and the card is named');
+  eq([await dialog.getByRole('alert').textContent(), people().includes('person kim-berg: Kim')], ['Välj vem som ska få korten.', true], 'N9: somebody with cards is not removed until somebody else is to have them');
   eq(await dialog.getByRole('alert').evaluate(e => getComputedStyle(e).whiteSpace), 'pre-line', 'N9: … each card on a line of its own');
   if (process.env.WAHSS_SCREENSHOTS) await page.screenshot({ path: `${process.env.WAHSS_SCREENSHOTS}/bort.png` });
   await page.keyboard.press('Escape');
@@ -237,6 +245,7 @@ try {
   rmSync(other);
   await openSettings();
   await page.getByRole('button', { name: 'Ta bort Kalle', exact: true }).click();
+  eq([/visar id:t chat i stället för namnet/.test(await dialog.textContent() ?? ''), await dialog.locator('select').count()], [true, 0], 'N9: somebody without cards is only asked about');
   await page.keyboard.press('Enter');
   truthy(await saved('agent chat: Kalle', false), 'N9: chat is removed like everybody else');
   await until(async () => (await dialog.count()) === 0, 4000);
@@ -406,10 +415,118 @@ try {
     await p3.keyboard.press('Escape');
   }
   await ctx3.close();
+
+  // ── N18 ──
+  const at = (path: string, method = 'GET', body?: object) => fetch(`${rig4.url}/api/${path}`, { method, headers: { 'Content-Type': 'application/json' }, ...(body && { body: JSON.stringify(body) }) });
+  const plans4 = () => [rig4.planPath, ...rig4.extraPlanPaths].map(f => readFileSync(f, 'utf8'));
+  const team4 = () => (JSON.parse(readFileSync(rig4.configPath, 'utf8')).team as { id: string }[]).map(m => m.id);
+  const GIVEN = CODEX_PLAN.replace('** codex', '** kim');
+  const openDialog = async (p) => {
+    await p.goto(`${rig4.url}/`);
+    await p.getByText('Card A', { exact: true }).waitFor();
+    await openSettings(p);
+    await p.getByRole('button', { name: 'Ta bort Codex', exact: true }).click();
+    const d = p.locator('[data-fidelity="team-dialog"]');
+    await d.locator('#team-give-to').waitFor();
+    return d;
+  };
+  // What is in the middle of the element is the element itself, inside the window.
+  const reached = (loc) => loc.evaluate(el => {
+    const b = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    return b.x >= 0 && b.y >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && !!hit && el.contains(hit);
+  });
+  const holders = await Promise.all(MANY.map(async name => (await (await at(`pause/${encodeURIComponent(name)}`, 'POST', { ttlSeconds: 1200 })).json()).holder));
+  for (const [name, options] of [['desktop', { viewport: { width: 1280, height: 800 } }], ['390', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }], ['844x390', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }], ['390-dark', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' }], ['dark', { viewport: { width: 1280, height: 800 }, colorScheme: 'dark' }]] as const) {
+    writeFileSync(rig4.planPath, CODEX_PLAN);
+    const c = await browser.newContext(options), p = await c.newPage();
+    const d = await openDialog(p);
+    const select = d.locator('#team-give-to'), confirm = d.locator('button[type="submit"]'), cancel = d.getByRole('button', { name: 'Avbryt' }), error = d.getByRole('alert');
+    eq([await d.locator('[data-fidelity="team-cards"]').textContent(), await confirm.textContent(), await optionTexts(select), await select.inputValue()],
+      ['Codex har 13 öppna kort i 13 projekt. Klara kort lämnas som de är.', 'Flytta korten och ta bort', ['Välj…', 'Människa', 'Kim', 'Code'], ''], `N18: ${name}: how many cards there are, and nobody is chosen`);
+    eq([await reached(select), await reached(confirm), await reached(cancel)], [true, true, true], `N18: ${name}: the list and the buttons can be reached`);
+    if (SCREENSHOTS) await p.screenshot({ path: `${SCREENSHOTS}/give-${name}.png` });
+    await confirm.click();
+    await error.waitFor();
+    eq([await error.textContent(), team4(), readFileSync(rig4.planPath, 'utf8') === CODEX_PLAN], ['Välj vem som ska få korten.', ['codex', 'kim'], true], `N18: ${name}: nothing is done until somebody is chosen`);
+    truthy(await until(() => select.evaluate(el => el === document.activeElement), 2000), `N18: ${name}: and the list has the focus`);
+    await select.selectOption('kim');
+    eq(await error.count(), 0, `N18: ${name}: the error goes away with the choice`);
+    await confirm.click();
+    await until(async () => (await error.count()) > 0, 8000);
+    eq(await error.textContent(), `Codex är kvar i listan. De här projekten återstår:${MANY.map(m => `\n• ${m} committar. Försök igen om en stund`).join('')}`, `N18: ${name}: what remains, and why`);
+    eq([await d.locator('[data-fidelity="team-cards"]').textContent(), await select.inputValue(), readFileSync(rig4.planPath, 'utf8') === GIVEN, team4()], ['Codex har 12 öppna kort i 12 projekt. Klara kort lämnas som de är.', 'kim', true, ['codex', 'kim']], `N18: ${name}: the project that could be written is done, and the choice is still there`);
+    eq(await p.locator('[data-fidelity="card"]', { hasText: 'Card A' }).locator('[data-fidelity="assigned-icon"]').getAttribute('title'), 'Tilldelad: Kim', `N18: ${name}: the board behind shows it at once`);
+    eq([await reached(confirm), await reached(cancel)], [true, true], `N18: ${name}: the buttons can be reached under a long list`);
+    if (SCREENSHOTS) await p.screenshot({ path: `${SCREENSHOTS}/give-left-${name}.png` });
+    await error.evaluate(el => { el.parentElement!.scrollTop = 0; });
+    eq([await reached(select), await d.evaluate(el => el.scrollWidth <= el.clientWidth)], [true, true], `N18: ${name}: and so can the list above it, and nothing sticks out`);
+    await c.close();
+  }
+  for (const [i, name] of MANY.entries()) await at(`pause/${encodeURIComponent(name)}/${holders[i]}`, 'DELETE');
+  writeFileSync(rig4.planPath, CODEX_PLAN);
+  const ctx4 = await browser.newContext({ viewport: { width: 1280, height: 800 } }), p4 = await ctx4.newPage();
+  const d4 = await openDialog(p4);
+  const last = (await (await at(`pause/${encodeURIComponent(MANY[11])}`, 'POST', { ttlSeconds: 1200 })).json()).holder;
+  // It cannot be closed while the cards are on their way: they are moved whatever is pressed.
+  let answers = true;
+  await p4.route('**/api/team/codex', async r => { if (answers) { await new Promise(done => setTimeout(done, 1500)); await r.continue(); } });
+  const cancel4 = d4.getByRole('button', { name: 'Avbryt' });
+  const stays = async (what: string) => {
+    await d4.locator('button[type="submit"]').click();
+    await p4.keyboard.press('Escape');
+    await p4.mouse.click(5, 780);
+    eq([await d4.count(), await cancel4.isDisabled({ timeout: 2000 }).catch(() => null)], [1, true], `N18: ${what}: Escape, Cancel and a click outside do nothing meanwhile`);
+  };
+  // Remove is pressed before the number of cards has come, and is never answered: nothing is given
+  // away, so the dialog can be closed also when the number comes.
+  await p4.keyboard.press('Escape');
+  let count = () => {};
+  const counted = new Promise<void>(done => { count = done; });
+  await p4.route('**/api/team', async r => { await counted; await r.continue(); }, { times: 1 });
+  answers = false;
+  await openSettings(p4);
+  await p4.getByRole('button', { name: 'Ta bort Codex', exact: true }).click();
+  await d4.locator('button[type="submit"]').click();
+  count();
+  await d4.locator('#team-give-to').waitFor();
+  await p4.keyboard.press('Escape');
+  eq(await until(async () => (await d4.count()) === 0, 2000), true, 'N18: without anybody chosen the dialog is never held');
+  answers = true;
+  await openDialog(p4);
+  await d4.locator('#team-give-to').selectOption('kim');
+  await stays('a try that is not finished');
+  await d4.getByRole('alert').waitFor();
+  eq(await cancel4.isDisabled(), false, 'N18: and after the error it can be closed');
+  eq([plans4().filter(x => x === GIVEN).length, team4()], [12, ['codex', 'kim']], 'N18: one of the projects is committing');
+  await at(`pause/${encodeURIComponent(MANY[11])}/${last}`, 'DELETE');
+  // The server never answers.
+  await p4.clock.install();
+  answers = false;
+  await stays('no answer');
+  await p4.clock.fastForward(61_000);
+  await until(async () => !(await cancel4.isDisabled()), 5000);
+  eq([await d4.getByRole('alert').textContent(), team4()], ['Servern svarar inte, så det är osäkert om alla kort är flyttade. Försök igen.', ['codex', 'kim']], 'N18: without an answer the dialog lets go after a minute');
+  answers = true;
+  await stays('the last try');
+  await until(async () => (await d4.count()) === 0, 8000);
+  eq([await d4.count(), plans4().filter(x => x === GIVEN).length, team4()], [0, 13, ['kim']], 'N18: the same button takes the rest');
+  eq(await p4.getByText('1 öppet kort hör nu till Kim. Codex är borttagen.').count(), 1, 'N18: and the board says so');
+  // The server has done it, but the connection breaks before the answer.
+  writeFileSync(rig4.planPath, CODEX_PLAN);
+  await at('team', 'POST', { kind: 'agent', name: 'Codex', id: 'codex' });
+  await openDialog(p4);
+  await p4.route('**/api/team/codex', async r => { await r.fetch(); await r.abort(); });
+  await d4.locator('#team-give-to').selectOption('kim');
+  await d4.locator('button[type="submit"]').click();
+  await d4.getByRole('alert').waitFor();
+  eq([await d4.getByRole('alert').textContent(), readFileSync(rig4.planPath, 'utf8') === GIVEN, team4()], ['Servern svarar inte, så det är osäkert om alla kort är flyttade. Försök igen.', true, ['kim']], 'N18: a broken connection never says that nothing was saved');
+  await ctx4.close();
 } finally {
   if (browser) await browser.close();
   await rig.stop();
   await rig2.stop();
   await rig3.stop();
+  await rig4.stop();
 }
 process.exit(finish());

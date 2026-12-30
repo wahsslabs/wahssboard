@@ -36,6 +36,9 @@ dist/assets/inter-latin-ext-wght-normal-HASH.woff2
 dist/assets/inter-latin-wght-normal-HASH.woff2
 dist/assets/inter-vietnamese-wght-normal-HASH.woff2
 dist/assets/sv-HASH.js
+dist/assets/de-HASH.js
+dist/assets/fr-HASH.js
+dist/assets/es-HASH.js
 dist/favicon.svg
 dist/fonts-license.txt
 dist/icon-192.png
@@ -98,6 +101,7 @@ server/project-registry.js
 server/repair-ids.js
 server/restart.js
 server/section-move.js
+server/team-give.js
 server/team-ops.js
 server/team.js
 server/ui-state.js

@@ -1,29 +1,39 @@
 // Adding, renaming and removing a person or an agent (team.ts). Pure functions: index.ts reads the
-// list and the cards, and saves `entries` in config.json. A plan is never written.
+// list and the cards, and saves `entries` in config.json. Only `reassignOpenCards` makes a new plan,
+// and team-give.ts writes it.
 //
 // `entries` is the list as it stands in the file. Only the entry in question is changed, and one that
 // cannot be read stays as it is.
 //
 // `cards` are the cards with an assignee in every project. Nobody with a card outside Done can be
-// removed. Cards in Done and comments keep the id, since they are history.
+// removed: the cards are given to somebody else first. Cards in Done and comments keep the id, since
+// they are history.
 
 import { assigneeId, cleanName, idFromName, idProblem, kindFits, nameProblem, readEntry, readTeam, takenBy, toShow } from './team.ts';
 import type { Member, Problem } from './team.ts';
-import type { Code, Params } from './messages.ts';
+import { duplicatedKeys, ensureMetadataInRaw, serializePlan } from './parser.ts';
+import type { Card, Plan } from './parser.ts';
+import type { Code, Message, Params } from './messages.ts';
 
 export type TeamCard = { project: string; id: string; title: string; column: string; };
 export type AssignedCard = TeamCard & { assigned: string; };
-export type TeamOpFail = { ok: false; status: number; cards?: TeamCard[]; } & Problem;
+export type Moved = { cards: number; projects: number; };
+/** A project whose cards could not be given away, and why. `cards` is null when the plan cannot be read. */
+export type Left = { project: string; cards: number | null; title?: string; } & Message;
+/** `moved` and `left`: what was done, when only some of the cards could be given away (team-give.ts). */
+export type TeamOpFail = { ok: false; status: number; cards?: TeamCard[]; moved?: Moved; left?: Left[]; } & Problem;
 /** `gained`: how many cards already had the id of the new one, Done included. Left out when none had. */
-export type TeamOpDone = { ok: true; entries: unknown[]; member: Member; gained?: number; };
+export type TeamOpDone = { ok: true; entries: unknown[]; member: Member; gained?: number; moved?: Moved; };
 
-const fail = (status: number, error: string, code?: Code, params?: Params, cards?: TeamCard[]): TeamOpFail =>
+export const fail = (status: number, error: string, code?: Code, params?: Params, cards?: TeamCard[]): TeamOpFail =>
   ({ ok: false, status, error, ...(code ? { code } : {}), ...(params ? { params } : {}), ...(cards ? { cards } : {}) });
 const refuse = (status: number, problem: Problem): TeamOpFail => ({ ok: false, status, ...problem });
 // Somebody in a text on the board. The board has the label for the id in its own language.
-const whoIs = (m: Member): Params => ({ id: m.id, who: m.name ?? m.id });
-const label = (m: Member) => (m.name === null ? m.id : `${m.id} (${m.name})`);
-const plural = (count: number) => `${count} ${count === 1 ? 'card' : 'cards'}`;
+export const whoIs = (m: Member): Params => ({ id: m.id, who: m.name ?? m.id });
+export const label = (m: Member) => (m.name === null ? m.id : `${m.id} (${m.name})`);
+export const plural = (count: number, one = 'card') => `${count} ${count === 1 ? one : `${one}s`}`;
+/** In how many projects the cards are. */
+export const projectsOf = (cards: TeamCard[]) => new Set(cards.map(k => k.project)).size;
 const cardsOf = (cards: AssignedCard[], id: string): TeamCard[] =>
   cards.filter(k => k.assigned === id).map(({ project, id: cardId, title, column }) => ({ project, id: cardId, title, column }));
 // The first ones, for a message.
@@ -71,7 +81,7 @@ export function addMember(entries: unknown[], body: { kind?: unknown; name?: unk
 }
 
 // `who` is an id or a name.
-function find(team: Member[], who: unknown): TeamOpFail | { ok: true; member: Member; } {
+export function find(team: Member[], who: unknown): TeamOpFail | { ok: true; member: Member; } {
   const id = typeof who === 'string' ? assigneeId(team, who) : null;
   const member = team.find(m => m.id === id);
   return member ? { ok: true, member }
@@ -95,16 +105,35 @@ export function renameMember(entries: unknown[], who: unknown, newName: unknown)
   return { ok: true, entries: renamed, member: { ...found.member, name } };
 }
 
-// A built-in one is never gone: only its name is.
-export function deleteMember(entries: unknown[], who: unknown, cards: AssignedCard[]): TeamOpFail | TeamOpDone {
+// A built-in one is never gone: only its name is. `saved` is what a refusal says was saved.
+export function deleteMember(entries: unknown[], who: unknown, cards: AssignedCard[], saved = 'Nothing was saved'): TeamOpFail | TeamOpDone {
   const found = find(readTeam(entries), who);
   if (!found.ok) return found;
   const { member } = found;
   if (member.name === null) return fail(400, `${member.id} is built in and has no name to delete`, 'team-no-name', whoIs(member));
   const left = member.builtIn ? [] : cardsOf(cards.filter(k => k.column !== 'done'), member.id);
   if (left.length) {
-    return fail(409, `${label(member)} has ${plural(left.length)} outside Done: ${some(left, 10, ', ', ` and ${left.length - 10} more`, k => `"${k.title}" (${k.id}) in ${k.column} in ${k.project}`)}. Nothing was saved. Give them to somebody else first`,
-      'team-has-cards', { ...whoIs(member), count: left.length, cards: some(left, 5, '\n', `\n… +${left.length - 5}`, k => `• ${k.title} (${k.project})`) }, left);
+    return fail(409, `${label(member)} has ${plural(left.length)} outside Done: ${some(left, 10, ', ', ` and ${left.length - 10} more`, k => `"${k.title}" (${k.id}) in ${k.column} in ${k.project}`)}. ${saved}. To give them to somebody: wahss team delete ${member.id} --give-to ID`,
+      'team-has-cards', { ...whoIs(member), count: left.length, projects: projectsOf(left) }, left);
   }
   return { ok: true, entries: entries.filter(entry => readEntry(entry)?.id !== member.id), member: member.builtIn ? { ...member, name: null } : member };
+}
+
+/** The cards outside Done that `from` has, and the plan with `to` on them instead. Nothing else in the
+    text is changed. `twice` is a card with the field on several lines: the last one is read and the
+    first one is written, so the change would not be seen. The plan is then not to be written. */
+export function reassignOpenCards(parsed: Plan, from: string, to: string): { cards: Card[]; twice: { title: string; count: number; } | null; out: string; } {
+  const cards: Card[] = [];
+  let twice: { title: string; count: number; } | null = null;
+  const columns = parsed.columns.map(column => (column.id === 'done' ? column : {
+    ...column,
+    cards: column.cards.map(card => {
+      if (card.assigned !== from) return card;
+      cards.push(card);
+      const repeated = duplicatedKeys(card.raw.split('\n')).find(d => d.key === 'Assigned');
+      if (repeated) twice ??= { title: card.title, count: repeated.count };
+      return { ...card, raw: ensureMetadataInRaw(card.raw, 'Assigned', to) };
+    }),
+  }));
+  return { cards, twice, out: serializePlan({ ...parsed, columns }, []) };
 }

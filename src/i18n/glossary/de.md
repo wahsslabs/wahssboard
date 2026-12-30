@@ -50,6 +50,12 @@ T: Trello uses the word. G: GitHub does. Without a letter it is a choice made he
 | tab, pin, unpin | der Tab, anheften, lösen | Reiter, pinnen |  |
 | settings | Einstellungen | Optionen |  |
 | is committing | erstellt gerade einen Commit | committet | *Der Commit*, plural *die Commits* |
+| committed, uncommitted | in einem Commit, ohne Commit | committet, uncommittet | *Änderungen ohne Commit* reads as German |
+| id | die ID, plural die IDs; die Id-Zeile | Kennung | The line in the file is called `Id`, so *Id-Zeile* has the spelling of the file |
+| remove (a person or an agent) | entfernen | löschen | A person is taken off a list. For a card, a comment or a checklist item *remove* is *löschen* |
+| card panel | das Panel | Bereich, Fenster | *Bereich* says too little, and it is not a window |
+| force save | Erzwingen | Überschreiben | It overrides an abandoned lock, and it fits |
+| theme | das Farbschema | Design, Thema | *Design* is a type of card and an agent |
 | Nothing was saved | Es wurde nichts gespeichert |  | A promise: always the same words |
 
 ## Where there is little room
@@ -60,6 +66,11 @@ These words are longer than the button or label, which `_context.json` gives a l
 - `panel.restore` (10): *Übernehmen*, not *Wiederherstellen*
 - `panel.creating` (12): *Erstellen…*, not *Wird erstellt…*
 - `column.readOnly` (10): *nur lesen*, not *schreibgeschützt*
+- `time.justNow` (10): *eben*, not *gerade eben*
+- `card.pending` (22): *wartet auf Commit*, not *wird nach dem Commit gespeichert*
+- `panel.saveAsNew` (16): *Neu anlegen*, not *Als neu speichern*
+- `panel.saveAnyway` (16): *Erneut speichern*, not *Trotzdem speichern*
+- `server.restartNow` (16): *Neu starten*, not *Jetzt neu starten*
 
 ## Signs
 

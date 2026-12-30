@@ -29,6 +29,12 @@ export const LEGACY_VALUE_KEY = 'Prioritet';
 // The identity of the card ("Card identity" in parser.ts). The same name in every file.
 export const ID_KEY = 'Id';
 
+// Names for fields that a later version may get. Nothing reads or writes their values yet, but
+// the lines already count as fields: kept when the text of a card is replaced, refused in a new
+// Markdown text, and not shown as text. If they were text until then, the version that starts to use them
+// would change what the cards of old files say.
+export const RESERVED_KEYS: readonly string[] = ['Parent', 'Blocked by', 'Related', 'Labels'];
+
 const SV_TO_EN = new Map(FIELD_DEFS.map(d => [d.sv, d.key]));
 const EN_KEYS = new Set(FIELD_ORDER);
 

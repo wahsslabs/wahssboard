@@ -107,7 +107,7 @@ export default function TeamSettings({ team, onSave, onLateError, onDialog }: {
             <button type="button" className="settings-col-btn" onClick={() => onDialog({ action: 'rename', member: m })} title={t('column.renameNamed', { name: nameOf(m) })} aria-label={t('column.renameNamed', { name: nameOf(m) })}>
               <Icon name="pencil" size={13} />
             </button>
-            <button type="button" className="settings-col-btn" onClick={() => onDialog({ action: 'delete', member: m })} title={t('column.removeNamed', { name: nameOf(m) })} aria-label={t('column.removeNamed', { name: nameOf(m) })}>
+            <button type="button" className="settings-col-btn" onClick={() => onDialog({ action: 'delete', member: m })} title={t('team.removeNamed', { name: nameOf(m) })} aria-label={t('team.removeNamed', { name: nameOf(m) })}>
               <Icon name="trash" size={13} />
             </button>
           </div>

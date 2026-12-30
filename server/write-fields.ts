@@ -62,9 +62,11 @@ export const WRITE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   'columns.rename': ['name', 'mtime'],
 
   // POST /api/team adds a person or an agent (team-ops.ts), and PATCH /api/team/:id changes
-  // the name. The id never changes.
+  // the name. The id never changes. DELETE /api/team/:id removes one, and `giveTo` is who gets the
+  // cards outside Done (team-give.ts).
   'team.create': ['kind', 'name', 'id'],
   'team.rename': ['name'],
+  'team.delete': ['giveTo'],
 
   // POST /api/pause/:project (`wahss pause`). `holder` owns the pause, and the same holder
   // extends it.

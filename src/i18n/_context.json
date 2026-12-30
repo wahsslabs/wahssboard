@@ -66,7 +66,7 @@
   },
   "time.justNow": {
     "description": "Relative time in the toolbar for something that happened less than a minute ago.",
-    "max_length": 10
+    "max_length": 11
   },
   "time.minutesAgo": {
     "description": "Compact relative time in minutes, in the toolbar.",
@@ -317,6 +317,18 @@
     "description": "Language option: Swedish. The name of the language in the language itself – never translate.",
     "max_length": 12
   },
+  "language.de": {
+    "description": "Language option: German. The name of the language in the language itself – never translate.",
+    "max_length": 12
+  },
+  "language.fr": {
+    "description": "Language option: French. The name of the language in the language itself – never translate.",
+    "max_length": 12
+  },
+  "language.es": {
+    "description": "Language option: Spanish. The name of the language in the language itself – never translate.",
+    "max_length": 12
+  },
   "settings.boardName": {
     "description": "Label of a text field: the name shown next to the icon at the top of the page. The product's name at first, and the user can write the name of a company or a team instead.",
     "max_length": 22
@@ -525,6 +537,10 @@
     "description": "Title of the dialog that removes a person or an agent from the list.",
     "placeholders": "{name} is a person or an agent."
   },
+  "team.removeNamed": {
+    "description": "Accessible name and tooltip of the trash button next to a person or an agent in the settings menu.",
+    "placeholders": "{name} is the name of the person or agent."
+  },
   "team.removeBody": {
     "description": "Text of the dialog that removes a person or an agent.",
     "placeholders": "{id} is an id such as kim."
@@ -547,6 +563,46 @@
   "team.unread": {
     "description": "Message above the board, when a person or an agent was added or removed and some projects could not be read.",
     "placeholders": "{projects} is one or more names of projects. {id} is an id such as kim."
+  },
+  "team.giveBody": {
+    "description": "Text of the dialog that removes a person or an agent who still has cards. Above the list where the user chooses who gets the cards.",
+    "placeholders": "{name} is a person or an agent. {cards} is team.openCards. {projects} is team.projectCount."
+  },
+  "team.openCards": {
+    "description": "The number of cards that are not finished. Part of team.giveBody.",
+    "placeholders": "{count} is the number of cards."
+  },
+  "team.projectCount": {
+    "description": "The number of projects. Part of team.giveBody, after the word for in.",
+    "placeholders": "{count} is the number of projects."
+  },
+  "team.giveTo": {
+    "description": "Label of the list where the user chooses the person or agent who gets the cards of the one who is removed."
+  },
+  "team.choose": {
+    "description": "First choice in the list team.giveTo, when nobody has been chosen."
+  },
+  "team.giveAndRemove": {
+    "description": "Primary button of the dialog that removes a person or an agent, when their cards go to somebody else first.",
+    "max_length": 28
+  },
+  "team.chooseFirst": {
+    "description": "Error in the dialog when team.giveAndRemove was pressed and nobody had been chosen."
+  },
+  "team.given": {
+    "description": "Message above the board, when a person or an agent has been removed and somebody else has got the cards.",
+    "placeholders": "{count} is the number of cards. {to} is the one who got them. {name} is the one who was removed."
+  },
+  "team.leftRow": {
+    "description": "A line under serverText.team-cards-left, one for each project whose cards could not be moved.",
+    "placeholders": "{project} is the name of a project, sometimes with the title of a card. {reason} is another text from serverText, such as serverText.file-changed. A reason that has the name of the project itself is shown without this text."
+  },
+  "team.moved": {
+    "description": "After an error in the dialog that removes a person or an agent: how many cards had already been given to somebody else.",
+    "placeholders": "{count} is the number of cards."
+  },
+  "team.noAnswer": {
+    "description": "Error in the dialog that removes a person or an agent and gives the cards to somebody else, when the server did not answer. Some of the cards may have been moved."
   },
   "card.priorityTitle": {
     "description": "Tooltip on a card with a value set. 'Value' is how much the card is worth to the project, not an amount.",
@@ -679,7 +735,7 @@
   },
   "card.failed": {
     "description": "Chip on a card whose change could not be saved. The subject is the change, not the card.",
-    "max_length": 16
+    "max_length": 17
   },
   "card.failedTitle": {
     "description": "Tooltip on the not-saved chip."
@@ -714,7 +770,7 @@
   },
   "column.readOnly": {
     "description": "Small label on a column that cannot be edited. Describes the column.",
-    "max_length": 10
+    "max_length": 13
   },
   "column.listTitle": {
     "description": "Tooltip on the list view button of a column.",
@@ -753,7 +809,7 @@
     "placeholders": "{name} is a column name."
   },
   "column.removeNamed": {
-    "description": "Accessible name and tooltip of the trash button next to a column in the settings menu. Also used for a person or an agent in the settings.",
+    "description": "Accessible name and tooltip of the trash button next to a column in the settings menu.",
     "placeholders": "{name} is a column name."
   },
   "columnForm.addHeading": {
@@ -1180,7 +1236,7 @@
   },
   "panel.save": {
     "description": "Primary button when editing a card.",
-    "max_length": 10
+    "max_length": 11
   },
   "panel.saving": {
     "description": "Primary button while saving.",
@@ -1536,6 +1592,10 @@
   "serverText.file-changed": {
     "description": "Error from the server when a change could not be saved."
   },
+  "serverText.plan-not-saved": {
+    "description": "Why the cards in one project could not be given to somebody else, for example since the disk is full.",
+    "placeholders": "{reason} is the error of the system, in English."
+  },
   "serverText.project-paused": {
     "description": "Error from the server when a change could not be saved.",
     "placeholders": "{project} is the name of a project."
@@ -1612,6 +1672,10 @@
     "description": "Error from the server when somebody else changed the text of the card first."
   },
   "serverText.markdown-field-line": {
+    "description": "Error when a new text of a card could not be saved. The text is Markdown.",
+    "placeholders": "{line} is the line as it was written."
+  },
+  "serverText.markdown-reserved-line": {
     "description": "Error when a new text of a card could not be saved. The text is Markdown.",
     "placeholders": "{line} is the line as it was written."
   },
@@ -1735,8 +1799,15 @@
     "placeholders": "{who} is a person or an agent."
   },
   "serverText.team-has-cards": {
-    "description": "Error in the dialog that removes a person or an agent who still has cards. \\n is a new line. The field on a card is called Assignee in English (panel.assigned).",
-    "placeholders": "{who} is a person or an agent. {cards} is titles of cards, one on each line, each with its project in parentheses. {count} is the number of cards. The text does not show it."
+    "description": "Error in the dialog that removes a person or an agent who still has cards. The dialog has a list where the user chooses who gets them.",
+    "placeholders": "{who} is a person or an agent. {count} is the number of cards."
+  },
+  "serverText.team-give-same": {
+    "description": "Error in the dialog that removes a person or an agent, when the cards would go to the same one."
+  },
+  "serverText.team-cards-left": {
+    "description": "Error in the dialog that removes a person or an agent, when the cards in some projects could not be moved. Those projects come under it, one on each line (team.leftRow).",
+    "placeholders": "{who} is a person or an agent."
   },
   "serverText.done-keep-invalid": {
     "description": "Error from the server when a change could not be saved.",
@@ -1800,6 +1871,10 @@
   "serverText.warn-field-spelling": {
     "description": "Warning on a card, under its title.",
     "placeholders": "{key} is the line as it stands in the file. {field} is the name of the field in PLAN.md, never translated."
+  },
+  "serverText.warn-field-reserved": {
+    "description": "Warning on a card, under its title.",
+    "placeholders": "{field} is the name of the line in PLAN.md, never translated."
   },
   "serverText.warn-title-emoji": {
     "description": "Warning on a card, under its title."

@@ -12,15 +12,17 @@ import Sheet from './Sheet.tsx';
 import { t } from '../lib/i18n.ts';
 
 export const FIELD_CLASS = 'w-full h-9 px-2 surface-2 border border-soft rounded-sm text-base';
-export type FormState = { error: string; saving: boolean; clearError: () => void; inputRef: RefObject<HTMLInputElement | null>; errorId: string };
+export type FormState = { error: string; saving: boolean; clearError: () => void; inputRef: RefObject<HTMLInputElement | null>; selectRef: RefObject<HTMLSelectElement | null>; errorId: string };
 
 // Enter and Esc belong to the input method while a character is being composed. Safari has
 // finished composing when the key arrives, and only the code 229 tells.
 export const composing = (e: globalThis.KeyboardEvent) => e.isComposing || e.keyCode === 229;
 
-export default function FormDialog({ kind, heading, confirm, deleting = false, touched, waiting, onSubmit, onCancel, children }: {
+export default function FormDialog({ kind, heading, confirm, deleting = false, touched, waiting, held = false, onSubmit, onCancel, children }: {
   // Names the parts: `team` gives the ids `team-error` and so on.
   kind: string; heading: string; confirm: string; deleting?: boolean; touched: boolean; waiting: boolean;
+  // The dialog cannot be closed while it saves: what has been sent is done, whatever is pressed.
+  held?: boolean;
   // Rejected with an Error whose message is shown as it is.
   onSubmit: (signal: AbortSignal) => Promise<void>;
   onCancel: () => void; children: (form: FormState) => ReactNode;
@@ -29,7 +31,9 @@ export default function FormDialog({ kind, heading, confirm, deleting = false, t
   const [saving, setSaving] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const selectRef = useRef<HTMLSelectElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -47,6 +51,7 @@ export default function FormDialog({ kind, heading, confirm, deleting = false, t
   }, []);
 
   function cancel() {
+    if (held && saving) return;
     abortRef.current?.abort();
     onCancel();
   }
@@ -86,9 +91,15 @@ export default function FormDialog({ kind, heading, confirm, deleting = false, t
       if (abort.signal.aborted) return;
       setSaving(false);
       setError(err.message);
-      (inputRef.current ?? confirmRef.current)?.focus();
+      if (inputRef.current) inputRef.current.focus();
+      // A list may be on its way in, and it cannot have the focus while the dialog saves.
+      else setTimeout(() => (selectRef.current?.value === '' ? selectRef : confirmRef).current?.focus());
     }
   }
+  // On a low screen the text above the buttons scrolls, and the error comes last in it.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
 
   const errorId = `${kind}-error`;
   return (
@@ -100,15 +111,15 @@ export default function FormDialog({ kind, heading, confirm, deleting = false, t
       onClose={() => { if (!touched && !saving) cancel(); }}
       fidelity={`${kind}-dialog`}
     >
-      <form ref={formRef} onSubmit={submit} onKeyDown={onFormKey} noValidate>
+      <form ref={formRef} onSubmit={submit} onKeyDown={onFormKey} noValidate className="flex flex-col min-h-0">
         <div className="px-3.5 py-2.5 text-[13px] font-semibold border-b border-soft wrap-anywhere">{heading}</div>
-        <div className="px-3.5 pt-3.5 pb-1 flex flex-col gap-3">
-          {children({ error, saving, clearError: () => setError(''), inputRef, errorId })}
-          {error && <div id={errorId} role="alert" data-fidelity={errorId} className="text-[13px] text-(--prio-high) wrap-anywhere whitespace-pre-line">{error}</div>}
+        <div className="px-3.5 pt-3.5 pb-1 flex flex-col gap-3 min-h-0 overflow-y-auto">
+          {children({ error, saving, clearError: () => setError(''), inputRef, selectRef, errorId })}
+          {error && <div ref={errorRef} id={errorId} role="alert" data-fidelity={errorId} className="text-[13px] text-(--prio-high) wrap-anywhere whitespace-pre-line">{error}</div>}
           <div role="status" data-fidelity={`${kind}-waiting`} className="text-[13px] ink-muted empty:hidden">{saving && waiting ? t('columnForm.waiting') : ''}</div>
         </div>
         <div className="flex flex-wrap justify-end gap-2 px-3.5 pt-3 pb-3.5">
-          <button type="button" onClick={cancel} className="px-3 py-1.5 text-sm rounded-md surface-2 border border-soft hover:opacity-80">
+          <button type="button" onClick={cancel} disabled={held && saving} className="px-3 py-1.5 text-sm rounded-md surface-2 border border-soft hover:opacity-80 disabled:opacity-60">
             {t('common.cancel')}
           </button>
           <button

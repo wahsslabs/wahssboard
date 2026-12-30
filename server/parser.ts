@@ -12,7 +12,7 @@ import { findDisallowedTagsDetailed, sanitizeHtml } from './html-sanitize.ts';
 // Shared with the write path, so that a file edited by hand is judged by the SAME rule.
 import { isValidPlannedDate, localDateString } from './board-rules.ts';
 import {
-  FIELD_ORDER, ID_KEY, LEGACY_VALUE_KEY, VALID_PRIORITIES, VALID_SIZES, VALID_TYPES,
+  FIELD_ORDER, ID_KEY, LEGACY_VALUE_KEY, RESERVED_KEYS, VALID_PRIORITIES, VALID_SIZES, VALID_TYPES,
   acceptedFieldValues, canonicalFieldValue, fieldKeyFor, splitFieldLine, translateFieldLine,
 } from './fields.ts';
 import { columnHeadingText, isColumnHeading, resolveColumn, __testing__ as columnsTesting } from './columns.ts';
@@ -280,7 +280,7 @@ function cardCommentMask(lines: string[]) {
 //
 // `lines` is a whole card with the heading line first, which is only ever `heading`.
 export type RowKind = 'heading' | 'blank' | 'rule' | 'comment' | 'field' | 'free' | 'note' | 'text';
-const KNOWN_KEYS = new Set([...META_ORDER, ID_KEY, LEGACY_VALUE_KEY]);
+const KNOWN_KEYS = new Set([...META_ORDER, ID_KEY, LEGACY_VALUE_KEY, ...RESERVED_KEYS]);
 
 // The text of the line OUTSIDE HTML comments. `inside` = the line starts in one.
 function outsideComment(line: string, inside: boolean): string {
@@ -488,6 +488,8 @@ function buildCardFromBlock(block: { rawLines: string[]; bodyStart?: number; }, 
     ...(idLines > 1 ? [message('warn-id-lines', { count: idLines })] : []),
     // Only the fields of the format: any other name on two lines is prose.
     ...duplicatedKeys(rawLines).filter(({ key }) => META_ORDER.includes(key) || key === LEGACY_VALUE_KEY).map(({ key, count }) => message(key === LEGACY_VALUE_KEY ? 'warn-old-field-lines' : 'warn-field-lines', { field: key, count })),
+    // Not shown as text and not as a field, so the card has to say that the line is there.
+    ...RESERVED_KEYS.filter(key => key in metadata).map(key => message('warn-field-reserved', { field: key })),
     ...(ID_KEY in metadata && metadata[ID_KEY] === '' ? [message('warn-id-empty')] : []),
     ...validateCard(card),
   ];

@@ -291,8 +291,10 @@ function usage(exitCode = 1): never {
                     # saved on the computer that runs the board. PLAN.md only has the id.
                     # The id is made from the name and never changes. --id chooses another
   wahss team rename WHO "New name"  # WHO is the id or the name. human and code can be named too
-  wahss team delete WHO             # refused while somebody has cards outside Done in any project. For human
-                    # and code it only removes the name
+  wahss team delete WHO [--give-to WHO]
+                    # refused while somebody has cards outside Done in any project. --give-to gives
+                    # them to somebody else first, in every project, and does not wait for a lock or
+                    # a commit, also with --wait. For human and code it only removes the name
   wahss begin CARD-ID [--reason "..."] [--ttl SECONDS]
                     # lock a card for several changes in a row, 30 seconds if you leave out --ttl.
                     # The lock is not renewed. Always run wahss end
@@ -643,8 +645,8 @@ function writeRelatedHint(columns: any[] | null | undefined, newId: string) {
     const hits = relatedCards(columns, card);
     if (hits.length === 0) return;
     process.stderr.write(
-      `wahss: related open cards. If the new one belongs on one of them, add the text there with ` +
-      `wahss edit ID --prepend-body "…" and remove the new one with wahss delete ${newId}:\n` +
+      `wahss: related open cards. If the new one belongs on one of them, say it there with ` +
+      `wahss comment ID "…" and remove the new one with wahss delete ${newId}:\n` +
       formatRelated(hits),
     );
   });
@@ -751,13 +753,15 @@ async function api(method: string, path: string, body?: Record<string, any>, { a
   // be there twice. A changed or deleted comment, a whole text and a checklist item would get
   // 409, since the key no longer fits, though the change went through. That goes for a new text
   // with checklist items too. Ticking an item is harmless: the call says what the box should be.
-  // After a 409 nothing was written, so that can always be tried again.
+  // After a 409 nothing was written, so that can always be tried again. Not when some of the cards of
+  // somebody were given away (`moved`, from `wahss team delete --give-to`): a new try would only answer
+  // with what was moved then, or that nobody has the name.
   const adds = method === 'PATCH' && body
     && (typeof body.appendBody === 'string' || typeof body.prependBody === 'string'
       || typeof body.comment === 'string' || typeof body.deleteComment === 'string'
       || typeof body.item === 'string' || typeof body.deleteItem === 'string' || typeof body.markdown === 'string'
       || (typeof body.description === 'string' && /\[[ xX]\]/.test(body.description)));
-  const idempotent = method === 'GET' || method === 'DELETE' || (method === 'PATCH' && !adds);
+  const idempotent = method === 'GET' || (method === 'DELETE' && body?.giveTo === undefined) || (method === 'PATCH' && !adds);
   // Once an attempt has reached the server, "nothing was saved" is no longer known to be true,
   // even if the last attempt was refused.
   let reachedServer = false;
@@ -823,7 +827,7 @@ async function api(method: string, path: string, body?: Record<string, any>, { a
       continue;
     }
     // Another write came between, and nothing was saved.
-    if (res.status === 409 && attempt < RETRY_LIMIT - 1) {
+    if (res.status === 409 && data?.moved === undefined && attempt < RETRY_LIMIT - 1) {
       lastErr = data?.error || 'the file has changed';
       await new Promise(r => setTimeout(r, 200 * (attempt + 1)));
       continue;
@@ -1983,7 +1987,7 @@ async function cmdTeam(opts: Opts) {
   await listProjects();
   if (!serverHasTeam) die(`the server is older than wahss team. Nothing was sent. Restart it with: ${restartCommand}`);
   type Row = { id: string; kind: string; name: string | null; };
-  type Changed = { member: Row & { builtIn: boolean; }; unread: string[]; gained?: number; };
+  type Changed = { member: Row & { builtIn: boolean; }; unread: string[]; gained?: number; moved?: { cards: number; projects: number; }; };
   const sayUnread = (unread: string[]) => {
     if (unread.length) process.stderr.write(`wahss: PLAN.md could not be read in ${unread.join(', ')}, so cards there are not counted\n`);
   };
@@ -2023,9 +2027,14 @@ async function cmdTeam(opts: Opts) {
     process.stdout.write(`renamed\t${member.id}\t→ ${member.name}\n`);
   } else if (sub === 'delete') {
     const who = opts._[2];
-    if (!who) die('wahss team delete WHO, for example: wahss team delete codex');
-    const { member, unread }: Changed = await api('DELETE', `/api/team/${encodeURIComponent(who)}`);
+    if (!who) die('wahss team delete WHO [--give-to WHO], for example: wahss team delete codex --give-to code');
+    const giveTo = requireStringFlag(opts, 'give-to');
+    if (giveTo !== undefined && !giveTo.trim()) die('--give-to needs a value: the id or the name of the one who gets the cards.');
+    const body = giveTo === undefined ? undefined : { giveTo };
+    if (body) assertServerAccepts('team.delete', body);
+    const { member, unread, moved }: Changed = await api('DELETE', `/api/team/${encodeURIComponent(who)}`, body);
     process.stdout.write(`deleted\t${member.builtIn ? `the name of ${member.id}` : member.id}\n`);
+    if (moved?.cards) process.stderr.write(`wahss: ${plural(moved.cards, 'card')} in ${plural(moved.projects, 'project')} now ${moved.cards === 1 ? 'belongs' : 'belong'} to ${giveTo}\n`);
     sayUnread(unread);
   } else {
     die('wahss team: add | rename | delete');

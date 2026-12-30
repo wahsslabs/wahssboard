@@ -38,7 +38,7 @@ import {
   readDismissed, dismissIds, visibleFailures, writerLabel, describeOps, failureReason,
 } from '../src/lib/queueBanner.ts';
 import { mergePoll, mergeWriteResponse } from '../src/lib/boardMerge.ts';
-import { NO_NAMES, readTeam, nameOf, renameOp, agentName, genitive, lastWriterOf, teamErrorText } from '../src/lib/team.ts';
+import { NO_NAMES, readTeam, nameOf, renameOp, agentName, genitive, lastWriterOf, openCardsOf, teamErrorText } from '../src/lib/team.ts';
 import { NEWEST, shortTime, authorOf, editableComment, oneLine } from '../src/lib/comments.ts';
 import { getRows, updateRows } from '../src/lib/rowStore.ts';
 import { write, open, send, drop, hasUnsent, onlyOnWay, looseTexts, inFile, newTextId, rowOf, sendable, toChange, slotKind, slotKey, onlyUnseen, type Kind, type Rows, type Slot } from '../src/lib/rowEdits.ts';
@@ -649,7 +649,10 @@ await withPausedServer(async (server) => {
     const card = archiveCard('codex', 'A').catch(() => null);
     const team = await Promise.race([api.changeTeam({ action: 'delete', member: { ...NO_NAMES.get('code')!, id: 'codex' } }), slept(500).then(() => 'held')]);
     eq([team, sent.includes('DELETE api/team/codex')], [{ team: [] }, true], 'changeTeam: does not wait for the project with the same name as the id');
-    globalThis.fetch = (async () => new Response('{}')) as typeof fetch;
+    const bodies: unknown[] = [];
+    globalThis.fetch = (async (_url: string, o?: RequestInit) => { bodies.push(o?.body ?? null); return new Response('{}'); }) as typeof fetch;
+    for (const giveTo of ['kim', undefined]) await api.changeTeam({ action: 'delete', member: NO_NAMES.get('code')!, giveTo });
+    eq(bodies.map(b => b && JSON.parse(String(b))), [{ giveTo: 'kim' }, null], 'changeTeam: who gets the cards is sent, and nothing when nobody does');
     await card;
     globalThis.fetch = held;
   }
@@ -870,6 +873,15 @@ pendingSaves.__resetForTest();
   eq(refused('team-name-same', { id: 'code', who: 'Robo' }), 'Robo heter redan så.', 'teamErrorText: one with a name');
   eq(teamErrorText({ message: 'Failed to fetch' }, configured), t('columnForm.noServer'), 'teamErrorText: no answer');
   eq(teamErrorText({ status: 500, body: { error: 'x' }, message: 'x' }, configured), 'Kunde inte spara ändringen: x', 'teamErrorText: another error');
+  const left = [{ project: 'Q', cards: 2, error: 'English', code: 'project-paused', params: { project: 'Q' } }, { project: 'R', title: 'Card', cards: 1, error: 'only here', code: 'newer' }];
+  eq(teamErrorText({ status: 409, body: { error: 'English', code: 'team-cards-left', params: { id: 'chat', who: 'Kalle' }, left }, message: 'English' }, configured),
+    `Kalle är kvar i listan. De här projekten återstår:\n• ${t('serverText.project-paused', { project: 'Q' })}\n• R – Card: only here`, 'teamErrorText: the projects that are left, one on each line, each with its name once');
+  const late = { status: 409, body: { error: 'English', code: 'team-has-cards', params: { id: 'chat', who: 'Kalle', count: 1 }, moved: { cards: 4, projects: 2 } } };
+  eq(teamErrorText(late, configured), 'Kalle har öppna kort kvar: 1. Välj vem som ska få dem. 4 kort är flyttade.', 'teamErrorText: what was moved before the error');
+  eq(teamErrorText({ status: 503, body: { error: 'no list. Cards that were moved: 1 card', moved: { cards: 1, projects: 1 } } }, configured), 'Kunde inte spara ändringen: no list. Cards that were moved: 1 card', 'teamErrorText: … and once, when the text of the server says it');
+  eq(teamErrorText({ message: 'Failed to fetch' }, configured, true), t('team.noAnswer'), 'teamErrorText: no answer when cards were on their way');
+  const list = [{ id: 'kim', cards: 3, projects: 2 }, { id: 'bo', cards: 3 }];
+  eq([openCardsOf(list, 'kim'), openCardsOf(list, 'bo'), openCardsOf(list, 'stina'), openCardsOf(undefined, 'kim')], [{ cards: 3, projects: 2 }, null, null, null], 'openCardsOf: the numbers, and null from an older server');
 }
 
 // ── boardFilter.ts ── The expected values are written out, not worked out from the
