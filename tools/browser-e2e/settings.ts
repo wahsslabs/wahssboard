@@ -356,6 +356,7 @@ try {
     await about.keyboard.press('Enter');
     const box = about.getByRole('dialog', { name: sv.about.title });
     await box.waitFor();
+    eq(await box.getByText(sv.about.title, { exact: true }).count(), 0, `S8 ${where}: the name and the version are the heading`);
     eq([await box.locator('[data-fidelity="about-version"]').innerText(), await box.locator('a').evaluateAll(as => as.map(a => a.getAttribute('href')))],
       [`Version ${version}`, ['https://wahssboard.dev/', repository.url.replace(/^git\+|\.git$/g, ''), 'https://wahsslabs.se/']], `S8 ${where}: the version and the links`);
     eq(await box.locator('svg').evaluate(i => getComputedStyle(i).color), await about.locator('header svg').first().evaluate(i => getComputedStyle(i).color), `S8 ${where}: the mark has the same color as in the header`);

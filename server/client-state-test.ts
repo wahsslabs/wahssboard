@@ -1652,6 +1652,9 @@ pendingSaves.__resetForTest();
   eq(columnActions(backlog, optional), { rename: false, remove: false }, 'columnActions: Backlog can neither be renamed nor deleted');
   eq(columnPlaces(columns).map(c => c.id), ['backlog', 'c', 'done'], 'columnPlaces: Later is always drawn before Backlog and is not a place');
 
+  eq(columnPlaces([...columns, { id: 'x', name: 'X', custom: true }]).map(c => c.id), ['backlog', 'c', 'done'], 'columnPlaces: Done is the last step, so a column after it is not a place');
+  eq(columnPlaces([backlog, own]).map(c => c.id), ['backlog', 'c'], 'columnPlaces: … and without Done every column is one');
+
   eq(columnNameProblem('  ', columns), t('columnForm.nameEmpty'), 'columnNameProblem: empty name');
   eq(columnNameProblem('Klar för test', columns), null, 'columnNameProblem: free name');
   eq(columnNameProblem('c#', columns), t('columnForm.nameTaken', { name: 'C++' }), 'columnNameProblem: the same id as another column → the name of that one');

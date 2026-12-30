@@ -21,6 +21,9 @@ export default function ColumnDialog({ target, columns, waiting, onSubmit, onDon
   const places = columnPlaces(columns);
   // The chosen column may be gone since the dialog was opened.
   const place = places.some(c => c.id === before) ? before : '';
+  // Shown as chosen until the user chooses. Nothing is sent then: a built-in name has a
+  // place of its own.
+  const hasDone = places.some(c => c.id === 'done');
 
   async function submit(signal: AbortSignal) {
     let op: ColumnOp;
@@ -59,13 +62,13 @@ export default function ColumnDialog({ target, columns, waiting, onSubmit, onDon
               <label htmlFor="column-place" className="block text-xs ink-muted mb-1">{t('columnForm.place')}</label>
               <select
                 id="column-place"
-                value={place}
+                value={place || (hasDone ? 'done' : '')}
                 disabled={form.saving}
                 onChange={e => setBefore(e.target.value)}
                 className={FIELD_CLASS}
               >
                 {places.map(c => <option key={c.id} value={c.id}>{t('columnForm.placeBefore', { name: c.name })}</option>)}
-                <option value="">{t('columnForm.placeLast')}</option>
+                {!hasDone && <option value="">{t('columnForm.placeLast')}</option>}
               </select>
             </div>
           )}

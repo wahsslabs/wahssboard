@@ -11,7 +11,7 @@ import { t, tn } from './i18n.ts';
 
 export type ColumnRef = { id: string; name: string; custom?: boolean; cards?: unknown };
 // `before` is the column that the new one goes before. Null leaves the place to the server:
-// last, or the usual place of a built-in column.
+// just before Done, or the usual place of a built-in column.
 export type ColumnOp =
   | { action: 'add'; name: string; before: string | null }
   | { action: 'rename'; column: ColumnRef; name: string }
@@ -25,8 +25,10 @@ export function columnActions(column: ColumnRef, togglableIds: Set<string>): { r
 
 // The columns a new one can be placed before. Waiting and Later are always drawn to the
 // left of Backlog, wherever they are in the file, so "before Later" would not be seen.
+// Done is the last step: nothing is added after it (server/column-ops.ts).
 export function columnPlaces<C extends ColumnRef>(columns: C[]): C[] {
-  return columns.filter(c => !isShownBeforeBacklog(c.id));
+  const done = columns.findIndex(c => c.id === 'done');
+  return columns.filter((c, i) => !isShownBeforeBacklog(c.id) && (done < 0 || i <= done));
 }
 
 // Why the name cannot be used, or null. Checked before the write, and again when the server

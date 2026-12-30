@@ -277,8 +277,8 @@ function usage(exitCode = 1): never {
                     #   can be found in git. It does not commit. Other ## sections stay
   wahss column add NAME [--before COLUMN]
                     # adds the heading "## NAME" to PLAN.md. A built-in name (Discovery, Waiting, Later, …)
-                    # that the file lacks goes to its standard place; a name of your own goes last, or
-                    # before the column given with --before
+                    # that the file lacks goes to its standard place; a name of your own goes
+                    # just before Done, or before the column given with --before. Never after Done
   wahss column rename COLUMN "New name"
                     # only columns of your own. The id follows the name, so it changes too
   wahss column delete COLUMN

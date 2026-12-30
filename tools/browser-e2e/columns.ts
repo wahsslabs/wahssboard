@@ -121,10 +121,9 @@ try {
     eq(await page.evaluate(() => document.activeElement?.id), 'column-name', `${what} C1: focus in the name field`);
     eq(await page.getByRole('dialog', { name: T.columnForm.addHeading }).count(), 1, `${what} C1: the dialog has a name for screen readers`);
     truthy(await page.getByLabel(T.columnForm.name, { exact: true }).isVisible() && await page.getByLabel(T.columnForm.place, { exact: true }).isVisible(), `${what} C1: the fields have labels`);
-    eq((await page.locator('#column-place option').allTextContents()).at(-1), T.columnForm.placeLast, `${what} C1: "last" comes last`);
+    eq([(await page.locator('#column-place option').allTextContents()).at(-1), await page.locator('#column-place').inputValue()], [fill(T.columnForm.placeBefore, { name: 'Done' }), 'done'], `${what} C1: before Done is the last place, and the one chosen from the start`);
     eq(await page.locator('#column-place option', { hasText: 'Waiting' }).count(), 0, `${what} C1: Waiting is not a place`);
     await name.fill('Klar för släpp');
-    await page.locator('#column-place').selectOption('done');
     await screenshot('c1-new-column');
     truthy(await fits(), `${what} C1: the page does not scroll sideways`);
     await name.press('Enter');
@@ -154,7 +153,7 @@ try {
     eq(await name.inputValue(), 'Later step', `${what} C2: the text stays after the conflict`);
     truthy(!headings().includes('Later step'), `${what} C2: nothing was written`);
     await name.press('Enter');
-    truthy(await closed() && headings().at(-1) === 'Later step', `${what} C2: the next attempt lands, last`);
+    truthy(await closed() && headings()[headings().indexOf('Done') - 1] === 'Later step', `${what} C2: the next attempt lands, just before Done`);
     truthy(disk().includes('### Added on disk'), `${what} C2: the change on disk is still there`);
 
     await openSettings();

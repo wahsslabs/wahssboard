@@ -7499,6 +7499,34 @@
       "command": "node server/archive-file-test.ts"
     },
     {
+      "name": "an own column can be added after Done",
+      "file": "server/column-ops.ts",
+      "from": "if (target.custom && doneIdx >= 0 && beforeIdx > doneIdx)",
+      "to": "if (false)",
+      "command": "node server/column-heading-test.ts"
+    },
+    {
+      "name": "an own column goes last, after Done",
+      "file": "server/column-ops.ts",
+      "from": "let beforeIdx = target.custom ? doneIdx : -1;",
+      "to": "let beforeIdx = -1;",
+      "command": "node server/column-heading-test.ts"
+    },
+    {
+      "name": "Waiting cannot stand after Done",
+      "file": "server/column-ops.ts",
+      "from": "if (target.custom && doneIdx >= 0 &&",
+      "to": "if (doneIdx >= 0 &&",
+      "command": "node server/column-heading-test.ts"
+    },
+    {
+      "name": "the form offers a place after Done",
+      "file": "src/lib/columnForm.ts",
+      "from": " && (done < 0 || i <= done)",
+      "to": "",
+      "command": "node server/client-state-test.ts"
+    },
+    {
       "name": "the hook: a plan with a conflict cannot be edited",
       "file": ".claude/hooks/check-plan-write.ts",
       "from": "  if (/^(<{7}|\\|{7}|={7}|>{7})( |\\r?$)/m.test(read(filePath))) return;\n",

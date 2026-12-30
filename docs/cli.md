@@ -220,7 +220,7 @@ wahss column rename "Ready for deploy" "Ready to ship"
 wahss column delete "Ready to ship"
 ```
 
-A built-in column that is missing, such as `waiting`, goes to its usual place. A column of your own goes last, unless `--before` says otherwise. Only your own columns can be renamed, and their id changes with the name. You can delete your own columns and Discovery, Waiting and Later, when they have no cards and no text.
+A built-in column that is missing, such as `waiting`, goes to its usual place. A column of your own goes just before Done, unless `--before` says otherwise. It cannot be added after Done, which is the last step. Only your own columns can be renamed, and their id changes with the name. You can delete your own columns and Discovery, Waiting and Later, when they have no cards and no text.
 
 ## People and agents
 

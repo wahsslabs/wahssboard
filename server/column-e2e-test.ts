@@ -476,9 +476,9 @@ try {
     const a = await cli('K2', ['column', 'add', 'Klar för test 🧪', '--before', 'Done']);
     eq([a.code, a.out], [0, 'added\tklar-för-test\n'], `column add: an own name before Done (${a.err})`);
     truthy(read(planK2).includes('\n## Klar för test 🧪\n\n## Done\n'), `column add: the heading is on disk before Done (${JSON.stringify(read(planK2).slice(-120))})`);
-    // Without --before: last.
+    // Without --before: just before Done.
     const b = await cli('K2', ['column', 'add', 'Last']);
-    eq([b.code, b.out, Object.keys(state(planK2)).at(-1)], [0, 'added\tlast\n', 'last'], `column add: without --before an own column goes last (${b.err})`);
+    eq([b.code, b.out, read(planK2).includes('\n## Last\n\n## Done\n')], [0, 'added\tlast\n', true], `column add: without --before an own column goes just before Done (${b.err})`);
     // A built-in name that is missing goes to its place: Doing before Done.
     const d = await cli('K2', ['column', 'add', 'Doing']);
     const order = Object.keys(state(planK2));

@@ -42,15 +42,14 @@ export default function AboutDialog({ onClose }: { onClose: () => void }) {
   return (
     <Sheet role="dialog" label={t('about.title')} maxWidth={460} onClose={onClose} fidelity="about-dialog">
       <div ref={boxRef} onKeyDown={onTab} className="min-h-0 overflow-y-auto">
-        <div className="px-3.5 py-2.5 text-[13px] font-semibold border-b border-soft">{t('about.title')}</div>
-        <div className="px-3.5 pt-3.5 pb-1 flex flex-col gap-3 text-[13px]">
-          <div className="flex items-center gap-2.5">
-            <Logo size={28} />
-            <div>
-              <div className="text-base font-semibold">Wahssboard</div>
-              <div data-fidelity="about-version" className="ink-muted">{t('about.version', { version: __PROGRAM__.version })}</div>
-            </div>
+        <div className="px-3.5 py-2.5 flex items-center gap-2.5 text-[13px] border-b border-soft">
+          <Logo size={28} />
+          <div>
+            <div className="text-base font-semibold">Wahssboard</div>
+            <div data-fidelity="about-version" className="ink-muted">{t('about.version', { version: __PROGRAM__.version })}</div>
           </div>
+        </div>
+        <div className="px-3.5 pt-3.5 pb-1 flex flex-col gap-3 text-[13px]">
           <p>{t('about.license')} <span className="ink-muted">{t('about.asIs')}</span></p>
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
             {LINKS.map(l => (

@@ -194,7 +194,7 @@ An error says which operation it is about, counted from 0. The answer has `resul
 
 `GET /api/board/:project` gives each column `id`, `name` and `custom`, which is `true` for a column of your own.
 
-- **Add:** `{ "name": "Ready for deploy", "before": "done" }`. Without `before`, a column of your own goes last. A built-in column goes to its usual place. `columnId` is an older way to add `discovery`, `waiting` or `later`.
+- **Add:** `{ "name": "Ready for deploy", "before": "done" }`. Without `before`, a column of your own goes just before Done. It cannot be added after Done. A built-in column goes to its usual place. `columnId` is an older way to add `discovery`, `waiting` or `later`.
 - **Rename:** `{ "name": "Ready to ship" }`. Only a column of your own. Its id follows the name. The answer has `previousId`. Cards without an `Id` line get another temporary id, so read the board again.
 - **Delete:** only a column of your own, or Discovery, Waiting or Later, and only without cards and text.
 

@@ -553,13 +553,13 @@ const deleteColumn = deleteColumnCore as (...a: Parameters<typeof deleteColumnCo
   eq(['Ready for deploy', 'Klar för test 🧪', '準備完了', '🚀', 'A < B', 'Code `<b>`', '  Is trimmed  '].map(columnNameError), [null, null, null, null, null, null, null],
     'ops name: CONTROL ordinary names, emoji, a loose < and a tag in backticks are accepted');
 
-  // ADD: an own name goes last.
+  // ADD: an own name goes just before Done, and never after it.
   {
     const r = addColumn(plan(), FILE, { name: 'Klar för test 🧪' });
     truthy(r.ok, `ops add: an own name is added (${JSON.stringify(r)})`);
     if (r.ok) {
       eq(r.column, { id: 'klar-för-test', name: 'Klar för test 🧪', custom: true }, 'ops add: the answer has id, name and custom');
-      eq(r.out, `${FILE}\n## Klar för test 🧪\n\n`, 'ops add: the heading is last, with a blank line before it');
+      eq(r.out, FILE.replace('## Done', '## Klar för test 🧪\n\n## Done'), 'ops add: the heading is just before Done, with a blank line on each side');
       eq(card(r.out), card(FILE), 'ops add: no card changed');
     }
   }
@@ -576,6 +576,19 @@ const deleteColumn = deleteColumnCore as (...a: Parameters<typeof deleteColumnCo
     eq([r2.ok, !r2.ok && r2.status, !r2.ok && r2.error.includes('no-such') && r2.error.includes('ready-for-deploy')], [false, 400, true], 'ops add: an unknown before gives 400 that lists the file\'s columns');
     const r3 = addColumn(plan(), FILE, { name: 'X', before: '  ' });
     eq([r3.ok, !r3.ok && r3.status], [false, 400], 'ops add: an empty before gives 400');
+  }
+  {
+    const after = `${FILE}\n## Later\n\n## Shipped\n`;
+    const add = (text: string, body: object) => { const r = addColumn(parsePlan(text), text, body); return r.ok ? state(r.out).map(c => c[0]) : [r.status, r.error]; };
+    for (const before of ['later', 'shipped']) {
+      const r = add(after, { name: 'X', before });
+      eq([r[0], /Done is the last step/.test(String(r[1]))], [400, true], `ops add: a place after Done is refused (before ${before})`);
+    }
+    eq(add(after, { name: 'X' }).slice(-4), ['x', 'done', 'later', 'shipped'], 'ops add: without a place it goes before Done, and a column that is already after Done stays');
+    eq(add(after, { name: 'Waiting', before: 'later' }).slice(-4), ['done', 'waiting', 'later', 'shipped'], 'ops add: CONTROL Waiting can stand after Done, as it is drawn before Backlog');
+    const noDone = '# P\n\n## Backlog\n\n## Doing\n';
+    eq(add(noDone, { name: 'X' }), ['backlog', 'doing', 'x'], 'ops add: in a file without Done it goes last');
+    eq(add(noDone, { name: 'X', before: 'doing' }), ['backlog', 'x', 'doing'], 'ops add: … and any place can be chosen');
   }
   // A built-in name that is missing goes to its place in the standard order, also among own
   // columns: Doing before Done, Waiting after Done, Discovery first.
@@ -614,7 +627,7 @@ const deleteColumn = deleteColumnCore as (...a: Parameters<typeof deleteColumnCo
   // same one that the parser gives the heading.
   for (const [name, id] of [['Done.', 'done-column'], ['Archive', 'archive-column'], ['🎉 Done', 'done-column']]) {
     const r = addColumn(plan(), FILE, { name: name });
-    eq(r.ok ? [r.column, state(r.out).at(-1), card(r.out)] : r, [{ id, name: name, custom: true }, [id, []], card(FILE)], `ops add: the name "${name}" gives an own column with the id ${id}`);
+    eq(r.ok ? [r.column, state(r.out).at(-2), card(r.out)] : r, [{ id, name: name, custom: true }, [id, []], card(FILE)], `ops add: the name "${name}" gives an own column with the id ${id}`);
     const d = renameColumn(plan(), FILE, 'empty-own', name);
     eq(d.ok ? [d.column, d.previousId, state(d.out).map(c => c[0]).includes(id)] : d, [{ id, name: name, custom: true }, 'empty-own', true], `ops rename: to the name "${name}" gives the id ${id}`);
   }

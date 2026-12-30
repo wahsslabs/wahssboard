@@ -138,7 +138,10 @@ function insertBlock(lines: string[], at: number, block: string): string {
 //     that one, any other name gives an own column.
 //
 // The place is before `before` if it is given. Otherwise a built-in column goes to its
-// place in the default order, and an own column last.
+// place in the default order, and an own column just before Done.
+//
+// Done is where a card ends, so an own column is never added after it. One that already
+// stands there in the file is left where it is.
 export function addColumn(parsed: Plan, text: string, body: { columnId?: unknown; name?: unknown; before?: unknown; }): ColumnOpFail | ColumnOpDone {
   const hasId = body.columnId !== undefined && body.columnId !== null;
   const hasName = body.name !== undefined && body.name !== null;
@@ -174,13 +177,17 @@ export function addColumn(parsed: Plan, text: string, body: { columnId?: unknown
   if (!headingIdxs) return fail(500, MISALIGNED);
 
   // The column that the new one goes BEFORE. -1 = last.
-  let beforeIdx = -1;
+  const doneIdx = parsed.columns.findIndex(c => c.id === 'done');
+  let beforeIdx = target.custom ? doneIdx : -1;
   if (body.before !== undefined && body.before !== null) {
     if (typeof body.before !== 'string' || !body.before.trim()) return fail(400, `before must be the id or name of a column (got ${JSON.stringify(body.before)})`);
     const beforeId = normalizeColumnId(body.before);
     beforeIdx = parsed.columns.findIndex(c => c.id === beforeId);
     if (beforeIdx < 0) {
       return fail(400, `the column '${beforeId}' given in before does not exist. Columns in the file: ${parsed.columns.map(c => c.id).join(', ') || '(none)'}`);
+    }
+    if (target.custom && doneIdx >= 0 && beforeIdx > doneIdx) {
+      return fail(400, `Done is the last step, so a column cannot be added after it. '${beforeId}' comes after Done in the file. Choose done or a column before it`);
     }
   } else if (!target.custom) {
     const targetOrder = COLUMN_DEFAULT_ORDER.indexOf(target.id);
