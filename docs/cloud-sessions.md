@@ -47,8 +47,7 @@ On your computer, in the project, on the main branch and with the board running:
 ```bash
 git pull
 wahss apply plan-changes/fix-export.json --check
-wahss apply plan-changes/fix-export.json
-git rm plan-changes/fix-export.json
+wahss apply plan-changes/fix-export.json && git rm -f plan-changes/fix-export.json
 git add PLAN.md
 git commit -m "Update the plan after fix-export"
 git push
@@ -56,7 +55,9 @@ git push
 
 `--check` lists the cards that would change and saves nothing. It does not show the texts, so read the file too if the branch comes from somebody else. If Done was full, `PLAN-ARCHIVE.md` has changed as well: add it to the commit.
 
-**Remove the file at once.** Wahssboard does not remember that it has been applied. A second time, it creates the new cards again and adds the comments again.
+**Apply and remove the file in one step,** as above. Wahssboard does not remember that it has been applied. A second time, it creates the new cards again, adds the comments again, and moves a card back to Review that you have moved to Done. `wahss projects` mentions the files that are left in `plan-changes/`.
+
+**Delete the branch when it is merged,** and start the next work in a new one. If the work goes on in the same branch, the next merge can bring back a file that you have applied and removed, often without a conflict. Wahssboard does not notice that. Compare such a file with the cards on the board before you apply it.
 
 **If a card has changed in the meantime:**
 
@@ -88,11 +89,12 @@ This is for a cloud session, CI, or any other place than my computer. On my comp
   }
   ```
 
+- When the branch has been merged, start a new one from the main branch. If you have to go on in the same one, write the new changes in a new file, `BRANCH-2.json`.
 - Use only `add`, and `edit` with `column`, `assigned` and `comment`. Not `archive`, `delete`, `move` or `header`.
 - `ID` is the whole id on the card's `- **Id:**` line. A new card has none, so give it a `ref`.
 - `type` is `story`, `task`, `bug`, `discuss` or `design`. `column` is one that `PLAN.md` has, in lower case with hyphens.
 - Say in the comment which checklist items are done.
 - Leave out what you may not do on the board, and say it in your last message. If nothing is left, do not create the file.
 
-On my computer, when a branch with such a file is merged: pull, read the file, and run `wahss apply FILE --check` and `wahss apply FILE`. Remove the file and commit that with `PLAN.md`. Never apply a file twice. If it is refused, nothing was saved.
+On my computer, when a branch with such a file is merged: pull, read the file, and run `wahss apply FILE --check` and then `wahss apply FILE && git rm -f FILE`, on one line. Commit that with `PLAN.md`. Never apply a file twice. If it is refused, nothing was saved.
 ````

@@ -1801,6 +1801,7 @@ try {
   const OPS_JSON = JSON.stringify({ ops: [{ op: 'add', title: 'New' }] });
   const opsI = (d) => join(d, 'wahss-ops.json');
   const clear = () => { for (const d of [proj, wt]) rmSync(opsI(d), { recursive: true, force: true }); };
+  const folder = join(proj, 'plan-changes');
   const lines = (err) => err.split('\n').filter(r => r.includes('wahss-ops.json'));
 
   const startOpsStub = ({ applyStatus = 200, dir = proj } = {}) => {
@@ -1841,8 +1842,8 @@ try {
       eq(r1.code, 0, 'opsfile: projects with the file exits 0');
       eq(r1.out, baseArgs.out, 'opsfile: projects with the file, stdout is byte-identical to the run without it');
       eq(lines(r1.err).length, 1, 'opsfile: projects with the file, one line on stderr');
-      truthy(r1.err.includes(opsI(proj) + ' has changes that are not applied') && r1.err.includes(`wahss apply ${opsI(proj)} --check`),
-        'opsfile: the line says where the file is and how to do a dry run');
+      truthy(r1.err.includes(opsI(proj) + ' has changes for the board') && r1.err.includes(`wahss apply ${opsI(proj)} --check`) && r1.err.includes(`wahss apply ${opsI(proj)} && rm ${opsI(proj)}`),
+        'opsfile: the line says where the file is, how to do a dry run, and to remove it in the same step');
       eq(r1.out.includes('wahss-ops'), false, 'opsfile: nothing about the file on stdout');
 
       const r2 = await runWahssIO(url, ['projects'], {}, sub);
@@ -1873,6 +1874,26 @@ try {
       truthy(sv6.some(r => r.includes(opsI(wt))) && sv6.some(r => r.includes(opsI(proj))), 'opsfile: ...with a path each');
       clear();
 
+      // The folder that the guide for cloud sessions uses. Only files that end in .json count.
+      mkdirSync(join(folder, 'x.json'), { recursive: true });
+      for (const name of ['b.json', 'a.json', 'README.md']) writeFileSync(join(folder, name), OPS_JSON);
+      const named = (err: string) => [...err.matchAll(/^wahss: (\S+) has changes for the board/gm)].map(m => m[1]);
+      const inFolder = await runWahssIO(url, ['projects'], {}, sub);
+      eq(inFolder.code, 0, 'opsfile: projects with files in plan-changes exits 0');
+      eq(inFolder.out, baseArgs.out, 'opsfile: projects with files in plan-changes, stdout untouched');
+      eq(named(inFolder.err).join('\n'), [join(folder, 'a.json'), join(folder, 'b.json')].join('\n'), 'opsfile: each .json file in plan-changes has a line, and nothing else there');
+      eq(named((await runWahssIO(url, ['projects'], {}, join(wt, 'src'))).err).join('\n'), [join(folder, 'a.json'), join(folder, 'b.json')].join('\n'), 'opsfile: plan-changes in the main folder is seen from a worktree');
+      const ran = await runWahssIO(url, ['apply', join(folder, 'a.json')], {}, proj);
+      truthy(ran.err.includes(`wahss: ${join(folder, 'a.json')} has been applied`), 'opsfile: apply says that a file in plan-changes should go');
+      const after = await runWahssIO(url, ['projects'], {}, proj);
+      truthy(!/not applied/.test(after.err) && after.err.includes('If they are not on the board yet: wahss apply') && after.err.includes('If they are, only remove the file.'), 'opsfile: a file that has been applied is not said to be waiting');
+      rmSync(folder, { recursive: true });
+      // A folder that cannot be read does not hide the other file.
+      writeFileSync(folder, ''); writeFileSync(opsI(proj), OPS_JSON);
+      const noFolder = await runWahssIO(url, ['projects'], {}, proj);
+      eq(`${noFolder.code} ${named(noFolder.err).join('\n')}`, `0 ${opsI(proj)}`, 'opsfile: plan-changes is a file, and wahss-ops.json is still mentioned');
+      rmSync(folder); clear();
+
       // A shell must read the path in the line back to exactly the path, also with spaces and
       // an apostrophe in the folder's name.
       {
@@ -1884,7 +1905,7 @@ try {
         try {
           const r = await runWahssIO(st.url, ['projects'], {}, odd);
           eq(r.code, 0, 'opsfile: projects in a folder with a space and an apostrophe exits 0');
-          const m = /^wahss: (.*) has changes that are not applied/m.exec(r.err);
+          const m = /^wahss: (.*) has changes for the board/m.exec(r.err);
           truthy(m, 'opsfile: the line is there for a folder with special characters');
           const back = m ? spawnSync('sh', ['-c', 'printf %s ' + m[1]], { encoding: 'utf8' }).stdout : null;
           eq(back, opsI(odd), 'opsfile: the shell reads the quoted path back to exactly the path');

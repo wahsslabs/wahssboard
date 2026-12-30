@@ -104,11 +104,13 @@ export function matchCardRef<C extends { id: string; title: string; }>(cards: C[
 // ── Which project, and where can an ops file be? ───────────────────────────
 //
 // A session that cannot reach the server can leave its changes as `wahss-ops.json` in the root
-// of its branch. It is easily forgotten there, so `wahss projects` reminds of it. The branch
+// of its branch, or in the folder `plan-changes/` there (publikt/docs/cloud-sessions.md). They
+// are easily forgotten, so `wahss projects` reminds of them. The branch
 // may be checked out in a worktree, so both the root of that and the folder of the project
 // are searched.
 
 export const OPS_FILE_NAME = 'wahss-ops.json';
+export const OPS_FOLDER_NAME = 'plan-changes';
 
 /** What a `.git` file points to: the main checkout of a worktree (`main`), neither (a submodule), or something that cannot be read (`problem`). */
 export type GitLink = { main?: string; problem?: string; };
@@ -219,7 +221,11 @@ export function projectsInRepo<P extends { path?: string; }>(
   });
 }
 
-/** `isFile` must be true for an empty file, but not for a folder with that name. */
-export function findOpsFiles(roots: string[], isFile: (path: string) => boolean): string[] {
-  return roots.map(r => join(r, OPS_FILE_NAME)).filter(f => isFile(f));
+/** `isFile` must be true for an empty file, but not for a folder with that name. `namesIn` gives the
+    names in a folder, and none when it cannot be read. */
+export function findOpsFiles(roots: string[], isFile: (path: string) => boolean, namesIn: (folder: string) => string[]): string[] {
+  return roots.flatMap(r => {
+    const folder = join(r, OPS_FOLDER_NAME);
+    return [join(r, OPS_FILE_NAME), ...namesIn(folder).filter(n => n.endsWith('.json')).sort().map(n => join(folder, n))];
+  }).filter(f => isFile(f));
 }

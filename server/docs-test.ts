@@ -11,6 +11,7 @@ import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WRITE_FIELDS } from './write-fields.ts';
 import { APPLY_OP_FIELDS } from './apply.ts';
+import { OPS_FOLDER_NAME } from '../bin/lib/client-rules.ts';
 import { PUBLIC_DOCS, publicDoc } from '../tools/package/public-docs.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -103,6 +104,9 @@ const firstCells = (text: string) => [...text.matchAll(/^\| ([^|]*`[^|]*) \|/gm)
 eq(sorted(firstCells(part(api, 'Create and change cards'))), sorted([...WRITE_FIELDS['cards.create'], ...WRITE_FIELDS['cards.patch']].filter(f => f !== 'priority')), 'api.md: the fields of a card');
 const opFields = [...doc('docs/cli.md').matchAll(/^- \*\*Fields\*\* .*$/gm)].flatMap(m => names(m[0]));
 eq(sorted([...opFields, 'op', 'id', 'ref', 'position', 'index']), sorted(Object.values(APPLY_OP_FIELDS).flat()), 'cli.md: the fields of an operation');
+// A file that is applied twice makes the new cards again, so every command that applies one removes it too.
+const applied = [...doc('docs/cloud-sessions.md').matchAll(/wahss apply (?!\S+ --check)(\S+?)(?: && git rm -f (\S+?))?(?=[`\n])/g)].map(m => [m[1], m[2]]);
+eq(applied, [[`${OPS_FOLDER_NAME}/fix-export.json`, `${OPS_FOLDER_NAME}/fix-export.json`], ['FILE', 'FILE']], 'cloud-sessions.md: a file is applied and removed in one step');
 
 // server/e2e-write-test.ts compares the table with real answers from the server.
 const sideEffects = firstCells(part(api, 'What else a write can do'));

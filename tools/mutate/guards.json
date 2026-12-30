@@ -4153,6 +4153,27 @@
       "command": "node server/init-test.ts"
     },
     {
+      "name": "ops files: the folder that the guide uses is not searched",
+      "file": "bin/lib/client-rules.ts",
+      "from": "...namesIn(folder).filter(",
+      "to": "...[].filter(",
+      "command": "node server/cli-exit-test.ts"
+    },
+    {
+      "name": "ops files: a folder that cannot be read hides every reminder",
+      "file": "bin/wahss.ts",
+      "from": "folder => { try { return readdirSync(folder); } catch { return []; } }",
+      "to": "folder => readdirSync(folder)",
+      "command": "node server/cli-exit-test.ts"
+    },
+    {
+      "name": "ops files: every file in the folder counts",
+      "file": "bin/lib/client-rules.ts",
+      "from": "namesIn(folder).filter(n => n.endsWith('.json'))",
+      "to": "namesIn(folder)",
+      "command": "node server/cli-exit-test.ts"
+    },
+    {
       "name": "lookup: the root of the worktree is not a root for ops files",
       "file": "bin/lib/client-rules.ts",
       "from": "roots: [dir + there.dir.slice(main.length), there.dir]",

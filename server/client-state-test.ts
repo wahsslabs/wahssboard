@@ -877,7 +877,7 @@ pendingSaves.__resetForTest();
   eq(teamErrorText({ status: 409, body: { error: 'English', code: 'team-cards-left', params: { id: 'chat', who: 'Kalle' }, left }, message: 'English' }, configured),
     `Kalle är kvar i listan. De här projekten återstår:\n• ${t('serverText.project-paused', { project: 'Q' })}\n• R – Card: only here`, 'teamErrorText: the projects that are left, one on each line, each with its name once');
   const late = { status: 409, body: { error: 'English', code: 'team-has-cards', params: { id: 'chat', who: 'Kalle', count: 1 }, moved: { cards: 4, projects: 2 } } };
-  eq(teamErrorText(late, configured), 'Kalle har öppna kort kvar: 1. Välj vem som ska få dem. 4 kort är flyttade.', 'teamErrorText: what was moved before the error');
+  eq(teamErrorText(late, configured), 'Kalle har aktiva kort kvar: 1. Välj vem som ska få dem. 4 kort är flyttade.', 'teamErrorText: what was moved before the error');
   eq(teamErrorText({ status: 503, body: { error: 'no list. Cards that were moved: 1 card', moved: { cards: 1, projects: 1 } } }, configured), 'Kunde inte spara ändringen: no list. Cards that were moved: 1 card', 'teamErrorText: … and once, when the text of the server says it');
   eq(teamErrorText({ message: 'Failed to fetch' }, configured, true), t('team.noAnswer'), 'teamErrorText: no answer when cards were on their way');
   const list = [{ id: 'kim', cards: 3, projects: 2 }, { id: 'bo', cards: 3 }];

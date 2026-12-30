@@ -5,7 +5,7 @@
 // Every write takes and releases a lock on the server by itself. `wahss begin` is only for
 // several changes in a row to one card that nobody else may write between.
 
-import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -702,7 +702,8 @@ function locate<P extends { path?: string; }>(projects: P[]) {
 // Ops files that were left behind. A folder with that name does not count.
 function opsFilesFor(projects: { path?: string; }[]) {
   const { roots } = locate(projects);
-  return findOpsFiles(roots, p => { try { return isRegularFile(p); } catch { return false; } });
+  return findOpsFiles(roots, p => { try { return isRegularFile(p); } catch { return false; } },
+    folder => { try { return readdirSync(folder); } catch { return []; } });
 }
 
 // Another program on the port. The server always answers with JSON, except for its archive and for
@@ -1603,8 +1604,9 @@ async function cmdProjects(_opts: Opts) {
   hint(() => {
     for (const f of opsFilesFor(projects)) {
       process.stderr.write(
-        `wahss: ${shellPath(f)} has changes that are not applied. Check it: wahss apply ${shellPath(f)} --check. `
-        + `Then run wahss apply ${shellPath(f)} and remove the file.\n`,
+        // Whether it has been applied is not known, and a second time makes the new cards again.
+        `wahss: ${shellPath(f)} has changes for the board, from a session that could not reach it. If they are not on the board yet: `
+        + `wahss apply ${shellPath(f)} --check, and then wahss apply ${shellPath(f)} && rm ${shellPath(f)}. If they are, only remove the file.\n`,
       );
     }
   });

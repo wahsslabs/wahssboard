@@ -258,7 +258,7 @@ try {
   writeFileSync(other, otherPlan);
   await openSettings();
   await page.getByRole('button', { name: 'Ta bort Tillf', exact: true }).click();
-  truthy((await dialog.textContent() ?? '').includes('Klara kort och äldre kommentarer ligger kvar som de är.'), 'N9: an id that is the same word as the name is not mentioned');
+  truthy((await dialog.textContent() ?? '').includes('Avklarade kort och äldre kommentarer ligger kvar som de är.'), 'N9: an id that is the same word as the name is not mentioned');
   await page.keyboard.press('Enter');
   truthy(await saved('agent tillf: Tillf', false), 'N9: and removed again');
   await until(async () => (await dialog.count()) === 0, 4000);
@@ -443,7 +443,7 @@ try {
     const d = await openDialog(p);
     const select = d.locator('#team-give-to'), confirm = d.locator('button[type="submit"]'), cancel = d.getByRole('button', { name: 'Avbryt' }), error = d.getByRole('alert');
     eq([await d.locator('[data-fidelity="team-cards"]').textContent(), await confirm.textContent(), await optionTexts(select), await select.inputValue()],
-      ['Codex har 13 öppna kort i 13 projekt. Klara kort lämnas som de är.', 'Flytta korten och ta bort', ['Välj…', 'Människa', 'Kim', 'Code'], ''], `N18: ${name}: how many cards there are, and nobody is chosen`);
+      ['Codex har 13 aktiva kort i 13 projekt. Avklarade kort lämnas som de är.', 'Flytta korten och ta bort', ['Välj…', 'Människa', 'Kim', 'Code'], ''], `N18: ${name}: how many cards there are, and nobody is chosen`);
     eq([await reached(select), await reached(confirm), await reached(cancel)], [true, true, true], `N18: ${name}: the list and the buttons can be reached`);
     if (SCREENSHOTS) await p.screenshot({ path: `${SCREENSHOTS}/give-${name}.png` });
     await confirm.click();
@@ -455,7 +455,7 @@ try {
     await confirm.click();
     await until(async () => (await error.count()) > 0, 8000);
     eq(await error.textContent(), `Codex är kvar i listan. De här projekten återstår:${MANY.map(m => `\n• ${m} committar. Försök igen om en stund`).join('')}`, `N18: ${name}: what remains, and why`);
-    eq([await d.locator('[data-fidelity="team-cards"]').textContent(), await select.inputValue(), readFileSync(rig4.planPath, 'utf8') === GIVEN, team4()], ['Codex har 12 öppna kort i 12 projekt. Klara kort lämnas som de är.', 'kim', true, ['codex', 'kim']], `N18: ${name}: the project that could be written is done, and the choice is still there`);
+    eq([await d.locator('[data-fidelity="team-cards"]').textContent(), await select.inputValue(), readFileSync(rig4.planPath, 'utf8') === GIVEN, team4()], ['Codex har 12 aktiva kort i 12 projekt. Avklarade kort lämnas som de är.', 'kim', true, ['codex', 'kim']], `N18: ${name}: the project that could be written is done, and the choice is still there`);
     eq(await p.locator('[data-fidelity="card"]', { hasText: 'Card A' }).locator('[data-fidelity="assigned-icon"]').getAttribute('title'), 'Tilldelad: Kim', `N18: ${name}: the board behind shows it at once`);
     eq([await reached(confirm), await reached(cancel)], [true, true], `N18: ${name}: the buttons can be reached under a long list`);
     if (SCREENSHOTS) await p.screenshot({ path: `${SCREENSHOTS}/give-left-${name}.png` });
@@ -511,7 +511,7 @@ try {
   await stays('the last try');
   await until(async () => (await d4.count()) === 0, 8000);
   eq([await d4.count(), plans4().filter(x => x === GIVEN).length, team4()], [0, 13, ['kim']], 'N18: the same button takes the rest');
-  eq(await p4.getByText('1 öppet kort hör nu till Kim. Codex är borttagen.').count(), 1, 'N18: and the board says so');
+  eq(await p4.getByText('1 aktivt kort hör nu till Kim. Codex är borttagen.').count(), 1, 'N18: and the board says so');
   // The server has done it, but the connection breaks before the answer.
   writeFileSync(rig4.planPath, CODEX_PLAN);
   await at('team', 'POST', { kind: 'agent', name: 'Codex', id: 'codex' });

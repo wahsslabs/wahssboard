@@ -102,7 +102,7 @@
       "one": "{count} rubrik",
       "other": "{count} rubriker"
     },
-    "doneHint": "Äldre klara kort flyttas automatiskt till arkivet.",
+    "doneHint": "Äldre avklarade kort flyttas automatiskt till arkivet.",
     "appearance": "Utseende",
     "theme": "Tema",
     "language": "Språk",
@@ -195,8 +195,8 @@
     "id": "Id på korten",
     "removeHeading": "Ta bort {name}?",
     "removeNamed": "Ta bort {name}",
-    "removeBody": "Klara kort och äldre kommentarer ligger kvar, men visar id:t {id} i stället för namnet.",
-    "removeBodySame": "Klara kort och äldre kommentarer ligger kvar som de är.",
+    "removeBody": "Avklarade kort och äldre kommentarer ligger kvar, men visar id:t {id} i stället för namnet.",
+    "removeBodySame": "Avklarade kort och äldre kommentarer ligger kvar som de är.",
     "remove": "Ta bort",
     "notSaved": "Namnet sparades inte. {message}",
     "gained": {
@@ -204,22 +204,22 @@
       "other": "{count} kort hade redan id:t {id} och hör nu dit."
     },
     "unread": "Korten i {projects} gick inte att läsa. Något av dem kan ha id:t {id}.",
-    "giveBody": "{name} har {cards} i {projects}. Klara kort lämnas som de är.",
+    "giveBody": "{name} har {cards} i {projects}. Avklarade kort lämnas som de är.",
     "openCards": {
-      "one": "{count} öppet kort",
-      "other": "{count} öppna kort"
+      "one": "{count} aktivt kort",
+      "other": "{count} aktiva kort"
     },
     "projectCount": {
       "one": "{count} projekt",
       "other": "{count} projekt"
     },
-    "giveTo": "Ge korten till",
+    "giveTo": "Ge de aktiva korten till",
     "choose": "Välj…",
     "giveAndRemove": "Flytta korten och ta bort",
     "chooseFirst": "Välj vem som ska få korten.",
     "given": {
-      "one": "{count} öppet kort hör nu till {to}. {name} är borttagen.",
-      "other": "{count} öppna kort hör nu till {to}. {name} är borttagen."
+      "one": "{count} aktivt kort hör nu till {to}. {name} är borttagen.",
+      "other": "{count} aktiva kort hör nu till {to}. {name} är borttagen."
     },
     "leftRow": "• {project}: {reason}",
     "moved": {
@@ -635,7 +635,7 @@
     "team-unknown": "{who} finns inte längre i listan. Ingenting sparades",
     "team-name-same": "{who} heter redan så",
     "team-no-name": "{who} har inget namn att ta bort",
-    "team-has-cards": "{who} har öppna kort kvar: {count}. Välj vem som ska få dem",
+    "team-has-cards": "{who} har aktiva kort kvar: {count}. Välj vem som ska få dem",
     "team-give-same": "korten kan inte gå till den som tas bort",
     "team-cards-left": "{who} är kvar i listan. De här projekten återstår:",
     "done-keep-invalid": "doneKeep ska vara ett av {choices} (fick {value})",

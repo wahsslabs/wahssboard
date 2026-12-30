@@ -55,6 +55,7 @@ reports repository req request requested resemble reserved rest restart restarte
 resumed returned rev revalidate review right rm robin room row rp rs rt rtc ruby rule rules run running runs
 safe same samp sanitizing save saved saves saving say says scheme script se search searched searches
 second seconds section sections security see sees select selector send sent server service set sets setting settings share shared shares somewhere space special
+session
 several sh sha shell ship short shorter should show showing shown shows sigint sigkill sign signed signs sigterm since single
 size skill skills skip slash sleep slot small snippet so some somebody someone something source
 spacer spaces span specific spelling splat stamp stand standard stands start started starts state
