@@ -380,12 +380,23 @@ syncBuiltinESMExports();`);
   }
   // The hook stops an edit of the archive by hand, with both names.
   {
+    const sameFile = existsSync(join(dir, 'archive-new', 'plan.md'));
     const hook = (file: string) => new Promise<number | null>(done => {
       const p = spawn(process.execPath, [resolve(import.meta.dirname, '../.claude/hooks/check-plan-write.ts')], { env: { ...process.env, WAHSS_URL: url, WAHSS_HOOK_TIMEOUT_MS: '60000' }, stdio: ['pipe', 'ignore', 'ignore'] });
       p.on('close', done);
       p.stdin.end(JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: join(dir, 'archive-new', file) } }));
     });
     eq([await hook('PLAN.md'), await hook(OWN), await hook(EARLIER), await hook('NOT-PLAN-ARCHIVE.md')], [2, 2, 2, 0], 'the hook: the plan and the archive are only changed with wahss');
+    eq(await hook('plan.md'), sameFile ? 2 : 0, `the hook: plan.md is stopped where it is the same file as PLAN.md (${sameFile})`);
+    const plan = join(dir, 'archive-new', 'PLAN.md'), before = readFileSync(plan, 'utf8');
+    writeFileSync(plan, `${before}\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> other\n`);
+    eq(await hook('PLAN.md'), 0, 'the hook: a plan with a conflict from a merge can be edited, as the text for the agent says');
+    const half: Array<number | null> = [];
+    for (const left of ['=======\r\ntheirs\r\n>>>>>>> other', 'theirs\n>>>>>>> other', '||||||| base\nold', '=======']) { writeFileSync(plan, `${before}\n${left}\n`); half.push(await hook('PLAN.md')); }
+    eq(half, [0, 0, 0, 0], 'the hook: … also when some of its lines are gone');
+    mkdirSync(join(dir, 'archive-new', 'sub')); writeFileSync(join(dir, 'archive-new', 'sub', 'plan.md'), 'notes');
+    eq(await hook('sub/plan.md'), 0, 'the hook: another file that is called plan.md is let through');
+    writeFileSync(plan, before);
   }
   // The name is changed while the server is running.
   {

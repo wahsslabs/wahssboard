@@ -794,6 +794,7 @@ async function api(method: string, path: string, body?: Record<string, any>, { a
       // Called "not saved", it would be made again, and there would be two cards.
       const reason = e.cause?.code || e.code || e.cause?.message || e.message;
       const attempts = attempt + 1;
+      if (reason === 'bad port') die(`web browsers and wahss refuse the port in ${BASE_URL}. Choose another one, for example 5005: PORT=5005 wahss start, and WAHSS_URL=http://127.0.0.1:5005`, 1);
       if (!reachedServer || method === 'GET') {
         die(
           `the server at ${BASE_URL} did not answer (${reason}) after ${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}` +

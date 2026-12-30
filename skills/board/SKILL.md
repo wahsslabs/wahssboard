@@ -23,7 +23,7 @@ There are two ways in. They do the same things.
 | Discovery | An idea that needs an experiment or a decision first | It holds up (→ Backlog) or is dropped |
 | Backlog | Concrete work, in the order the person wants it done | Someone starts it |
 | Doing | Being worked on right now | It is finished, or paused |
-| Review | Finished, waiting for a person to look at it | They approve it |
+| Review | Waiting for a person to look at it: finished, or stopped by a question | They approve it or answer |
 | Done | Finished. Old cards are archived automatically | – |
 | Waiting | Cannot be done until a date or an event | The date comes or the event happens |
 | Later | Could be done now, but not a priority | The person wants it |
@@ -35,6 +35,7 @@ A board may lack some of these columns or have others. `wahss list` shows the on
 1. **Look in Review first.** Has the person just told you what to do? Then do that first, and look in Review afterwards. `wahss list --column review`, then `wahss show ID` for each card there. Nothing else tells you that the person has written on one. A comment from a person (`human` or `terminal`) that nobody has answered comes before a new card from the backlog. If your own comments are signed `terminal`, tell yours apart by what they say:
    - A question: answer it in a comment.
    - A request for a change: take the card back with `wahss edit ID --column doing --assigned code` (or your own id, see step 2), make the change, and finish it as below. The comment that hands it over says what you changed.
+   - An answer to your question, when your own comment says that the work is not finished: take the card back in the same way and go on. It is not an approval.
    - An approval: move the card to Done.
    If Backlog has a heading for what the person has to do, read the cards under it as well: an answer there may let a waiting card go on.
 2. **Choose.** If the person named a card, take that one. Otherwise take the top card in Backlog that is assigned to you or to nobody. `wahss team` lists the people and agents, and says what your comments are signed with: that id is you, usually `code`. In a chat you are `chat`, unless the list has an agent for you. A card assigned to anyone else is not yours to start.
@@ -48,11 +49,11 @@ A board may lack some of these columns or have others. `wahss list` shows the on
    - If you could not prove it and could not test it, say so in a comment and put it in Review.
 7. **Commit `PLAN.md` together with the work it describes**, one commit per card. If `PLAN-ARCHIVE.md` has changed, commit it too: a full Done moves its oldest cards there. Stage files by name, never `git add -A`: the person may have moved cards while you worked. Committing is part of this only if the project lets you commit.
 
-If you have to stop before the card is finished, do not leave it in Doing. If something blocks it, move it to Waiting and say in a comment what it is waiting for. If it waits for a date, set that too: `wahss edit ID --column waiting --planned YYYY-MM-DD`. If the plan has no such column, run `wahss column add waiting` first. Otherwise move it back to the top of Backlog with a comment on what remains.
+If you have to stop before the card is finished, do not leave it in Doing. If you need an answer from the person, see the next section. If something else blocks it, move it to Waiting and say in a comment what it is waiting for. If it waits for a date, set that too: `wahss edit ID --column waiting --planned YYYY-MM-DD`. If the plan has no such column, run `wahss column add waiting` first. Otherwise move it back to the top of Backlog with a comment on what remains.
 
 ## When you need the person
 
-A question goes in a comment on the card it is about, and the card goes to Waiting if the work cannot go on without the answer.
+A question goes in a comment on the card it is about. If the work cannot go on without the answer, say in the comment that it is not finished, and hand the card over: `wahss edit ID --column review --assigned human`. You read Review first the next time, so you see the answer. If Backlog has a heading for what the person has to do, as below, the question goes there instead and the card goes to Waiting.
 
 One way that works better when there is more than a question or two is a heading at the top of Backlog for everything the person has to do. Use it if the project has one, under whatever name it has. If not, you may suggest it, but do not set it up without a yes:
 

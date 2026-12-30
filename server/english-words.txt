@@ -7,7 +7,7 @@ anyway apart api append applet application applied applies apply archivable arch
 area argument arguments around array article as aside asked asks assertion assigned assignee at
 attempt attempts audio author auto automatic away back backlog backticks bad base basefont bdi bdo be
 became because become becomes been before begin beginning behind being belong belongs below bgsound bidi
-big bin blank blink block blocked blockquote blocks board body bom boolean both br break broke broken bug
+big bin blank blink block blocked blockquote blocks board body bom boolean both br break broke broken browsers bug
 bugs build built bullet but button by byte cache call called calls can cannot canvas caption capture card
 cards case cat cc cdn center certs cf cgi change changed changes changing characters charset chat check
 checklist checklists checkout checks choices choose chooses cite claude claudecode clear clears
@@ -48,14 +48,13 @@ owns package panel paragraph paragraphs param parent parse part parts pass past 
 paused payload people per permission person picture ping pipe place places plain plaintext plan planerad
 planned plist point points policy porcelain port position possible post pre prefer prepend present preview prints
 priority process program progress project projects protected proven prune put question queue queued quot quotation quotes ran ranges
-raw rb reach read readable reads ready real rearrange reason recorded redirect ref refresh refused refuses register
+raw rb reach read readable reads ready real rearrange reason recorded redirect ref refresh refuse refused refuses register
 registered registry rejected rejection related release released relevant remain remote removal remove
 removed removes rename renamed renames renewed repair repaired repairs replace replaced replaces repo
 reports repository req request requested resemble reserved rest restart restarted restarting result resume
 resumed returned rev revalidate review right rm robin room row rp rs rt rtc ruby rule rules run running runs
 safe same samp sanitizing save saved saves saving say says scheme script se search searched searches
-second seconds section sections security see sees select selector send sent server service set sets setting settings share shared shares somewhere space special
-session
+second seconds section sections security see sees select selector send sent server service session set sets setting settings share shared shares somewhere space special
 several sh sha shell ship short shorter should show showing shown shows sigint sigkill sign signed signs sigterm since single
 size skill skills skip slash sleep slot small snippet so some somebody someone something source
 spacer spaces span specific spelling splat stamp stand standard stands start started starts state

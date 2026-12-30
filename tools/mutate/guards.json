@@ -7499,10 +7499,24 @@
       "command": "node server/archive-file-test.ts"
     },
     {
+      "name": "the hook: a plan with a conflict cannot be edited",
+      "file": ".claude/hooks/check-plan-write.ts",
+      "from": "  if (/^(<{7}|\\|{7}|={7}|>{7})( |\\r?$)/m.test(read(filePath))) return;\n",
+      "to": "",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
+      "name": "the hook: another file called plan.md is stopped",
+      "file": ".claude/hooks/check-plan-write.ts",
+      "from": "test(nameOnDisk(filePath))) return;",
+      "to": "test('PLAN.md')) return;",
+      "command": "node server/archive-file-test.ts"
+    },
+    {
       "name": "archive: the hook lets an edit of PLAN-ARCHIVE.md through",
       "file": ".claude/hooks/check-plan-write.ts",
-      "from": "PLAN|PLAN-ARCHIVE|ARCHIVE",
-      "to": "PLAN|ARCHIVE",
+      "from": "/^(PLAN|PLAN-ARCHIVE|ARCHIVE)",
+      "to": "/^(PLAN|ARCHIVE)",
       "command": "node server/archive-file-test.ts"
     },
     {

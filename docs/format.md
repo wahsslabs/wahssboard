@@ -79,7 +79,7 @@ The file must be UTF-8 and be called `PLAN.md`. A file in another encoding is no
 
 ## Columns
 
-A line that starts with `## ` and a name is a column. The columns come in the order of the file, and everything down to the next `## ` belongs to the column. The `##` must be first on the line, with a space after it.
+A line that starts with `## ` and a name is a column. The columns come in the order of the file, except that the board shows Waiting and Later just before Backlog. Everything down to the next `## ` belongs to the column. The `##` must be first on the line, with a space after it.
 
 Seven names are built in, in upper or lower case:
 

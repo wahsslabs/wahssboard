@@ -2,10 +2,14 @@
 // A PreToolUse hook for Claude Code: stops Edit and Write on PLAN.md and its archive while the
 // Wahssboard server is running, so that the agent uses `wahss` instead.
 //
-// Everything else is let through: another file, a server that does not answer, broken input,
-// and an error in the hook itself. The hook must never stop other work.
+// Everything else is let through: another file, a plan with a conflict from a merge, which only an
+// edit can solve, a server that does not answer, broken input, and an error in the hook itself.
+// The hook must never stop other work.
 //
 // Exit 0 allows the tool. Exit 2 stops it, and the agent reads stderr.
+
+import { readFileSync, realpathSync } from 'node:fs';
+import { basename } from 'node:path';
 
 const WAHSS_URL = process.env.WAHSS_URL || 'http://127.0.0.1:5004';
 // Only the tests set it: on a busy machine 500 ms is not enough, and the hook then lets the edit
@@ -18,6 +22,10 @@ async function readStdin() {
   for await (const chunk of process.stdin) buf += chunk;
   return buf;
 }
+
+const read = (path: string) => { try { return readFileSync(path, 'utf8'); } catch { return ''; } };
+// On a disk that does not tell upper case from lower case, plan.md is the same file as PLAN.md.
+const nameOnDisk = (path: string) => { try { return basename(realpathSync.native(path)); } catch { return basename(path); } };
 
 async function serverIsUp() {
   const ac = new AbortController();
@@ -46,7 +54,10 @@ async function main() {
 
   // Before the request, so that an edit of any other file costs nothing.
   const filePath = event?.tool_input?.file_path || '';
-  if (!/(^|\/)(PLAN|PLAN-ARCHIVE|ARCHIVE)\.md$/.test(filePath)) return;
+  if (!/(^|\/)(PLAN|PLAN-ARCHIVE|ARCHIVE)\.md$/i.test(filePath)) return;
+  if (!/^(PLAN|PLAN-ARCHIVE|ARCHIVE)\.md$/.test(nameOnDisk(filePath))) return;
+  // Any of the markers: the first of them may already be gone when the last ones are to be removed.
+  if (/^(<{7}|\|{7}|={7}|>{7})( |\r?$)/m.test(read(filePath))) return;
 
   if (!(await serverIsUp())) return;
 

@@ -70,7 +70,7 @@ wahss move export-to-csv doing
 - The board does not show text directly under a `##` heading, and it shows a `###` with nothing under it as a section heading. `wahss init` tells you how many of each it found.
 - **Done keeps the 10 cards at the top.** The rest move to `PLAN-ARCHIVE.md`, next to `PLAN.md`, the next time a card is created, changed or moved. You can choose 5, 10, 20 or 50 in the settings before you do that.
 
-**If port 5004 is taken,** start the server with `PORT=5005 wahss start`, and set `WAHSS_URL` in every terminal and for the MCP server, or the other commands do not find it: `export WAHSS_URL=http://127.0.0.1:5005`.
+**If port 5004 is taken,** start the server with `PORT=5005 wahss start`, and set `WAHSS_URL` in every terminal and for the MCP server: `export WAHSS_URL=http://127.0.0.1:5005`. Without it the other commands go to port 5004. If another board runs there, `wahss init` adds your project to that one.
 
 To start the server when you log in: [docs/autostart.md](docs/autostart.md).
 
@@ -120,7 +120,7 @@ claude mcp add --scope user wahssboard -- wahss mcp
 
 Three optional hooks. `remind-cards` keeps the cards in the agent's mind: when a session starts it shows what is in Doing and Review and what is due, and when the agent has answered it says so if files have changed but nothing on the board has. It reminds once, and again only after a commit or a change on the board. The project must be in git for the reminder.
 
-The other two keep the agent from going past the server. `check-plan-write` stops an edit of `PLAN.md` or `PLAN-ARCHIVE.md` and tells the agent to use `wahss`. `detect-outofband-write` tells the agent when the `PLAN.md` of any registered project has been changed in some other way, for example by a script or by `git pull`. All three stay silent when the server is not running.
+The other two keep the agent from going past the server. `check-plan-write` stops an edit of `PLAN.md` or `PLAN-ARCHIVE.md` and tells the agent to use `wahss`, except while the file has a conflict from a merge. `detect-outofband-write` tells the agent when the `PLAN.md` of any registered project has been changed in some other way, for example by a script or by `git pull`. All three stay silent when the server is not running.
 
 Put this in the project's `.claude/settings.json`, with the folder that `echo "$(npm root -g)/wahssboard/hooks"` prints instead of `/PATH`:
 
@@ -263,8 +263,9 @@ A git worktree belongs to the project of its main checkout. Commands you run in 
 | `wahss move ID COLUMN` | Moves a card |
 | `wahss archive ID` | Moves a card to `PLAN-ARCHIVE.md` |
 | `wahss delete ID` | Deletes a card for good |
+| `wahss header add "Title"` | Adds a section heading to a column. `--column backlog` |
 | `wahss column` | Adds, renames and deletes columns |
-| `wahss team` | Names the people and agents that can take cards |
+| `wahss team` | Lists, adds, renames and removes the people and agents that can take cards. `wahss team delete WHO --give-to WHO` gives the cards to somebody else first |
 | `wahss repair` | Finds cards without a working id after you have edited the file by hand |
 | `wahss prune-archive` | Shows the old months in the archive. `--write` removes them |
 | `wahss mcp` | The MCP server. Your MCP client starts it |

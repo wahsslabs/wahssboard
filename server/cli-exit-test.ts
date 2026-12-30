@@ -1221,6 +1221,9 @@ try {
   eq(r.code, 1, 'not reached: a refused connection exits 1');
   truthy(/did not answer/.test(r.err) && /nothing was saved/.test(r.err), 'not reached: the error says that nothing was saved');
   truthy(/ECONNREFUSED/.test(r.err), 'not reached: the error shows the real cause, not only "fetch failed"');
+  // A port that fetch refuses, as browsers do. The server can run there, so "start it" would be wrong.
+  const blocked = await runWahssIO('http://127.0.0.1:5061', ['list'], {}, process.cwd());
+  truthy(blocked.code === 1 && /refuse the port in http:\/\/127\.0\.0\.1:5061/.test(blocked.err) && !/did not answer/.test(blocked.err), `a port that browsers refuse: says so (${blocked.err.trim()})`);
 }
 {
   // (c) A read never writes, so the error must not claim that a write may have gone through.
