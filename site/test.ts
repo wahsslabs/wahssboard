@@ -89,6 +89,7 @@ const docs = [...llms.matchAll(/\]\((https:[^)]*)\)/g)].map(m => m[1]).filter(u 
 eq(docs.length > 8, true, 'CONTROL the links in llms.txt are found');
 for (const u of docs) eq(u.startsWith(raw) && existsSync(publicDoc(u.slice(raw.length))), true, `llms.txt: ${u.slice(raw.length)} is in the repository`);
 eq(file('robots.txt').includes(`Sitemap: ${urlOf('now')}sitemap.xml`), true, 'robots.txt says where the sitemap is');
+eq([/^[0-9a-f]{32}$/.test(config.indexNowKey), file(`${config.indexNowKey}.txt`)], [true, config.indexNowKey], 'the key for IndexNow is in a file with its name');
 
 // Another server can only be named in a link, unless the visits are counted.
 const loads = (source: string) => [...source.matchAll(/<(?!a\s|link rel="canonical")\w+[^>]*\s(?:href|src|poster)="(https?:[^"]*)"/g)].map(m => m[1]);

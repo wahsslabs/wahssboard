@@ -38,6 +38,8 @@ export interface Config {
   /** How long Umami keeps the visits, as the privacy page says it: "two years". */
   umamiRetention: string;
   sponsorUrl: string;
+  /** Bing and other search engines read KEY.txt before they accept a changed page (indexnow.org). The key is public. */
+  indexNowKey: string;
   company: { name: string; legalName: string; city: string; orgNo: string; url: string; };
 }
 export const config: Config = JSON.parse(read('site/config.json'));
@@ -250,6 +252,7 @@ export function build({ out, config, film }: Options): string[] {
   const llms = read('site/llms.txt').replace(/\{\{(\w+)\}\}/g, (hole, name) => ({ ...texts, raw } as Record<string, string>)[name] ?? hole);
   if (/\{\{\w+\}\}/.test(llms)) throw new Error('site/llms.txt: there is something that nothing fills');
   writeFileSync(join(out, 'llms.txt'), llms);
+  writeFileSync(join(out, `${config.indexNowKey}.txt`), config.indexNowKey);
   writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${url}sitemap.xml\n`);
   writeFileSync(join(out, 'site.css'), [
     '/* Fonts: fonts/LICENSE.txt. Icons in the pages: icons-license.txt */', fontFaces(), colours(), read('site/site.css'),
